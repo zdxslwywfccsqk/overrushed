@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OverRushed · 活体魔兽工坊</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="frame">
+    <!-- SCREEN 1: TITLE SCREEN -->
+    <section id="screen-title" class="screen active">
+      <div class="title-bg"></div>
+      <div class="title-vignette"></div>
+      <canvas id="title-fx" width="1200" height="675"></canvas>
+
+      <div class="title-top-bar">
+        <div class="version-pill">OverRushed · 活体魔兽工坊 v0.8 五大特色关卡版</div>
+        <button id="btn-title-mute" class="c-btn c-btn-dark">🔊 音效开</button>
+      </div>
+
+      <div class="logo-wrap">
+        <div class="logo-main">OVERRUSHED</div>
+        <div class="logo-ribbon">动物英雄 × 经济召唤 × 胡闹协作塔防</div>
+      </div>
+
+      <div class="title-dock">
+        <button id="btn-go-select" class="c-btn c-btn-primary">🔥 开始冒险</button>
+        <button id="btn-title-heroes" class="c-btn c-btn-gold">🦸 英雄技能树</button>
+        <button id="btn-open-codex" class="c-btn c-btn-parchment">📖 魔兽图鉴</button>
+        <button id="btn-open-controls" class="c-btn c-btn-parchment">🎮 操作说明</button>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: WORLD MAP + PRE-MATCH CRITTER DECK + HERO SELECT -->
+    <section id="screen-select" class="screen">
+      <div class="select-layout">
+        <div class="map-pane">
+          <img class="map-img" src="assets/world_map.jpg" alt="世界地图" />
+
+          <div class="map-header-badge">
+            <button id="btn-back-title" class="c-btn c-btn-parchment" style="padding:7px 14px;font-size:13px;">← 封面</button>
+            <div class="map-title-tag">🗺️ 选择工坊防线</div>
+          </div>
+
+          <div class="map-pin unlocked selected" data-stage="1" style="left: 20%; top: 64%;">
+            <div class="pin-shield">
+              <div class="pin-num">1</div>
+              <div class="pin-stars" id="pin-stars-1">☆☆☆</div>
+            </div>
+            <div class="pin-label">断桥辣椒 · 5波</div>
+          </div>
+
+          <div class="map-pin unlocked" data-stage="2" style="left: 38%; top: 34%;">
+            <div class="pin-shield">
+              <div class="pin-num">2</div>
+              <div class="pin-stars" id="pin-stars-2">☆☆☆</div>
+            </div>
+            <div class="pin-label">冰火酒馆 · 8波</div>
+          </div>
+
+          <div class="map-pin unlocked" data-stage="3" style="left: 56%; top: 62%;">
+            <div class="pin-shield">
+              <div class="pin-num">3</div>
+              <div class="pin-stars" id="pin-stars-3">☆☆☆</div>
+            </div>
+            <div class="pin-label">攻城峡谷 · 10波</div>
+          </div>
+
+          <div class="map-pin unlocked" data-stage="4" style="left: 71%; top: 28%;">
+            <div class="pin-shield">
+              <div class="pin-num">4</div>
+              <div class="pin-stars" id="pin-stars-4">☆☆☆</div>
+            </div>
+            <div class="pin-label">幽光菌林 · 12波</div>
+          </div>
+
+          <div class="map-pin unlocked" data-stage="5" style="left: 86%; top: 54%;">
+            <div class="pin-shield">
+              <div class="pin-num">5</div>
+              <div class="pin-stars" id="pin-stars-5">☆☆☆</div>
+            </div>
+            <div class="pin-label">黑曜龙巢 · 15波</div>
+          </div>
+        </div>
+
+        <aside class="setup-pane">
+          <div class="stage-card">
+            <div class="stage-card-head">
+              <div class="stage-card-title" id="sel-stage-title">第 1 关 · 断桥辣椒工坊</div>
+              <span class="stage-tag" id="sel-stage-tag">可游玩</span>
+            </div>
+            <p class="stage-desc" id="sel-stage-desc"></p>
+            <div class="stage-meta" id="sel-stage-meta"></div>
+          </div>
+
+          <!-- 1. Pre-Match Tower Deck (Pick up to 4 of 6!) -->
+          <div>
+            <div class="sec-label">
+              <span>1. 出战防御塔（6 选 4，最多带 4 种进祭坛）</span>
+              <span id="deck-count-label" style="color:#9d221c;">已选 4 / 4</span>
+            </div>
+            <div class="deck-grid" id="deck-grid"></div>
+          </div>
+
+          <!-- 2. Mode & Difficulty -->
+          <div>
+            <div class="sec-label"><span>2. 模式与难度</span></div>
+            <div class="toggle-row" style="margin-bottom:6px;">
+              <div class="opt-card active" data-mode="2p">👥 双人同屏合作<small>双英雄协作拉满</small></div>
+              <div class="opt-card" data-mode="1p">🧑 单人手感模式<small>节奏放缓 · 单杆大招</small></div>
+            </div>
+            <div class="toggle-row three">
+              <div class="opt-card" data-diff="chill">轻松试玩<small>宽裕金币</small></div>
+              <div class="opt-card active" data-diff="normal">标准胡闹<small>推荐平衡</small></div>
+              <div class="opt-card" data-diff="chaos">地狱暴走<small>高压手速</small></div>
+            </div>
+          </div>
+
+          <!-- 3. Animal Hero Select + KR Skill Tree Button -->
+          <div>
+            <div class="sec-label">
+              <span>3. 出战动物英雄（点击切换英雄）</span>
+              <button id="btn-select-heroes" class="c-btn c-btn-gold skill-open-btn">
+                ⭐ 技能加点
+                <span id="select-pt-dot" class="pt-dot">3</span>
+              </button>
+            </div>
+            <div class="apprentice-strip">
+              <div class="appr-slot" id="slot-p1">
+                <img id="img-p1" src="assets/sprites/hero_koala.png" alt="P1 英雄" />
+                <div>
+                  <span id="p1-hero-name">P1 · 考拉</span>
+                  <small id="p1-hero-sub">Lv.1 · 技能 Q / R</small>
+                </div>
+              </div>
+              <div class="appr-slot" id="slot-p2">
+                <img id="img-p2" src="assets/sprites/hero_kangaroo.png" alt="P2 英雄" />
+                <div>
+                  <span id="p2-hero-name">P2 · 袋鼠</span>
+                  <small id="p2-hero-sub">Lv.1 · 技能 U / O</small>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="launch-wrap">
+            <button id="btn-launch-game" class="c-btn c-btn-primary">⚔️ 守卫工坊！</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: LIVE BATTLEFIELD -->
+    <section id="screen-play" class="screen">
+      <canvas id="game" width="1200" height="720"></canvas>
+
+      <div class="hud-float">
+        <div class="hud-group">
+          <div class="hud-chip gold-chip">🪙 金库 <span id="hud-gold">125G</span></div>
+          <div class="hud-chip">🌊 波次 <span id="hud-wave">1 / 5</span></div>
+          <div class="hud-chip">❤️ 幼龙 <span id="hud-hp">10 / 10</span></div>
+          <div class="hud-chip" id="hud-ult-chip">🤧 喷嚏 <span id="hud-ult">0%</span></div>
+          <div class="hud-chip">🏆 <span id="hud-kills">0</span></div>
+        </div>
+        <div class="hud-group">
+          <button id="btn-play-heroes" class="c-btn c-btn-gold" style="padding:5px 11px;font-size:12.5px;">⭐ 英雄加点</button>
+          <button id="btn-play-mute" class="c-btn c-btn-dark">🔊 音效</button>
+          <button id="btn-play-pause" class="c-btn c-btn-dark">⏸ 暂停</button>
+          <button id="btn-play-map" class="c-btn c-btn-dark">🗺️ 地图</button>
+        </div>
+      </div>
+
+      <!-- Bottom Live Hero Skill Cooldowns & Status Dock -->
+      <div class="hero-hud-dock">
+        <div id="hero-hud-p1" class="hero-hud-card p1">
+          <img id="hh-img-1" src="assets/sprites/hero_koala.png" alt="P1" />
+          <div>
+            <div id="hh-name-1">P1 考拉 Lv.1</div>
+            <div class="hh-skills">
+              <span id="hh-sk1-1" class="hh-pill ready">Q 技能就绪</span>
+              <span id="hh-ult-1" class="hh-pill locked">R 未解锁</span>
+              <span id="hh-trait-1" class="hh-pill">状态</span>
+            </div>
+          </div>
+        </div>
+        <div id="hero-hud-p2" class="hero-hud-card p2">
+          <img id="hh-img-2" src="assets/sprites/hero_kangaroo.png" alt="P2" />
+          <div>
+            <div id="hh-name-2">P2 袋鼠 Lv.1</div>
+            <div class="hh-skills">
+              <span id="hh-sk1-2" class="hh-pill ready">U 技能就绪</span>
+              <span id="hh-ult-2" class="hh-pill locked">O 未解锁</span>
+              <span id="hh-trait-2" class="hh-pill">状态</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         MODALS: HERO HALL (KR 5-SKILL TREE) / CODEX / CONTROLS / UPGRADE / PAUSE / END
+         ==================================================================== -->
+    <div id="modal-heroes" class="modal-backdrop hidden">
+      <div class="storybook-modal">
+        <h2>🦸 英雄殿堂 · KR 技能树加点</h2>
+        <p class="modal-sub">英雄在战斗中干活打怪自动升级获技能点，可随时免费洗点尝试不同流派！</p>
+        <div class="hero-tabs" id="hero-tabs"></div>
+        <div class="hero-hall-body">
+          <div class="hero-profile-box" id="hero-profile-box"></div>
+          <div class="skill-tree-list" id="skill-tree-list"></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-reset-skills" class="c-btn c-btn-parchment">🔄 免费洗点</button>
+          <button id="btn-close-heroes" class="c-btn c-btn-primary" style="padding:10px 26px;font-size:16px;">✅ 完成加点</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-codex" class="modal-backdrop hidden">
+      <div class="storybook-modal">
+        <h2>📖 活体魔兽与讨伐队图鉴</h2>
+        <p class="modal-sub">开局从 6 种魔兽中任选 4 种带入右岛【召唤祭坛】，按 E/J 召唤与原地升级！</p>
+        <div id="codex-grid" class="codex-grid"></div>
+        <div class="modal-actions">
+          <button class="c-btn c-btn-gold" data-close="modal-codex">知道了！</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-controls" class="modal-backdrop hidden">
+      <div class="storybook-modal">
+        <h2>🎮 工坊与英雄技能操作指南</h2>
+        <p class="modal-sub">每位英雄自带主动技与 KR 终极必杀技，记得在英雄殿堂加点解锁！</p>
+        <div class="controls-grid">
+          <div class="ctrl-panel">
+            <strong style="color:#1d4ed8;font-size:15px;">🧙‍♂️ P1 左半键盘</strong><br />
+            移动：<span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span><br />
+            抱起 / 放下 / 喂食 / 泼水：<span class="keycap">F</span>（单人也支持 <span class="keycap">Space</span>）<br />
+            隔河投掷：<span class="keycap">G</span> &nbsp;|&nbsp; 互动/召唤/升级/拍贼/拍醒考拉：<span class="keycap">E</span><br />
+            <strong style="color:#9d221c;">英雄主动技：</strong><span class="keycap">Q</span> &nbsp;|&nbsp; <strong style="color:#9d221c;">英雄必杀：</strong><span class="keycap">R</span>
+          </div>
+          <div class="ctrl-panel">
+            <strong style="color:#be123c;font-size:15px;">🧙‍♀️ P2 右半键盘</strong><br />
+            移动：<span class="keycap">↑</span><span class="keycap">↓</span><span class="keycap">←</span><span class="keycap">→</span><br />
+            抱起 / 放下 / 喂食 / 泼水：<span class="keycap">K</span> 或 <span class="keycap">小键盘1</span><br />
+            隔河投掷：<span class="keycap">L</span> 或 <span class="keycap">小键盘2</span> &nbsp;|&nbsp; 互动：<span class="keycap">J</span> 或 <span class="keycap">小键盘3</span><br />
+            <strong style="color:#9d221c;">英雄主动技：</strong><span class="keycap">U</span> / <span class="keycap">小键盘0</span> &nbsp;|&nbsp; <strong style="color:#9d221c;">英雄必杀：</strong><span class="keycap">O</span> / <span class="keycap">小键盘.</span>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="c-btn c-btn-gold" data-close="modal-controls">明白，开干！</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-upgrade" class="modal-backdrop hidden">
+      <div class="storybook-modal">
+        <h2 id="upgrade-title">✨ 波次守住！选一项工坊强化</h2>
+        <p class="modal-sub" id="upgrade-next-hint"></p>
+        <div id="upgrade-grid" class="upgrade-grid"></div>
+      </div>
+    </div>
+
+    <div id="modal-pause" class="modal-backdrop hidden">
+      <div class="storybook-modal" style="max-width:480px;">
+        <h2>⏸ 工坊暂歇</h2>
+        <p class="modal-sub">古龙幼崽还在呼呼大睡，可以顺手给英雄加个技能点</p>
+        <div class="modal-actions">
+          <button id="btn-resume" class="c-btn c-btn-primary">▶ 继续战斗</button>
+          <button id="btn-pause-heroes" class="c-btn c-btn-gold">⭐ 英雄加点</button>
+          <button id="btn-pause-restart" class="c-btn c-btn-parchment">🔄 重开本关</button>
+          <button id="btn-pause-map" class="c-btn c-btn-parchment">🗺️ 返回地图</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-end" class="modal-backdrop hidden">
+      <div class="storybook-modal" style="max-width:560px;">
+        <h2 id="end-title">🎉 守卫成功！</h2>
+        <div class="end-stars" id="end-stars">⭐⭐⭐</div>
+        <p class="modal-sub" id="end-desc"></p>
+        <div class="modal-actions">
+          <button id="btn-end-next" class="c-btn c-btn-primary" style="display:none;">➡️ 挑战下一关！</button>
+          <button id="btn-end-heroes" class="c-btn c-btn-gold">⭐ 去点英雄技能</button>
+          <button id="btn-end-replay" class="c-btn c-btn-parchment">🔄 再来一局</button>
+          <button id="btn-end-map" class="c-btn c-btn-parchment">🗺️ 返回地图</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="heroes.js"></script>
+  <script src="stages.js"></script>
+  <script src="art.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

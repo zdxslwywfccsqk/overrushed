@@ -1,0 +1,9 @@
+# OS & Editor Junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
+*.log
+.vscode/
+.idea/
