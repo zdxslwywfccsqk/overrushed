@@ -13,7 +13,7 @@ const TurretSystemRef = preload("res://src/gameplay/turret_system.gd")
 
 # === CONSTANTS ===
 
-const FREE_TOWER_POOL: Array[String] = ["frog", "dragon", "slime", "hedgehog", "greedfrog"]
+const FREE_TOWER_POOL: Array[String] = ["frog", "hedgehog", "dragon", "greedfrog"]
 
 
 # === PUBLIC API ===
@@ -44,9 +44,14 @@ static func try_start_slot_spin(ctx: MatchContextRef, p: Dictionary, station_pos
 	var reels: Array[int] = [primary, primary, primary]
 	var tier: String = "single"
 
-	if roll_odds < 0.24:
+	var luck_bonuses: Dictionary = TurretSystemRef.get_lucky_treasury_bonuses(state)
+	var slot_luck: float = float(luck_bonuses.get("slot_luck", 0.0))
+	var jackpot_cut: float = minf(0.62, 0.24 + slot_luck)
+	var pair_cut: float = minf(0.94, 0.70 + slot_luck * 0.75)
+
+	if roll_odds < jackpot_cut:
 		tier = "jackpot"
-	elif roll_odds < 0.70:
+	elif roll_odds < pair_cut:
 		tier = "pair"
 		var other: int = (primary + randi_range(1, n - 1)) % n
 		var odd_slot: int = randi_range(0, 2)
@@ -169,7 +174,9 @@ static func play_lucky_arcade(ctx: MatchContextRef, p: Dictionary, pos: Vector3)
 		ctx.add_floater(pos.x, pos.z, "🎲 游艺屋冷却中 %.1fs" % cd, Color(1.0, 0.85, 0.35), 14)
 		return false
 
-	var cost: int = GameData.ARCADE_COST_GOLD
+	var luck_bonuses: Dictionary = TurretSystemRef.get_lucky_treasury_bonuses(state)
+	var discount: int = int(luck_bonuses.get("arcade_discount", 0))
+	var cost: int = maxi(15, GameData.ARCADE_COST_GOLD - discount)
 	if int(state.get("gold", 0)) < cost:
 		SoundFX.play("alert")
 		ctx.add_floater(pos.x, pos.z, "🎲 幸运游艺屋需 %dG!" % cost, Color(1.0, 0.85, 0.35), 15)
@@ -242,7 +249,9 @@ static func _upgrade_random_critters(ctx: MatchContextRef, count: int) -> int:
 	var candidates: Array = []
 	for c_v in critters:
 		var c: Dictionary = c_v
-		if int(c.get("level", 1)) < 5 and String(c.get("pad_id", "")) != "" \
+		var lv: int = int(c.get("level", 1))
+		var can_free_upg: bool = lv < 3 or (lv == 4 and String(c.get("branch", "")) != "")
+		if can_free_upg and String(c.get("pad_id", "")) != "" \
 		and String(c.get("carried_by", "")) == "" and String(c.get("stolen_by", "")) == "":
 			candidates.append(c)
 	candidates.shuffle()

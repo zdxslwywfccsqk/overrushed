@@ -213,10 +213,57 @@ static func spawn_projectile(
 		"impact_ring": float(opts.get("impact_ring", 0.0)),
 		"impact_color": opts.get("impact_color", c),
 		"bounty_mark": bool(opts.get("bounty_mark", false)),
+		"bounty_gold_bonus": float(opts.get("bounty_gold_bonus", 0.0)),
+		"bounty_gem_chance": float(opts.get("bounty_gem_chance", 0.0)),
+		"shatter_count": int(opts.get("shatter_count", 0)),
+		"hp_pct_dmg": float(opts.get("hp_pct_dmg", 0.0)),
+		"shield_mult": float(opts.get("shield_mult", 0.0)),
+		"honey_vuln": float(opts.get("honey_vuln", 0.0)),
+		"magma_dps": float(opts.get("magma_dps", 0.0)),
+		"magma_dur": float(opts.get("magma_dur", 0.0)),
 		"is_combo_ammo": bool(opts.get("is_combo_ammo", false)),
 		"is_hero_skill": bool(opts.get("is_hero_skill", false)),
 		"node": mi,
 	})
+
+
+## Spawns a glowing 3D magma pool hazard left behind by Lava Hearth Cannon shots.
+static func spawn_lava_zone(ctx: MatchContextRef, x: float, z: float, radius: float, dps: float, dur: float) -> void:
+	var state: Dictionary = ctx.state
+	var zones: Array = state.get("lava_zones", [])
+	if zones.size() >= 12:
+		var old_z: Dictionary = zones.pop_front()
+		var old_n: Variant = old_z.get("node", null)
+		if is_instance_valid(old_n):
+			(old_n as Node).queue_free()
+
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var cm: CylinderMesh = CylinderMesh.new()
+	cm.top_radius = radius
+	cm.bottom_radius = radius * 1.04
+	cm.height = 0.08
+	cm.radial_segments = 20
+	mi.mesh = cm
+	mi.material_override = ModelFactory.make_alpha_mat(
+		Color(1.0, 0.34, 0.08, 0.70),
+		Color(1.0, 0.44, 0.08),
+		1.55,
+		true,
+		false
+	)
+	mi.position = Vector3(x, 0.06, z)
+	if is_instance_valid(ctx.vfx_root):
+		ctx.vfx_root.add_child(mi)
+	zones.append({
+		"x": x,
+		"z": z,
+		"radius": radius,
+		"dps": dps,
+		"life": dur,
+		"max_life": dur,
+		"node": mi,
+	})
+	state["lava_zones"] = zones
 
 
 ## Computes the dynamic minimum X bound for enemy knockback across standard and expanded stages.
@@ -261,6 +308,9 @@ static func apply_damage(ctx: MatchContextRef, e: Dictionary, raw_dmg: float, op
 		var mult: float = 2.6 if bool(opts.get("is_combo_ammo", false)) else (
 			1.4 if bool(opts.get("is_hero_skill", false)) else 0.12
 		)
+		var shield_override: float = float(opts.get("shield_mult", 0.0))
+		if shield_override > mult:
+			mult = shield_override
 		e["coop_shield_hp"] = maxf(0.0, float(e["coop_shield_hp"]) - raw_dmg * mult)
 		e["hit_flash"] = 0.14
 		if float(e["coop_shield_hp"]) <= 0.0:
@@ -276,10 +326,17 @@ static func apply_damage(ctx: MatchContextRef, e: Dictionary, raw_dmg: float, op
 		return
 
 	var crit: float = 2.2 if float(e.get("vuln_timer", 0.0)) > 0.0 else 1.0
+	var honey_mult: float = 1.0 + (
+		float(e.get("honey_vuln_amt", 0.0)) if float(e.get("honey_vuln_timer", 0.0)) > 0.0 else 0.0
+	)
 	var eff_armor: float = 0.0 if float(e.get("acid_timer", 0.0)) > 0.0 else (
 		float(e.get("armor", 0.0)) * (1.0 - float(opts.get("armor_bypass", 0.0)))
 	)
-	var dmg: float = maxf(3.0, round(raw_dmg * crit * (1.0 - eff_armor)))
+	var dmg: float = maxf(3.0, round(raw_dmg * crit * honey_mult * (1.0 - eff_armor)))
+	var hp_pct: float = float(opts.get("hp_pct_dmg", 0.0))
+	if hp_pct > 0.0:
+		var pct_cap: float = 180.0 if bool(e.get("is_boss", false)) else 260.0
+		dmg += minf(pct_cap, float(e.get("max_hp", 100.0)) * hp_pct)
 	e["hp"] = float(e["hp"]) - dmg
 	e["hit_flash"] = 0.12
 
@@ -329,9 +386,42 @@ static func update_combat(ctx: MatchContextRef, dt: float) -> void:
 			start_wave(ctx, int(state.get("wave_index", 0)) + 1)
 	_update_wave_spawns(ctx, dt)
 	_update_trees(state, dt)
+	_update_lava_zones(ctx, dt)
 	_update_enemies(ctx, dt)
 	_update_projectiles(ctx, dt)
 	_check_wave_and_end_state(ctx)
+
+
+static func _update_lava_zones(ctx: MatchContextRef, dt: float) -> void:
+	var state: Dictionary = ctx.state
+	var zones: Array = state.get("lava_zones", [])
+	if zones.is_empty():
+		return
+	var enemies: Array = state.get("enemies", [])
+	var keep: Array = []
+	for z_v in zones:
+		var lz: Dictionary = z_v
+		lz["life"] = float(lz.get("life", 0.0)) - dt
+		if float(lz["life"]) <= 0.0:
+			var n_v: Variant = lz.get("node", null)
+			if is_instance_valid(n_v):
+				(n_v as Node).queue_free()
+			continue
+		var origin: Vector2 = Vector2(float(lz["x"]), float(lz["z"]))
+		var rad: float = float(lz.get("radius", 2.8))
+		var tick_dmg: float = float(lz.get("dps", 30.0)) * dt
+		for e_v in enemies:
+			var e: Dictionary = e_v
+			if float(e.get("hp", 0.0)) <= 0.0 or bool(e.get("flying", false)):
+				continue
+			if origin.distance_to(Vector2(float(e.get("x", 0.0)), float(e.get("z", 0.0)))) <= rad:
+				e["hp"] = float(e["hp"]) - tick_dmg
+		var n_v: Variant = lz.get("node", null)
+		if is_instance_valid(n_v):
+			var frac: float = clampf(float(lz["life"]) / maxf(0.1, float(lz.get("max_life", 4.0))), 0.0, 1.0)
+			(n_v as Node3D).scale = Vector3(0.85 + 0.15 * frac, 1.0, 0.85 + 0.15 * frac)
+		keep.append(lz)
+	state["lava_zones"] = keep
 
 
 # === PRIVATE HELPERS ===
@@ -380,6 +470,7 @@ static func _update_enemies(ctx: MatchContextRef, dt: float) -> void:
 		e["hit_flash"] = maxf(0.0, float(e.get("hit_flash", 0.0)) - dt)
 		e["slow_timer"] = maxf(0.0, float(e.get("slow_timer", 0.0)) - dt)
 		e["vuln_timer"] = maxf(0.0, float(e.get("vuln_timer", 0.0)) - dt)
+		e["honey_vuln_timer"] = maxf(0.0, float(e.get("honey_vuln_timer", 0.0)) - dt)
 		if float(e.get("acid_timer", 0.0)) > 0.0:
 			e["acid_timer"] = maxf(0.0, float(e["acid_timer"]) - dt)
 			e["hp"] = float(e["hp"]) - 12.0 * dt
@@ -466,9 +557,11 @@ static func _handle_enemy_death(ctx: MatchContextRef, e: Dictionary, gold_mult: 
 	var state: Dictionary = ctx.state
 	var is_boss: bool = bool(e.get("is_boss", false))
 	state["kills"] = int(state.get("kills", 0)) + 1
-	var gained: int = int(round(
-		float(e.get("gold", 0)) * gold_mult * (1.5 if bool(e.get("bounty_mark", false)) else 1.0)
-	))
+	var bounty_bonus: float = maxf(
+		0.5 if bool(e.get("bounty_mark", false)) else 0.0,
+		float(e.get("bounty_gold_bonus", 0.0))
+	)
+	var gained: int = int(round(float(e.get("gold", 0)) * gold_mult * (1.0 + bounty_bonus)))
 	state["gold"] = int(state.get("gold", 0)) + gained
 	state["ult_energy"] = minf(100.0, float(state.get("ult_energy", 0.0)) + (30.0 if is_boss else 12.0))
 	SoundFX.play("coin")
@@ -493,6 +586,8 @@ static func _handle_enemy_death(ctx: MatchContextRef, e: Dictionary, gold_mult: 
 			else ("领主晶钻!" if is_boss else "晶钻掉落")
 		)
 		ctx.add_gems(gem_drop, ex, ez - 0.5, gem_reason)
+	elif float(e.get("bounty_gem_chance", 0.0)) > 0.0 and randf() < float(e.get("bounty_gem_chance", 0.0)):
+		ctx.add_gems(1, ex, ez - 0.5, "悬赏爆钻!")
 
 	var xp_amt: int = int(e.get("xp", 0))
 	var players: Array = state.get("players", [])
@@ -636,6 +731,8 @@ static func _is_blocked_by_tree_or_turtle(ctx: MatchContextRef, e: Dictionary, f
 			if float(e["attack_cd"]) <= 0.0:
 				e["attack_cd"] = 0.85
 				var hit_dmg: float = 18.0 if String(e.get("kind", "")) == "knight" else 11.0
+				if float(c.get("invuln_timer", 0.0)) > 0.0:
+					hit_dmg = 0.0
 				c["hp"] = float(c.get("hp", 0.0)) - hit_dmg
 				var turtle_meta: Dictionary = GameData.get_critter("turtle")
 				var thorns_arr: Array = turtle_meta["thorns"]
@@ -643,6 +740,43 @@ static func _is_blocked_by_tree_or_turtle(ctx: MatchContextRef, e: Dictionary, f
 				var th: float = float(thorns_arr[th_idx])
 				if th > 0.0:
 					e["hp"] = float(e["hp"]) - th
+
+				# Ironwood Fort branch skills: Quake Stakes & Golden Bell
+				if String(c.get("branch", "")) == "ironwood_fort":
+					var sks: Dictionary = c.get("skills", {})
+					var q_lv: int = int(sks.get("quake_stakes", 0))
+					if q_lv > 0:
+						c["fort_hits"] = int(c.get("fort_hits", 0)) + 1
+						var need_hits: int = maxi(4, 7 - q_lv)
+						if int(c["fort_hits"]) >= need_hits:
+							c["fort_hits"] = 0
+							var q_dmg: float = 75.0 if q_lv == 1 else (130.0 if q_lv == 2 else 205.0)
+							var cx_f: float = float(c.get("x", 0.0))
+							var cz_f: float = float(c.get("z", 0.0))
+							var c2_f: Vector2 = Vector2(cx_f, cz_f)
+							for en_v in state.get("enemies", []):
+								var en: Dictionary = en_v
+								if float(en.get("hp", 0.0)) <= 0.0 or bool(en.get("flying", false)):
+									continue
+								if c2_f.distance_to(Vector2(float(en.get("x", 0.0)), float(en.get("z", 0.0)))) <= 4.2:
+									apply_damage(ctx, en, q_dmg, {"armor_bypass": 0.45})
+									en["stun_timer"] = maxf(float(en.get("stun_timer", 0.0)), 1.3)
+									apply_knockback(en, 1.4)
+							SoundFX.play("boom")
+							ctx.spawn_shock_ring(cx_f, cz_f, 4.2, Color(0.92, 0.64, 0.22), 0.36)
+							ctx.add_floater(cx_f, cz_f, "🪵 震地木桩! 眩晕震退!", Color(1.0, 0.80, 0.34), 16)
+					var gb_lv: int = int(sks.get("golden_bell", 0))
+					var max_hp_f: float = maxf(1.0, float(c.get("max_hp", 280.0)))
+					if gb_lv > 0 and float(c["hp"]) < max_hp_f * 0.35 and float(c.get("invuln_cd", 0.0)) <= 0.0:
+						var inv_d: float = 3.0 if gb_lv == 1 else (4.2 if gb_lv == 2 else 5.5)
+						var heal_pct: float = 0.35 if gb_lv == 1 else (0.50 if gb_lv == 2 else 0.65)
+						c["invuln_timer"] = inv_d
+						c["invuln_cd"] = 18.0
+						c["hp"] = minf(max_hp_f, float(c["hp"]) + max_hp_f * heal_pct)
+						SoundFX.play("bell")
+						ctx.spawn_shock_ring(float(c.get("x", 0.0)), float(c.get("z", 0.0)), 3.2, Color(1.0, 0.88, 0.28), 0.45)
+						ctx.add_floater(float(c.get("x", 0.0)), float(c.get("z", 0.0)), "🔔 铁木金钟! 无敌护盾!", Color(1.0, 0.90, 0.36), 17)
+
 				if float(c["hp"]) <= 0.0:
 					c["hp"] = 0.0
 					c["grumpy"] = true
@@ -703,6 +837,11 @@ static func _update_projectiles(ctx: MatchContextRef, dt: float) -> void:
 							e["slow_amt"] = maxf(float(e.get("slow_amt", 0.0)), float(pr["slow"]))
 						if bool(pr.get("apply_acid", false)):
 							e["acid_timer"] = maxf(float(e.get("acid_timer", 0.0)), float(pr.get("status_dur", 4.0)))
+						if float(pr.get("bounty_gold_bonus", 0.0)) > 0.0:
+							e["bounty_gold_bonus"] = maxf(float(e.get("bounty_gold_bonus", 0.0)), float(pr["bounty_gold_bonus"]))
+							e["bounty_gem_chance"] = maxf(float(e.get("bounty_gem_chance", 0.0)), float(pr.get("bounty_gem_chance", 0.0)))
+				if float(pr.get("magma_dps", 0.0)) > 0.0:
+					spawn_lava_zone(ctx, tx, tz, maxf(2.4, aoe * 0.78), float(pr["magma_dps"]), float(pr.get("magma_dur", 4.0)))
 			elif target_v is Dictionary and float((target_v as Dictionary).get("hp", 0.0)) > 0.0:
 				var t_hit: Dictionary = target_v
 				apply_damage(ctx, t_hit, float(pr.get("dmg", 0.0)), pr)
@@ -710,10 +849,33 @@ static func _update_projectiles(ctx: MatchContextRef, dt: float) -> void:
 					apply_knockback(t_hit, float(pr["knockback"]))
 				if float(pr.get("stun_dur", 0.0)) > 0.0:
 					t_hit["stun_timer"] = maxf(float(t_hit.get("stun_timer", 0.0)), float(pr["stun_dur"]))
+				if float(pr.get("slow", 0.0)) > 0.0:
+					t_hit["slow_timer"] = maxf(float(t_hit.get("slow_timer", 0.0)), float(pr.get("status_dur", 4.0)))
+					t_hit["slow_amt"] = maxf(float(t_hit.get("slow_amt", 0.0)), float(pr["slow"]))
+				if float(pr.get("honey_vuln", 0.0)) > 0.0:
+					t_hit["honey_vuln_timer"] = maxf(float(t_hit.get("honey_vuln_timer", 0.0)), 4.5)
+					t_hit["honey_vuln_amt"] = maxf(float(t_hit.get("honey_vuln_amt", 0.0)), float(pr["honey_vuln"]))
 				if bool(pr.get("bounty_mark", false)):
 					t_hit["bounty_mark"] = true
+				if float(pr.get("bounty_gold_bonus", 0.0)) > 0.0:
+					t_hit["bounty_gold_bonus"] = maxf(float(t_hit.get("bounty_gold_bonus", 0.0)), float(pr["bounty_gold_bonus"]))
+					t_hit["bounty_gem_chance"] = maxf(float(t_hit.get("bounty_gem_chance", 0.0)), float(pr.get("bounty_gem_chance", 0.0)))
 				if bool(pr.get("apply_acid", false)):
 					t_hit["acid_timer"] = maxf(float(t_hit.get("acid_timer", 0.0)), float(pr.get("status_dur", 4.0)))
+				var shat: int = int(pr.get("shatter_count", 0))
+				if shat > 0:
+					var s_hits: int = 0
+					var t_pos: Vector2 = Vector2(tx, tz)
+					for cand_v in enemies:
+						var cand: Dictionary = cand_v
+						if cand == t_hit or float(cand.get("hp", 0.0)) <= 0.0:
+							continue
+						if t_pos.distance_to(Vector2(float(cand.get("x", 0.0)), float(cand.get("z", 0.0)))) <= 4.0:
+							apply_damage(ctx, cand, float(pr.get("dmg", 0.0)) * 0.48, {"armor_bypass": float(pr.get("armor_bypass", 0.0))})
+							ctx.spawn_particles(float(cand.get("x", 0.0)), float(cand.get("z", 0.0)), Color(0.56, 0.96, 0.44), 3)
+							s_hits += 1
+							if s_hits >= shat:
+								break
 				var imp_col: Color = pr.get("impact_color", Color(0.50, 0.93, 0.60))
 				ctx.spawn_particles(tx, tz, imp_col, 5)
 				if float(pr.get("impact_ring", 0.0)) > 0.0:
@@ -760,6 +922,14 @@ static func _check_wave_and_end_state(ctx: MatchContextRef) -> void:
 		var bonus: int = int(w.get("reward_gold", 0))
 		state["gold"] = int(state.get("gold", 0)) + bonus
 		var gem_bonus: int = 3 if w_num >= 4 else 2
+		var treasury_gems: int = 0
+		for c_v in state.get("critters", []):
+			var tc: Dictionary = c_v
+			if String(tc.get("branch", "")) == "lucky_treasury" and String(tc.get("pad_id", "")) != "":
+				var v_lv: int = int((tc.get("skills", {}) as Dictionary).get("village_interest", 0))
+				if v_lv >= 2:
+					treasury_gems += 1
+		gem_bonus += mini(3, treasury_gems)
 		ctx.add_gems(gem_bonus, 0.0, 0.0, "波次清剿奖励!")
 		var players: Array = state.get("players", [])
 		for pl_v in players:

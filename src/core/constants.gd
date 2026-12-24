@@ -38,13 +38,13 @@ const DUAL_ULT_COOLDOWN_SEC: float = 12.0
 
 # === ORDERED CATALOG IDS ===
 const HERO_IDS: Array = ["koala", "kangaroo", "rabbit", "capybara", "platypus"]
-const CRITTER_IDS: Array = ["frog", "dragon", "slime", "hedgehog", "greedfrog", "turtle"]
+const CRITTER_IDS: Array = ["frog", "hedgehog", "dragon", "turtle", "greedfrog"]
 const STAGE_IDS: Array = [1, 2, 3]
 
 # === DEFAULT SESSION SELECTIONS ===
 const DEFAULT_STAGE_ID: int = 1
 const DEFAULT_P1_HERO: String = "koala"
 const DEFAULT_P2_HERO: String = "kangaroo"
-const DEFAULT_P1_TOWERS: Array = ["frog", "slime"]
-const DEFAULT_P2_TOWERS: Array = ["dragon", "hedgehog"]
-const DEFAULT_DECK: Array = ["frog", "dragon", "slime", "turtle"]
+const DEFAULT_P1_TOWERS: Array = ["frog", "hedgehog"]
+const DEFAULT_P2_TOWERS: Array = ["dragon", "greedfrog"]
+const DEFAULT_DECK: Array = ["frog", "hedgehog", "dragon", "greedfrog"]

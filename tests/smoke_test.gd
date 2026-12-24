@@ -51,8 +51,8 @@ func _run_suite() -> void:
 		ctrl.is_two_player = true
 		ctrl.p1_hero_idx = (sid - 1) % 5
 		ctrl.p2_hero_idx = sid % 5
-		ctrl.p1_towers = ["frog", "slime"]
-		ctrl.p2_towers = ["dragon", "hedgehog"]
+		ctrl.p1_towers = ["frog", "hedgehog"]
+		ctrl.p2_towers = ["dragon", "greedfrog"]
 		ctrl.start_match()
 		await process_frame
 
@@ -118,8 +118,8 @@ func _run_suite() -> void:
 	# (4) poacher tower theft escape = 0 HP loss & permanent tower loss, (5) 2x enemy wave counts
 	ctrl.selected_stage = 1
 	ctrl.is_two_player = true
-	ctrl.p1_towers = ["frog", "slime"]
-	ctrl.p2_towers = ["dragon", "hedgehog"]
+	ctrl.p1_towers = ["frog", "hedgehog"]
+	ctrl.p2_towers = ["dragon", "greedfrog"]
 	ctrl.start_match()
 	await process_frame
 
@@ -166,7 +166,7 @@ func _run_suite() -> void:
 
 	# (4) Poacher tower theft escape: 0 treehouse HP lost, tower permanently gone
 	var victim_pad: Dictionary = pads_t[6]
-	var built_victim: bool = turret_sys.build_tower_at_pad(ctrl.ctx, p1_t, "slime", victim_pad)
+	var built_victim: bool = turret_sys.build_tower_at_pad(ctrl.ctx, p1_t, "hedgehog", victim_pad)
 	assert(built_victim, "Victim tower must build on pad[6]")
 	var victim_c: Dictionary = ctrl.ctx.state["critters"][-1]
 	combat_sys.spawn_enemy(ctrl.ctx, {"kind": "poacher", "lane": "top"})
@@ -189,7 +189,58 @@ func _run_suite() -> void:
 	assert(int(ctrl.ctx.state["base_hp"]) == hp_before_theft, "Stolen tower escape must NOT reduce base_hp")
 	assert(not ctrl.ctx.state["critters"].has(victim_c), "Stolen tower must NOT be returned on escape")
 	assert(ctrl.ctx.state["critters"].size() == critters_before_theft - 1, "Critter count must decrease by 1 permanently")
-	print("[TEST 5/7] v3.3 tweaks verified (unlimited towers, Lv.5, 20%->100% refill, theft=0 HP & no return, 2x enemies) OK")
+
+	# (v4.0) Verify 5 core towers x 2 branches = 10 ultimate towers x 2 skills = 20 skills + 0.2x Workshop Modal
+	assert(gd.CRITTER_IDS.size() == 5, "Must have 5 core towers (Single/Elemental/AoE/Intercept/Economy)")
+	var total_branches: int = 0
+	var total_skills: int = 0
+	for cid_v: Variant in gd.CRITTER_IDS:
+		var brs: Array = gd.get_tower_branches(String(cid_v))
+		assert(brs.size() == 2, "Each core tower must have exactly 2 branches")
+		total_branches += brs.size()
+		for b_v: Variant in brs:
+			var sks: Array = (b_v as Dictionary).get("skills", [])
+			assert(sks.size() == 2, "Each branch must have exactly 2 upgradeable skills")
+			total_skills += sks.size()
+	assert(total_branches == 10 and total_skills == 20, "Must have 10 branches and 20 skills total")
+
+	# Open 0.2x Workshop Modal on a Lv.3 tower, pick left branch (F), upgrade both skills (F/E), promote Lv.5 (R), close (G)
+	ctrl.ctx.state["gold"] = 5000
+	var ws_pad: Dictionary = pads_t[7]
+	assert(turret_sys.build_tower_at_pad(ctrl.ctx, p1_t, "greedfrog", ws_pad), "Must build greedfrog for workshop test")
+	var ws_c: Dictionary = ctrl.ctx.state["critters"][-1]
+	turret_sys.upgrade_critter_level(ws_c) # Lv.2
+	turret_sys.upgrade_critter_level(ws_c) # Lv.3
+	assert(turret_sys.needs_branch_choice(ws_c), "Lv.3 tower must require branch choice")
+	ctrl.ctx.open_tower_workshop(p1_t, ws_c)
+	assert(ctrl._workshop_modal.is_open(), "Tower workshop modal must open on Lv.3 tower")
+	# Pick right branch (lucky_treasury) via KEY_E
+	ctrl._workshop_modal.handle_hotkey(KEY_E)
+	assert(String(ws_c["branch"]) == "lucky_treasury" and int(ws_c["level"]) == 4, "Right branch must evolve greedfrog -> lucky_treasury Lv.4")
+	# Upgrade Skill 1 (village_interest via F), Skill 2 (lucky_charm via E), and Lv.5 (via R)
+	ctrl._workshop_modal.handle_hotkey(KEY_F)
+	ctrl._workshop_modal.handle_hotkey(KEY_E)
+	ctrl._workshop_modal.handle_hotkey(KEY_R)
+	assert(turret_sys.get_tower_skill_lv(ws_c, "village_interest") == 1, "Skill 1 must upgrade to Lv.1")
+	assert(turret_sys.get_tower_skill_lv(ws_c, "lucky_charm") == 1, "Skill 2 must upgrade to Lv.1")
+	assert(int(ws_c["level"]) == 5, "Branched tower must promote to Lv.5")
+	var luck_b: Dictionary = turret_sys.get_lucky_treasury_bonuses(ctrl.ctx.state)
+	assert(int(luck_b["arcade_discount"]) >= 10 and float(luck_b["slot_luck"]) > 0.05, "Lucky Treasury must grant arcade discount & slot luck")
+	ctrl._workshop_modal.handle_hotkey(KEY_G)
+	assert(not ctrl._workshop_modal.is_open(), "Workshop modal must close on G")
+
+	# Render all 10 3D branch evolutions without errors
+	for cid_v: Variant in gd.CRITTER_IDS:
+		var cid_s: String = String(cid_v)
+		for b_v: Variant in gd.get_tower_branches(cid_s):
+			var bid_s: String = String((b_v as Dictionary)["id"])
+			var tc: Dictionary = turret_sys.make_critter(ctrl.ctx, cid_s, 0.0, 0.0, "", 0)
+			tc["level"] = 4
+			tc["branch"] = bid_s
+			tc["skills"] = {"acorn_guards": 3}
+			ctrl.ctx.state["critters"].append(tc)
+	ctrl.sync_3d_scene(0.05)
+	print("[TEST 5/7] v4.0 5-Tower x 2-Branch x 2-Skill + 0.2x Workshop Modal + 10 3D Evolutions OK")
 
 	# Verify seamless wave clear -> Gem bonus -> auto next wave (NO inter-wave upgrade modal!)
 	ctrl.ctx.state["enemies"].clear()

@@ -760,10 +760,15 @@ func _refresh_deck_grid(
 		)
 		col.add_child(portrait_card)
 
+		var role_tag: String = String(critter.get("role", ""))
 		var lbl: Label = Label.new()
-		lbl.text = "%s %dG" % [String(critter["short"]), int(critter["cost"])]
+		lbl.text = (
+			"[%s] %s %dG" % [role_tag, String(critter["short"]), int(critter["cost"])]
+			if role_tag != ""
+			else "%s %dG" % [String(critter["short"]), int(critter["cost"])]
+		)
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.add_theme_font_size_override("font_size", 12)
+		lbl.add_theme_font_size_override("font_size", 11)
 		lbl.add_theme_color_override(
 			"font_color",
 			UiThemeRef.CRIMSON_TEXT if (in_p1 or in_p2 or solo_picked) else UiThemeRef.INK_DARK

@@ -603,12 +603,14 @@ static func _compute_focus_target(state: Dictionary, p: Dictionary) -> Dictionar
 				)
 		elif stype == "arcade_house" and d < 2.8:
 			var acd: float = float(state.get("arcade_cd", 0.0))
-			var can_play: bool = acd <= 0.0 and int(state.get("gold", 0)) >= GameData.ARCADE_COST_GOLD
+			var disc: int = int(TurretSystemRef.get_lucky_treasury_bonuses(state).get("arcade_discount", 0))
+			var ac_cost: int = maxi(15, GameData.ARCADE_COST_GOLD - disc)
+			var can_play: bool = acd <= 0.0 and int(state.get("gold", 0)) >= ac_cost
 			var sc: float = _facing_score(p, sp2) - (0.28 if can_play else 0.0)
 			var albl: String = (
 				"🎲 幸运游艺屋: 冷却 %.1fs" % acd
 				if acd > 0.0
-				else "🎲 幸运游艺屋: [%s]博盲盒(%dG)" % [key_act, GameData.ARCADE_COST_GOLD]
+				else "🎲 幸运游艺屋: [%s]博盲盒(%dG)" % [key_act, ac_cost]
 			)
 			if sc < best_score:
 				best_score = sc
@@ -671,14 +673,21 @@ static func _compute_focus_target(state: Dictionary, p: Dictionary) -> Dictionar
 			bonus = -0.45
 		else:
 			var ucost: int = TurretSystemRef.get_upgrade_cost(state, c)
-			if ucost > 0 and int(state.get("gold", 0)) >= ucost:
-				lbl = "⬆ 升级魔兽: [%s]升级(%dG)" % [key_act, ucost]
+			var clv: int = int(c.get("level", 1))
+			if TurretSystemRef.needs_branch_choice(c):
+				lbl = "🔧 工坊转职: [%s]选双分支(%dG)" % [key_act, ucost]
+				bonus = -0.32 if int(state.get("gold", 0)) >= ucost else 0.08
+			elif TurretSystemRef.can_open_workshop(c):
+				lbl = "⚡ 工坊秘技: [%s]点技能/进阶" % key_act
+				bonus = -0.20
+			elif ucost > 0 and int(state.get("gold", 0)) >= ucost:
+				lbl = "⬆ 升级防御塔: [%s]升Lv.%d(%dG)" % [key_act, clv + 1, ucost]
 				bonus = -0.22
 			elif bool(c.get("is_heavy", false)) and not bool(state.get("is_solo", false)):
 				lbl = "🤝 重炮换位: [%s]双人合抬" % key_pick
 				bonus = 0.05
 			elif ucost > 0:
-				lbl = "⬆ 升级魔兽: 需%dG" % ucost
+				lbl = "⬆ 升级防御塔: 需%dG" % ucost
 				bonus = 0.15
 		if lbl == "":
 			continue
@@ -1233,8 +1242,9 @@ static func _try_upgrade_nearby_critter(ctx: MatchContextRef, p: Dictionary, p_p
 	var best_sc: float = 1e9
 	for c_v in critters:
 		var c: Dictionary = c_v
+		var can_ws: bool = TurretSystemRef.can_open_workshop(c)
 		var ucost: int = TurretSystemRef.get_upgrade_cost(state, c)
-		if ucost <= 0:
+		if not can_ws and ucost <= 0:
 			continue
 		var ck: String = String(c.get("kind", ""))
 		var reach: float = 3.8 if ck == "turtle" else 2.8
@@ -1250,6 +1260,11 @@ static func _try_upgrade_nearby_critter(ctx: MatchContextRef, p: Dictionary, p_p
 		return false
 
 	var c: Dictionary = best_c
+	# Lv.3+ opens the 0.2x bullet-time Tower Workshop modal (Lv.4 branch choice / branch skills & Lv.5)
+	if TurretSystemRef.can_open_workshop(c):
+		ctx.open_tower_workshop(p, c)
+		return true
+
 	var ucost: int = best_ucost
 	var cx: float = float(c.get("x", 0.0))
 	var cz: float = float(c.get("z", 0.0))

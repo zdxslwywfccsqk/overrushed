@@ -24,15 +24,16 @@ const MenuScreensRef = preload("res://src/ui/menu_screens.gd")
 const HudOverlayRef = preload("res://src/ui/hud_overlay.gd")
 const ModalManagerRef = preload("res://src/ui/modal_manager.gd")
 const SlotMachineModalRef = preload("res://src/ui/slot_machine_modal.gd")
+const TowerWorkshopModalRef = preload("res://src/ui/tower_workshop_modal.gd")
 
 
 # === PUBLIC MEMBERS ===
 
 var current_screen: String = "title" # "title" | "select" | "play"
 var selected_stage: int = 1
-var selected_deck: Array = ["frog", "dragon", "hedgehog", "turtle"]
-var p1_towers: Array = ["frog", "slime"]
-var p2_towers: Array = ["dragon", "hedgehog"]
+var selected_deck: Array = ["frog", "hedgehog", "dragon", "greedfrog"]
+var p1_towers: Array = ["frog", "hedgehog"]
+var p2_towers: Array = ["dragon", "greedfrog"]
 var is_two_player: bool = true
 var difficulty: String = "normal" # "chill" | "normal" | "chaos"
 var p1_hero_idx: int = 0
@@ -56,6 +57,8 @@ var _menus: MenuScreensRef = null
 var _hud: HudOverlayRef = null
 var _modals: ModalManagerRef = null
 var _slot_modal: SlotMachineModalRef = null
+var _workshop_modal: TowerWorkshopModalRef = null
+var _workshop_player: Dictionary = {}
 var _focus_rings: Array[Node3D] = []
 var _focus_labels: Array[Label3D] = []
 
@@ -88,6 +91,7 @@ func _ready() -> void:
 	ctx.on_open_upgrade = _on_gameplay_open_upgrade
 	ctx.on_end_game = _on_gameplay_end_game
 	ctx.on_open_slot_machine = _on_gameplay_open_slot_machine
+	ctx.on_open_tower_workshop = _on_gameplay_open_tower_workshop
 
 	_setup_ui()
 	_setup_focus_rings()
@@ -110,9 +114,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	var raw_dt: float = minf(delta, ConstantsRef.MAX_DELTA_SEC)
 	var slot_open: bool = _slot_modal != null and _slot_modal.is_open()
+	var ws_open: bool = _workshop_modal != null and _workshop_modal.is_open()
 	if slot_open:
 		_slot_modal.update(raw_dt)
-	var sim_dt: float = raw_dt * ConstantsRef.SLOT_BULLET_TIME_SCALE if slot_open else raw_dt
+	var sim_dt: float = raw_dt * ConstantsRef.SLOT_BULLET_TIME_SCALE if (slot_open or ws_open) else raw_dt
 	_ui_clock += sim_dt
 	if current_screen == "play" and not ctx.state.is_empty():
 		step_match(sim_dt)
@@ -135,6 +140,8 @@ func show_screen(scr: String) -> void:
 		fl.visible = false
 	if _slot_modal != null:
 		_slot_modal.close()
+	if _workshop_modal != null:
+		_workshop_modal.close()
 
 	if scr == "title":
 		ctx.state = {}
@@ -309,6 +316,7 @@ func start_match() -> void:
 		"enemies": [],
 		"projectiles": [],
 		"trees": [],
+		"lava_zones": [],
 		"altar_previews": [],
 	}
 
@@ -347,7 +355,9 @@ func step_match(dt: float) -> void:
 		if float(st.get(tk, 0.0)) > 0.0:
 			st[tk] = maxf(0.0, float(st[tk]) - dt)
 
-	if _slot_modal == null or not _slot_modal.is_open():
+	var bullet_modal_open: bool = (_slot_modal != null and _slot_modal.is_open()) \
+		or (_workshop_modal != null and _workshop_modal.is_open())
+	if not bullet_modal_open:
 		_dispatch_player_inputs(dt)
 	CoopSystemRef.update_coop(ctx, dt)
 	InteractionSystemRef.update_world_items(ctx, dt)
@@ -443,6 +453,13 @@ func _setup_ui() -> void:
 	_slot_modal = SlotMachineModalRef.new()
 	_slot_modal.build(_ui_layer)
 	_slot_modal.reward_claimed.connect(_on_slot_reward_claimed)
+
+	_workshop_modal = TowerWorkshopModalRef.new()
+	_workshop_modal.build(_ui_layer)
+	_workshop_modal.branch_selected.connect(_on_workshop_branch_selected)
+	_workshop_modal.skill_upgrade_selected.connect(_on_workshop_skill_selected)
+	_workshop_modal.lv5_upgrade_selected.connect(_on_workshop_lv5_selected)
+	_workshop_modal.closed.connect(_on_workshop_closed)
 
 	# Menu Screen Signals
 	_menus.start_adventure_pressed.connect(func() -> void: SoundFX.play("click"); show_screen("select"))
@@ -567,6 +584,9 @@ func _handle_hotkey(kc: int) -> void:
 	if _slot_modal != null and _slot_modal.is_open():
 		if kc == KEY_SPACE or kc == KEY_ENTER or kc == KEY_KP_ENTER:
 			_slot_modal.try_confirm()
+		return
+	if _workshop_modal != null and _workshop_modal.is_open():
+		_workshop_modal.handle_hotkey(kc)
 		return
 	var phase: String = String(ctx.state.get("phase", ""))
 	if phase == "upgrade":
@@ -810,6 +830,44 @@ func _on_slot_reward_claimed(roll: Dictionary) -> void:
 	CasinoSystemRef.apply_slot_reward(ctx, roll)
 	ctx.state["slot_buff_count"] = (ctx.state.get("active_buffs", []) as Array).size()
 	_hud.update_hud(ctx.state)
+
+
+func _on_gameplay_open_tower_workshop(p: Dictionary, c: Dictionary) -> void:
+	if _workshop_modal == null or ctx.state.is_empty():
+		return
+	_workshop_player = p
+	_workshop_modal.open_for_tower(p, c, ctx.state)
+
+
+func _on_workshop_branch_selected(branch_id: String) -> void:
+	if _workshop_modal == null or ctx.state.is_empty():
+		return
+	var c: Dictionary = _workshop_modal.get_target_critter()
+	if TurretSystemRef.choose_branch(ctx, _workshop_player, c, branch_id):
+		_workshop_modal.refresh(ctx.state)
+		_hud.update_hud(ctx.state)
+
+
+func _on_workshop_skill_selected(skill_id: String) -> void:
+	if _workshop_modal == null or ctx.state.is_empty():
+		return
+	var c: Dictionary = _workshop_modal.get_target_critter()
+	if TurretSystemRef.upgrade_tower_skill(ctx, _workshop_player, c, skill_id):
+		_workshop_modal.refresh(ctx.state)
+		_hud.update_hud(ctx.state)
+
+
+func _on_workshop_lv5_selected() -> void:
+	if _workshop_modal == null or ctx.state.is_empty():
+		return
+	var c: Dictionary = _workshop_modal.get_target_critter()
+	if TurretSystemRef.upgrade_branched_to_lv5(ctx, _workshop_player, c):
+		_workshop_modal.refresh(ctx.state)
+		_hud.update_hud(ctx.state)
+
+
+func _on_workshop_closed() -> void:
+	_workshop_player = {}
 
 
 func _on_gameplay_end_game(won: bool) -> void:

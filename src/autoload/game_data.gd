@@ -237,6 +237,33 @@ func get_critter(cid: String) -> Dictionary:
 	return CRITTER_CATALOG.get(cid, CRITTER_CATALOG["frog"])
 
 
+func get_tower_branches(cid: String) -> Array:
+	var meta: Dictionary = get_critter(cid)
+	var b_v: Variant = meta.get("branches", [])
+	return b_v as Array if b_v is Array else []
+
+
+func get_tower_branch_def(cid: String, branch_id: String) -> Dictionary:
+	if branch_id == "":
+		return {}
+	for b_v: Variant in get_tower_branches(cid):
+		var b: Dictionary = b_v as Dictionary
+		if String(b.get("id", "")) == branch_id:
+			return b
+	return {}
+
+
+func get_tower_skill_def(cid: String, branch_id: String, skill_id: String) -> Dictionary:
+	var b: Dictionary = get_tower_branch_def(cid, branch_id)
+	if b.is_empty():
+		return {}
+	for sk_v: Variant in b.get("skills", []):
+		var sk: Dictionary = sk_v as Dictionary
+		if String(sk.get("id", "")) == skill_id:
+			return sk
+	return {}
+
+
 func get_enemy(eid: String) -> Dictionary:
 	return ENEMY_SPECS.get(eid, ENEMY_SPECS["grunt"])
 

@@ -413,6 +413,22 @@ static func animate_critter(node: Node3D, c: Dictionary, dt: float, t: float, up
 		else:
 			bar.visible = false
 
+	# Dynamic 3D Branch Architectural Evolution Visuals (10 ultimate towers)
+	var branch_id: String = String(c.get("branch", ""))
+	if branch_id != "":
+		var cur_b: String = String(node.get_meta("branch_visual_id", ""))
+		if cur_b != branch_id:
+			var old_bv: Node = body_grp.get_node_or_null("BranchVisual")
+			if old_bv != null:
+				old_bv.queue_free()
+			var bv: Node3D = _build_branch_visual(branch_id)
+			bv.name = "BranchVisual"
+			body_grp.add_child(bv)
+			node.set_meta("branch_visual_id", branch_id)
+		var bv_node: Node3D = body_grp.get_node_or_null("BranchVisual") as Node3D
+		if bv_node != null:
+			_animate_branch_visual(bv_node, branch_id, c, t, id_phase)
+
 	# Keep 3D Tag permanently hidden (zero pixelated 3D text)
 	var tag: Label3D = node.get_node_or_null("Tag") as Label3D
 	if tag != null:
@@ -1478,3 +1494,187 @@ static func _build_tower_palisade(root: Node3D, body_grp: Node3D) -> void:
 	bell.add_child(bell_cup)
 	body_grp.add_child(bell)
 	root.set_meta("bell_cup", bell_cup)
+
+
+# === 10 ULTIMATE BRANCH 3D ARCHITECTURAL EVOLUTIONS ===
+
+static func _build_branch_visual(branch_id: String) -> Node3D:
+	var bv: Node3D = Node3D.new()
+	var gold_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.84, 0.22), {
+		"outline": true,
+		"outline_width": 0.014,
+		"emission": Color(1.0, 0.78, 0.16),
+		"emission_strength": 0.42,
+		"specular_strength": 0.86,
+		"specular_shininess": 68.0,
+	})
+	var crimson_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.92, 0.20, 0.26), {
+		"outline": true,
+		"outline_width": 0.014,
+		"specular_strength": 0.48,
+	})
+	var cyan_glow: ShaderMaterial = MatLib.make_toon_mat(Color(0.32, 0.90, 1.0), {
+		"outline": true,
+		"outline_width": 0.012,
+		"emission": Color(0.28, 0.86, 1.0),
+		"emission_strength": 1.35,
+	})
+	var emerald_glow: ShaderMaterial = MatLib.make_toon_mat(Color(0.22, 0.94, 0.56), {
+		"outline": true,
+		"outline_width": 0.012,
+		"emission": Color(0.18, 0.88, 0.48),
+		"emission_strength": 1.15,
+	})
+	var magma_glow: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.36, 0.08), {
+		"outline": true,
+		"outline_width": 0.012,
+		"emission": Color(1.0, 0.32, 0.06),
+		"emission_strength": 1.60,
+	})
+	var steel_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.26, 0.30, 0.38), {
+		"outline": true,
+		"outline_width": 0.015,
+		"specular_strength": 0.76,
+	})
+	var honey_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.78, 0.14), {
+		"outline": true,
+		"outline_width": 0.014,
+		"emission": Color(1.0, 0.68, 0.08),
+		"emission_strength": 0.45,
+		"specular_strength": 0.74,
+	})
+
+	match branch_id:
+		"crossbow":
+			# Twin brass-and-emerald repeating crossbow prod wings + quiver rack
+			for side: float in [-1.0, 1.0]:
+				MatLib.add_mesh(bv, MatLib.box(Vector3(0.46, 0.075, 0.10)), gold_mat, Vector3(side * 0.44, 1.05, 0.05), Vector3(0.0, side * 0.25, -side * 0.14))
+				MatLib.add_mesh(bv, MatLib.octa(0.085), emerald_glow, Vector3(side * 0.68, 1.02, -0.02), Vector3.ZERO, Vector3.ONE, false)
+			MatLib.add_mesh(bv, MatLib.torus(0.42, 0.50, 20, 8), emerald_glow, Vector3(0.0, 0.82, 0.0), Vector3.ZERO, Vector3(1.0, 0.5, 1.0), false)
+		"beehive":
+			# Hanging golden honeycomb hive + 3 orbiting cartoon guard bees
+			MatLib.add_mesh(bv, MatLib.sphere(0.24, 0.36, 12, 16), honey_mat, Vector3(0.46, 0.94, 0.06))
+			MatLib.add_mesh(bv, MatLib.torus(0.18, 0.25, 16, 6), steel_mat, Vector3(0.46, 0.94, 0.06), Vector3.ZERO, Vector3(1.0, 0.5, 1.0))
+			var bees: Node3D = Node3D.new()
+			bees.name = "OrbitGroup"
+			bees.position = Vector3(0.0, 1.24, 0.0)
+			for i: int in range(3):
+				var ang: float = float(i) * TAU / 3.0
+				var bx: float = cos(ang) * 0.66
+				var bz: float = sin(ang) * 0.66
+				MatLib.add_mesh(bees, MatLib.sphere(0.078, -1.0, 8, 10), honey_mat, Vector3(bx, 0.08 * sin(float(i)), bz), Vector3.ZERO, Vector3(1.25, 0.9, 0.9), false)
+				MatLib.add_mesh(bees, MatLib.torus(0.055, 0.080, 10, 6), steel_mat, Vector3(bx, 0.08 * sin(float(i)), bz), Vector3(0.0, ang, PI * 0.5), Vector3.ONE, false)
+			bv.add_child(bees)
+		"railgun":
+			# Twin vertical electric rail fins + pulsing cyan capacitor rings
+			for side: float in [-1.0, 1.0]:
+				MatLib.add_mesh(bv, MatLib.box(Vector3(0.08, 0.72, 0.16)), steel_mat, Vector3(side * 0.44, 1.18, 0.0))
+				MatLib.add_mesh(bv, MatLib.box(Vector3(0.04, 0.64, 0.06)), cyan_glow, Vector3(side * 0.40, 1.18, 0.08), Vector3.ZERO, Vector3.ONE, false)
+			var rails: Node3D = Node3D.new()
+			rails.name = "OrbitGroup"
+			rails.position = Vector3(0.0, 1.28, 0.0)
+			MatLib.add_mesh(rails, MatLib.torus(0.42, 0.48, 22, 8), cyan_glow, Vector3.ZERO, Vector3(0.28, 0.0, 0.0), Vector3.ONE, false)
+			bv.add_child(rails)
+		"alchemy_mill":
+			# Orbiting frost-emerald alchemy vials + glowing tailwind aura ring
+			var vials: Node3D = Node3D.new()
+			vials.name = "OrbitGroup"
+			vials.position = Vector3(0.0, 1.08, 0.0)
+			for i: int in range(4):
+				var ang: float = float(i) * PI * 0.5
+				var mat_v: ShaderMaterial = cyan_glow if i % 2 == 0 else emerald_glow
+				MatLib.add_mesh(vials, MatLib.sphere(0.11, 0.20, 10, 12), mat_v, Vector3(cos(ang) * 0.54, 0.0, sin(ang) * 0.54), Vector3.ZERO, Vector3.ONE, false)
+			bv.add_child(vials)
+			MatLib.add_mesh(bv, MatLib.torus(0.56, 0.63, 24, 8), emerald_glow, Vector3(0.0, 0.16, 0.0), Vector3.ZERO, Vector3(1.0, 0.4, 1.0), false)
+		"lava_hearth":
+			# Volcanic obsidian spikes & glowing magma halo around the hearth
+			for i: int in range(6):
+				var ang: float = float(i) * TAU / 6.0
+				MatLib.add_mesh(bv, MatLib.cyl(0.02, 0.11, 0.38, 6), steel_mat, Vector3(cos(ang) * 0.56, 0.78, sin(ang) * 0.56), Vector3(sin(ang) * 0.3, 0.0, -cos(ang) * 0.3))
+				MatLib.add_mesh(bv, MatLib.sphere(0.075, -1.0, 8, 10), magma_glow, Vector3(cos(ang) * 0.56, 0.62, sin(ang) * 0.56), Vector3.ZERO, Vector3.ONE, false)
+			MatLib.add_mesh(bv, MatLib.torus(0.54, 0.64, 22, 8), magma_glow, Vector3(0.0, 0.15, 0.0), Vector3.ZERO, Vector3(1.0, 0.45, 1.0), false)
+		"steam_boiler":
+			# Brass pressure boiler dome + spinning cyan water sprinkler rotor on top
+			MatLib.add_mesh(bv, MatLib.cyl(0.20, 0.24, 0.42, 14), gold_mat, Vector3(0.50, 0.62, -0.08))
+			MatLib.add_mesh(bv, MatLib.sphere(0.20, -1.0, 10, 14), gold_mat, Vector3(0.50, 0.84, -0.08))
+			var spr: Node3D = Node3D.new()
+			spr.name = "OrbitGroup"
+			spr.position = Vector3(0.50, 1.12, -0.08)
+			MatLib.add_mesh(spr, MatLib.box(Vector3(0.56, 0.055, 0.055)), cyan_glow, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+			MatLib.add_mesh(spr, MatLib.box(Vector3(0.055, 0.055, 0.56)), cyan_glow, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+			bv.add_child(spr)
+		"ironwood_fort":
+			# Heavy iron rampart spikes + golden invulnerability shield dome (toggled during Golden Bell)
+			for i: int in range(5):
+				var lx: float = lerpf(-0.46, 0.46, float(i) / 4.0)
+				MatLib.add_mesh(bv, MatLib.cyl(0.015, 0.065, 0.30, 6), steel_mat, Vector3(lx, 0.50, 0.24), Vector3(0.85, 0.0, 0.0))
+			var dome_mat: StandardMaterial3D = MatLib.make_alpha_mat(Color(1.0, 0.86, 0.24, 0.42), Color(1.0, 0.82, 0.20), 1.35, true, true)
+			var shield_dome: MeshInstance3D = MatLib.add_mesh(bv, MatLib.sphere(0.95, -1.0, 14, 18), dome_mat, Vector3(0.0, 0.62, 0.0), Vector3.ZERO, Vector3.ONE, false)
+			shield_dome.name = "InvulnDome"
+			shield_dome.visible = false
+		"militia_camp":
+			# Twin fluttering crimson banners + 3 cute 3D patrolling animal militia guards (visible by skill lv!)
+			for side: float in [-1.0, 1.0]:
+				MatLib.add_mesh(bv, MatLib.cyl(0.025, 0.030, 0.96, 8), gold_mat, Vector3(side * 0.56, 0.92, -0.10))
+				MatLib.add_mesh(bv, MatLib.box(Vector3(0.24, 0.34, 0.03)), crimson_mat, Vector3(side * 0.68, 1.24, -0.10))
+			var guards_grp: Node3D = Node3D.new()
+			guards_grp.name = "MilitiaGuards"
+			var fur_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.86, 0.52, 0.24), {"outline": true, "outline_width": 0.014})
+			for gi: int in range(3):
+				var g: Node3D = Node3D.new()
+				g.name = "Guard%d" % gi
+				MatLib.add_mesh(g, MatLib.sphere(0.16, 0.26, 10, 12), fur_mat, Vector3(0.0, 0.22, 0.0))
+				MatLib.add_mesh(g, MatLib.sphere(0.14, -1.0, 10, 12), fur_mat, Vector3(0.0, 0.44, 0.0))
+				MatLib.add_mesh(g, MatLib.cyl(0.08, 0.16, 0.12, 10), crimson_mat, Vector3(0.0, 0.56, 0.0))
+				MatLib.add_mesh(g, MatLib.box(Vector3(0.06, 0.32, 0.06)), gold_mat, Vector3(0.18, 0.36, 0.08))
+				g.visible = false
+				guards_grp.add_child(g)
+			bv.add_child(guards_grp)
+		"gold_meteor":
+			# Orbiting royal gold bullion meteors around the cannon
+			var meteors: Node3D = Node3D.new()
+			meteors.name = "OrbitGroup"
+			meteors.position = Vector3(0.0, 1.18, 0.0)
+			for i: int in range(4):
+				var ang: float = float(i) * PI * 0.5
+				MatLib.add_mesh(meteors, MatLib.octa(0.13), gold_mat, Vector3(cos(ang) * 0.64, 0.0, sin(ang) * 0.64), Vector3.ZERO, Vector3.ONE, false)
+			bv.add_child(meteors)
+		"lucky_treasury":
+			# Spinning lucky casino star ring + glowing cyan gem crystal apex
+			var luck: Node3D = Node3D.new()
+			luck.name = "OrbitGroup"
+			luck.position = Vector3(0.0, 1.38, 0.0)
+			MatLib.add_mesh(luck, MatLib.octa(0.18), cyan_glow, Vector3(0.0, 0.18, 0.0), Vector3.ZERO, Vector3(0.85, 1.35, 0.85), false)
+			for i: int in range(3):
+				var ang: float = float(i) * TAU / 3.0
+				MatLib.add_star_mesh(luck, gold_mat, Vector3(cos(ang) * 0.46, 0.0, sin(ang) * 0.46), 0.10)
+			bv.add_child(luck)
+
+	return bv
+
+
+static func _animate_branch_visual(bv: Node3D, branch_id: String, c: Dictionary, t: float, id_phase: float) -> void:
+	var orbit: Node3D = bv.get_node_or_null("OrbitGroup") as Node3D
+	if orbit != null:
+		var spd: float = 3.6 if branch_id in ["beehive", "steam_boiler"] else 1.9
+		orbit.rotation.y = t * spd + id_phase
+	if branch_id == "ironwood_fort":
+		var dome: Node3D = bv.get_node_or_null("InvulnDome") as Node3D
+		if dome != null:
+			dome.visible = float(c.get("invuln_timer", 0.0)) > 0.0
+			if dome.visible:
+				dome.rotation.y = t * 2.5
+	elif branch_id == "militia_camp":
+		var ggrp: Node3D = bv.get_node_or_null("MilitiaGuards") as Node3D
+		if ggrp != null:
+			var sks: Dictionary = c.get("skills", {})
+			var glv: int = int(sks.get("acorn_guards", 0))
+			for gi: int in range(3):
+				var g: Node3D = ggrp.get_node_or_null("Guard%d" % gi) as Node3D
+				if g == null:
+					continue
+				g.visible = gi < glv
+				if g.visible:
+					var ang: float = t * 1.6 + float(gi) * (TAU / maxf(1.0, float(glv))) + id_phase
+					g.position = Vector3(cos(ang) * 1.15, absf(sin(t * 7.5 + float(gi))) * 0.14, sin(ang) * 0.95)
+					g.rotation.y = -ang + PI * 0.5

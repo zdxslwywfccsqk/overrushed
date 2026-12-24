@@ -29,6 +29,7 @@ var on_floater: Callable = Callable()
 var on_wave_banner: Callable = Callable()
 var on_open_upgrade: Callable = Callable()
 var on_open_slot_machine: Callable = Callable()
+var on_open_tower_workshop: Callable = Callable()
 var on_end_game: Callable = Callable()
 
 
@@ -63,6 +64,12 @@ func open_upgrade(bonus_gold: int) -> void:
 func open_slot_machine(p: Dictionary, roll: Dictionary) -> void:
 	if on_open_slot_machine.is_valid():
 		on_open_slot_machine.call(p, roll)
+
+
+## Triggers the 0.2x bullet-time Tower Workshop modal (Lv.4 branch choice / branch skills & Lv.5).
+func open_tower_workshop(p: Dictionary, c: Dictionary) -> void:
+	if on_open_tower_workshop.is_valid():
+		on_open_tower_workshop.call(p, c)
 
 
 ## Increments the match crystal gem balance and emits a sparkling cyan floater.
