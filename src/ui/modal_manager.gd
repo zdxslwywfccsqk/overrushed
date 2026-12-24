@@ -26,14 +26,14 @@ signal next_stage_requested
 
 # === CONSTANTS ===
 const COOP_GUIDE_TEXT: String = (
-	"1. 🌟 抛接合体弹：P1 按 G 扔出任意食材/炒椒/冰水 → P2 空中接住（或落地 1.8 秒内捡起）"
-	+ "立刻共鸣变为 🌟 双人合体超能弹，喂塔触发超载并对 Boss 护盾造成 2.6× 破盾伤害！\n\n"
-	+ "2. 🔥 双人合抬重炮 & 瞄准超载：双人炎龙巨炮与吞金巨炮蛙单人抱不动，需两人同时靠近按 F/K "
-	+ "触发 3D 金色连线合抬；就位后 1 人按住 E/J 瞄准蓄力 + 队友喂弹触发 3× 爆发！\n\n"
-	+ "3. 🔔 双钟同步破盾：Boss 开启双人共鸣护盾时，两人必须在 2.8 秒内同时敲响地图两侧黄金钟楼，"
-	+ "瞬间粉碎护盾并触发 6.5 秒 2.2× 易伤眩晕！\n\n"
-	+ "4. 🌈 双雄合击必杀：两人 2.6 秒内同时放招牌技（R+O同放 → 双雄虹光天罚）引爆全屏必杀！"
-	+ "拍醒粉毛衣考拉触发双人天雷；袋鼠按 F 抱起队友按 G 弹射过河！"
+	"1. 🏠 非对称 2+2 屋舍原地建塔：战前 P1 与 P2 各配置 2 座专属小动物防御塔！走进任意空屋舍地基，"
+	+ "P1 按 F / E、P2 按 K / J 即可花 🪙 金币原地建塔；靠近已有防御塔按 E / J 可直接升星强化！\n\n"
+	+ "2. 🌟 搬料爆炒 & 接力合体弹：搬运谷仓浆果、灶房爆炒红椒与山泉冰水喂塔装弹；P1 按 G 扔出食材，"
+	+ "P2 空中接住（或落地 1.8 秒内拾取）立刻共鸣为 🌟 双人合体超能弹，喂塔触发超载并打出 2.6× 破盾暴击！\n\n"
+	+ "3. 🎰 💎 晶钻老虎机 & 🪙 幸运游艺屋：击退石精与 Boss 爆出 💎 晶钻！在 🎰 晶钻老虎机屋按 E / J 消耗 2 💎 "
+	+ "开启 0.2× 慢动作保护转动 3 滚轮抽逆天全村增益（三连 777 超级大奖）；在 🎲 幸运游艺屋花 50G 博盲盒金币、晶钻喷泉或天降 Lv.2 白嫖塔！\n\n"
+	+ "4. 🔔 双钟破石盾 & 🌈 R+O 双雄合击：石精 Boss 开启双人共鸣岩盾时，2.8 秒内同步敲响两侧村口警钟亭"
+	+ "粉碎岩盾并触发 2.2× 易伤眩晕！两人 2.6 秒内同放招牌技（R + O）引爆全屏 🌈 双雄虹光天罚，合力守卫村长古橡树屋！"
 )
 
 
@@ -272,14 +272,14 @@ func open_upgrade_modal(
 	if modal_upgrade == null:
 		return
 	if wave_num > 0:
-		_lbl_upg_title.text = "✨ 第 %d 波守住！（奖金 +%dG）选一项强化" % [wave_num, bonus_gold]
+		_lbl_upg_title.text = "✨ 第 %d 波石精击退！（奖金 +%dG）选一项强化" % [wave_num, bonus_gold]
 	else:
 		_lbl_upg_title.text = "✨ 波次守住！（奖金 +%dG）选一项强化" % bonus_gold
 
 	if next_wave_hint != "":
 		_lbl_upg_hint.text = next_wave_hint
 	else:
-		_lbl_upg_hint.text = "即将进入第 %d 波 — 按数字键 1 / 2 / 3 或点击卡片选择强化" % (wave_num + 1)
+		_lbl_upg_hint.text = "即将迎战第 %d 波石精军团 — 按数字键 1 / 2 / 3 或点击卡片选择强化" % (wave_num + 1)
 
 	UiThemeRef.clear_children(_upgrade_grid)
 	for i: int in range(choices.size()):
@@ -317,7 +317,7 @@ func show_end_modal(won: bool, vm: Dictionary) -> void:
 
 	var coop: Dictionary = vm.get("coop", {})
 	if won:
-		var stage_name: String = String(vm.get("stage_name", vm.get("stage_short_name", "工坊")))
+		var stage_name: String = String(vm.get("stage_name", vm.get("stage_short_name", "动物村")))
 		var stars: int = clampi(int(vm.get("stars", 3)), 0, 3)
 		var kills: int = int(vm.get("kills", 0))
 		var synergy: int = int(vm.get("synergy_score", coop.get("synergy_score", 0)))
@@ -326,11 +326,14 @@ func show_end_modal(won: bool, vm: Dictionary) -> void:
 		var dual_ults: int = int(vm.get("dual_ults", coop.get("dual_ults", 0)))
 		var has_next: bool = bool(vm.get("has_next_stage", int(vm.get("selected_stage", 3)) < 3))
 
-		_lbl_end_title.text = String(vm.get("title", "🎉 %s 守卫成功！" % stage_name))
+		_lbl_end_title.text = String(vm.get(
+			"title",
+			"🎉 %s 守卫成功！村长古橡树屋安然无恙！" % stage_name
+		))
 		_lbl_end_stars.text = "★".repeat(stars) + "☆".repeat(3 - stars)
 		_lbl_end_desc.text = String(vm.get(
 			"desc",
-			"击退 %d 敌人 | 🤝 默契总分 %d · 合体弹 %d 次 · 双钟破盾 %d 次 · 双雄合击 %d 次" % [
+			"击碎 %d 名石精军团 | 🤝 默契总分 %d · 合体弹 %d 次 · 双钟破盾 %d 次 · 双雄合击 %d 次" % [
 				kills,
 				synergy,
 				relays,
@@ -341,11 +344,14 @@ func show_end_modal(won: bool, vm: Dictionary) -> void:
 		_btn_end_next.visible = has_next
 	else:
 		var wave_num: int = int(vm.get("wave_num", int(vm.get("wave_index", 0)) + 1))
-		_lbl_end_title.text = String(vm.get("title", "😵 工坊沦陷！古龙幼崽被吵醒了"))
+		_lbl_end_title.text = String(vm.get(
+			"title",
+			"😵 村长古橡树屋失守！石精军团冲破防线"
+		))
 		_lbl_end_stars.text = "☆☆☆"
 		_lbl_end_desc.text = String(vm.get(
 			"desc",
-			"坚持到第 %d 波 · 提示：多抛接制作🌟合体弹，Boss 举盾时同步敲响左右钟楼！" % wave_num
+			"坚持到第 %d 波 · 提示：多用 2+2 屋舍原地建塔与 🎰 晶钻老虎机抽强力增益，石精 Boss 举岩盾时同步敲响警钟亭！" % wave_num
 		))
 		_btn_end_next.visible = false
 
@@ -477,8 +483,8 @@ func _build_coop_guide_modal(parent_layer: CanvasLayer) -> void:
 	var shell: Dictionary = _make_modal_shell(
 		parent_layer,
 		"CoopGuideModal",
-		"🤝 双人同场动态分工 · 4 大必看机制",
-		Vector2(720.0, 440.0)
+		"🤝 动物村防卫战 v3.0 · 双人协作必看机制",
+		Vector2(740.0, 470.0)
 	)
 	modal_coop = shell["root"]
 	var body: VBoxContainer = shell["body"]
@@ -490,7 +496,7 @@ func _build_coop_guide_modal(parent_layer: CanvasLayer) -> void:
 	lbl_text.text = COOP_GUIDE_TEXT
 	body.add_child(lbl_text)
 
-	var btn_ok: Button = UiThemeRef.make_btn("懂了，找搭档开干！", UiThemeRef.CRIMSON, Color.WHITE, 16)
+	var btn_ok: Button = UiThemeRef.make_btn("懂了，守护村长古橡树屋！", UiThemeRef.CRIMSON, Color.WHITE, 16)
 	btn_ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	btn_ok.pressed.connect(func() -> void:
 		modal_coop.visible = false
@@ -525,7 +531,7 @@ func _build_pause_modal(parent_layer: CanvasLayer) -> void:
 	var shell: Dictionary = _make_modal_shell(
 		parent_layer,
 		"PauseModal",
-		"⏸ 工坊暂歇",
+		"⏸ 动物村暂歇",
 		Vector2(460.0, 220.0)
 	)
 	modal_pause = shell["root"]
@@ -535,10 +541,10 @@ func _build_pause_modal(parent_layer: CanvasLayer) -> void:
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_theme_constant_override("separation", 10)
 
-	var btn_resume: Button = UiThemeRef.make_btn("▶ 继续", UiThemeRef.CRIMSON, Color.WHITE, 15)
+	var btn_resume: Button = UiThemeRef.make_btn("▶ 继续守村", UiThemeRef.CRIMSON, Color.WHITE, 15)
 	btn_resume.pressed.connect(func() -> void: resume_requested.emit())
 
-	var btn_restart: Button = UiThemeRef.make_btn("🔄 重开", UiThemeRef.CREAM_BTN, UiThemeRef.INK_DARK, 15)
+	var btn_restart: Button = UiThemeRef.make_btn("🔄 重开本关", UiThemeRef.CREAM_BTN, UiThemeRef.INK_DARK, 15)
 	btn_restart.pressed.connect(func() -> void: restart_requested.emit())
 
 	var btn_select: Button = UiThemeRef.make_btn("🗺️ 选关", UiThemeRef.CREAM_BTN, UiThemeRef.INK_DARK, 15)
@@ -554,8 +560,8 @@ func _build_end_modal(parent_layer: CanvasLayer) -> void:
 	var shell: Dictionary = _make_modal_shell(
 		parent_layer,
 		"EndModal",
-		"🎉 守卫成功！",
-		Vector2(560.0, 300.0)
+		"🎉 村长古橡树屋守卫成功！",
+		Vector2(580.0, 310.0)
 	)
 	modal_end = shell["root"]
 	_lbl_end_title = shell["title_lbl"]

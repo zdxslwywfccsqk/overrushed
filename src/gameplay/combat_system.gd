@@ -367,13 +367,16 @@ static func _update_enemies(ctx: MatchContextRef, dt: float) -> void:
 			e["wp"] = wp_idx
 			if wp_idx >= path.size():
 				var dmg_base: int = int(e.get("dmg_base", 1))
-				state["base_hp"] = maxi(0, int(state.get("base_hp", 0)) - dmg_base)
-				state["dragon_hurt_timer"] = 0.8
-				state["shake"] = 0.35
-				SoundFX.play("alert")
 				var stage_d: Dictionary = state.get("stage", {})
-				var bd_pos: Vector3 = stage_d.get("baby_dragon_pos", Vector3(14.2, 0.0, 0.0))
-				ctx.add_floater(bd_pos.x, bd_pos.z, "吵醒幼龙! -%d" % dmg_base, Color(1.0, 0.30, 0.42), 19)
+				var bd_pos: Vector3 = stage_d.get("baby_dragon_pos", Vector3(18.4, 0.0, 0.0))
+				if dmg_base > 0:
+					state["base_hp"] = maxi(0, int(state.get("base_hp", 0)) - dmg_base)
+					state["dragon_hurt_timer"] = 0.8
+					state["shake"] = 0.35
+					SoundFX.play("alert")
+					ctx.add_floater(bd_pos.x, bd_pos.z, "🌳 树屋受损! -%d" % dmg_base, Color(1.0, 0.30, 0.42), 19)
+				else:
+					ctx.add_floater(bd_pos.x, bd_pos.z, "💎 送财小石精溜走了!", Color(0.45, 0.92, 1.0), 17)
 				var node_v: Variant = e.get("node", null)
 				if is_instance_valid(node_v):
 					(node_v as Node).queue_free()
@@ -409,6 +412,17 @@ static func _handle_enemy_death(ctx: MatchContextRef, e: Dictionary, gold_mult: 
 		Color(1.0, 0.85, 0.35) if is_boss else Color(1.0, 0.42, 0.56),
 		20 if is_boss else 8
 	)
+
+	var kind: String = String(e.get("kind", "grunt"))
+	var edef: Dictionary = GameData.get_enemy(kind)
+	var gem_chance: float = float(edef.get("gem_chance", 0.0))
+	var gem_drop: int = int(edef.get("gem_drop", 0))
+	if gem_drop > 0 and (gem_chance >= 1.0 or randf() < gem_chance):
+		var gem_reason: String = (
+			"宝石石精!" if kind == "gem_pebble"
+			else ("领主晶钻!" if is_boss else "晶钻掉落")
+		)
+		ctx.add_gems(gem_drop, ex, ez - 0.5, gem_reason)
 
 	var xp_amt: int = int(e.get("xp", 0))
 	var players: Array = state.get("players", [])
@@ -628,6 +642,15 @@ static func _check_wave_and_end_state(ctx: MatchContextRef) -> void:
 		var w: Dictionary = waves[widx]
 		var bonus: int = int(w.get("reward_gold", 0))
 		state["gold"] = int(state.get("gold", 0)) + bonus
+		var has_boss: bool = false
+		var groups: Array = w.get("groups", [])
+		for grp_v in groups:
+			var gtype: String = String((grp_v as Dictionary).get("type", ""))
+			if bool(GameData.get_enemy(gtype).get("is_boss", false)):
+				has_boss = true
+				break
+		var wave_gems: int = 2 if (has_boss or widx >= 4) else 1
+		ctx.add_gems(wave_gems, 0.0, 0.0, "波次清剿奖励!")
 		var players: Array = state.get("players", [])
 		for pl_v in players:
 			var pl: Dictionary = pl_v

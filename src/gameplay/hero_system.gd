@@ -25,9 +25,11 @@ static func make_player(ctx: MatchContextRef, pid: int, hero_id: String, pos: Ve
 		ctx.entities_root.add_child(node)
 
 	var fx: float = 1.0 if pid == 1 else -1.0
+	var default_towers: Array = GameData.p1_towers.duplicate() if pid == 1 else GameData.p2_towers.duplicate()
 	return {
 		"id": pid,
 		"hero_id": hero_id,
+		"towers": default_towers,
 		"name": "P%d·%s" % [pid, String(meta.get("short", hero_id))],
 		"x": pos.x,
 		"z": pos.z,

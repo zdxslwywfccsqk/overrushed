@@ -1,9 +1,10 @@
 class_name HudOverlay
 extends RefCounted
-## In-match HUD overlay and screen-space 3D floating combat text manager.
+## In-match HUD overlay and screen-space 3D floating combat text manager for OverRushed v3.0.
 ##
 ## Owns `floaters_container` and `play_root` Controls under the UI CanvasLayer.
-## Updates purely from read-only match state Dictionaries and emits button signals.
+## Displays Dual Economy (Gold + Gems), active Slot Buffs, per-player 2-tower hotkeys,
+## and urgent Stone Spirit Boss co-op alerts.
 
 
 # === PRELOADS ===
@@ -23,12 +24,19 @@ const FLOATER_RISE_SPEED: float = 1.45
 const FLOATER_START_Y: float = 1.85
 const FLOATER_LIFETIME: float = 1.35
 
+const GEM_CHIP_BG: Color = Color(0.06, 0.24, 0.34, 0.94)
+const GEM_CHIP_FG: Color = Color(0.46, 0.95, 1.0, 1.0)
+const SLOT_CHIP_BG: Color = Color(0.36, 0.08, 0.24, 0.92)
+const SLOT_CHIP_FG: Color = Color(1.0, 0.86, 0.36, 1.0)
+
 
 # === VIEW REFERENCES ===
 var floaters_container: Control = null
 var play_root: Control = null
 
 var _lbl_gold: Label = null
+var _lbl_gems: Label = null
+var _lbl_slot_buffs: Label = null
 var _lbl_wave: Label = null
 var _lbl_hp: Label = null
 var _lbl_coop: Label = null
@@ -179,7 +187,7 @@ func update_floaters(camera: Camera3D, dt: float) -> void:
 	_floaters = alive
 
 
-## Refreshes top-bar stats, urgent co-op alerts, and P1/P2 hero cards from match state.
+## Refreshes top-bar dual economy stats, urgent co-op alerts, and P1/P2 hero cards from match state.
 func update_hud(state: Dictionary) -> void:
 	if play_root == null or state.is_empty():
 		return
@@ -189,27 +197,31 @@ func update_hud(state: Dictionary) -> void:
 	var coop: Dictionary = state.get("coop", {})
 
 	_lbl_gold.text = "🪙 %dG" % int(state.get("gold", 0))
+	_lbl_gems.text = "💎 %d 晶钻" % int(state.get("gems", 0))
+	_lbl_slot_buffs.text = "🎰 增益 %d" % _read_slot_buff_count(state)
 	_lbl_wave.text = "🌊 %d / %d" % [int(state.get("wave_index", 0)) + 1, waves.size()]
 	_lbl_hp.text = "❤️ %d / %d" % [int(state.get("base_hp", 0)), int(state.get("max_base_hp", 10))]
 	_lbl_coop.text = "🤝 默契 %d" % int(coop.get("synergy_score", 0))
 	var pct: int = int(state.get("ult_energy", 0))
-	_lbl_ult.text = "🤧 100% 拉双杆!" if pct >= 100 else "🤧 %d%%" % pct
+	_lbl_ult.text = "🌳 100% 拉双杆!" if pct >= 100 else "🌳 %d%%" % pct
 	_lbl_kills.text = "🏆 %d" % int(state.get("kills", 0))
 
 	_update_coop_alert(state, coop)
-	_update_hero_cards(state.get("players", []))
+	_update_hero_cards(state, state.get("players", []))
 
 
 # === PRIVATE BUILDERS ===
 func _build_top_bar(parent: VBoxContainer) -> void:
 	var top: HBoxContainer = HBoxContainer.new()
-	top.add_theme_constant_override("separation", 8)
+	top.add_theme_constant_override("separation", 7)
 
-	_lbl_gold = _add_hud_chip(top, "🪙 185G", UiThemeRef.GOLD_CHIP_BG, UiThemeRef.GOLD_TEXT)
-	_lbl_wave = _add_hud_chip(top, "🌊 1/5", UiThemeRef.PANEL_DARK, UiThemeRef.CREAM_LIGHT)
-	_lbl_hp = _add_hud_chip(top, "❤️ 10/10", UiThemeRef.PANEL_DARK, UiThemeRef.CREAM_LIGHT)
+	_lbl_gold = _add_hud_chip(top, "🪙 200G", UiThemeRef.GOLD_CHIP_BG, UiThemeRef.GOLD_TEXT)
+	_lbl_gems = _add_hud_chip(top, "💎 0 晶钻", GEM_CHIP_BG, GEM_CHIP_FG)
+	_lbl_slot_buffs = _add_hud_chip(top, "🎰 增益 0", SLOT_CHIP_BG, SLOT_CHIP_FG)
+	_lbl_wave = _add_hud_chip(top, "🌊 1 / 5", UiThemeRef.PANEL_DARK, UiThemeRef.CREAM_LIGHT)
+	_lbl_hp = _add_hud_chip(top, "❤️ 10 / 10", UiThemeRef.PANEL_DARK, UiThemeRef.CREAM_LIGHT)
 	_lbl_coop = _add_hud_chip(top, "🤝 默契 0", UiThemeRef.COOP_CHIP_BG, UiThemeRef.COOP_CHIP_FG)
-	_lbl_ult = _add_hud_chip(top, "🤧 0%", UiThemeRef.PANEL_DARK, UiThemeRef.CREAM_LIGHT)
+	_lbl_ult = _add_hud_chip(top, "🌳 0%", UiThemeRef.PANEL_DARK, UiThemeRef.CREAM_LIGHT)
 	_lbl_kills = _add_hud_chip(top, "🏆 0", UiThemeRef.PANEL_DARK, UiThemeRef.CREAM_LIGHT)
 
 	var spacer: Control = Control.new()
@@ -299,13 +311,13 @@ func _build_coop_alert(parent: VBoxContainer) -> void:
 func _build_bottom_dock(parent: VBoxContainer) -> void:
 	var bot: HBoxContainer = HBoxContainer.new()
 	bot.alignment = BoxContainer.ALIGNMENT_CENTER
-	bot.add_theme_constant_override("separation", 12)
+	bot.add_theme_constant_override("separation", 10)
 
 	_p1_card = _build_hero_hud_card(bot, UiThemeRef.P1_CYAN)
 
 	var ctrl_pill: Dictionary = UiThemeRef.make_pill(
-		"P1: WASD走  F抱/喂  G扔  E互动/敲钟  Q普攻(无CD·按住连发)  R招牌技\n"
-		+ "P2: 方向键走  K抱/喂  L扔  J互动/敲钟  U普攻(无CD·按住连发)  O招牌技",
+		"P1: WASD走  F抱/喂/建塔1  G扔  E互动/拉霸/游艺/建塔2  Q普攻(无CD)  R招牌技\n"
+		+ "P2: 方向键走  K抱/喂/建塔1  L扔  J互动/拉霸/游艺/建塔2  U普攻(无CD)  O招牌技",
 		UiThemeRef.TEXT_LIGHT,
 		UiThemeRef.CTRL_BAR_BG,
 		12
@@ -328,7 +340,7 @@ func _add_hud_chip(parent: HBoxContainer, text: String, bg: Color, fg: Color) ->
 	var panel: PanelContainer = pill["panel"]
 	panel.add_theme_stylebox_override(
 		"panel",
-		UiThemeRef.make_style(bg, UiThemeRef.INK_DARK, 13, 3, 11, 5)
+		UiThemeRef.make_style(bg, UiThemeRef.INK_DARK, 13, 3, 10, 5)
 	)
 	parent.add_child(panel)
 	return pill["label"]
@@ -373,14 +385,14 @@ func _build_hero_hud_card(parent: HBoxContainer, border_col: Color) -> Dictionar
 	skills_lbl.add_theme_color_override("font_color", UiThemeRef.TEXT_SOFT_LIGHT)
 	skills_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var status_lbl: Label = Label.new()
-	status_lbl.add_theme_font_size_override("font_size", 11)
-	status_lbl.add_theme_color_override("font_color", border_col.lightened(0.35))
-	status_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var towers_lbl: Label = Label.new()
+	towers_lbl.add_theme_font_size_override("font_size", 11)
+	towers_lbl.add_theme_color_override("font_color", border_col.lightened(0.35))
+	towers_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	vbox.add_child(name_lbl)
 	vbox.add_child(skills_lbl)
-	vbox.add_child(status_lbl)
+	vbox.add_child(towers_lbl)
 	parent.add_child(panel)
 	return {
 		"panel": panel,
@@ -388,12 +400,32 @@ func _build_hero_hud_card(parent: HBoxContainer, border_col: Color) -> Dictionar
 		"hero_id": "",
 		"name": name_lbl,
 		"skills": skills_lbl,
-		"status": status_lbl,
+		"towers": towers_lbl,
 		"accent_col": border_col.lightened(0.35),
 	}
 
 
 # === PRIVATE UPDATERS ===
+func _read_slot_buff_count(state: Dictionary) -> int:
+	if state.has("slot_buff_count"):
+		return int(state.get("slot_buff_count", 0))
+	var raw_buffs: Variant = state.get("slot_buffs", null)
+	if raw_buffs is Array:
+		return (raw_buffs as Array).size()
+	if raw_buffs is int:
+		return int(raw_buffs)
+	var casino_v: Variant = state.get("casino", null)
+	if casino_v is Dictionary:
+		var casino: Dictionary = casino_v as Dictionary
+		if casino.has("buff_count"):
+			return int(casino.get("buff_count", 0))
+		if casino.get("buffs", null) is Array:
+			return (casino["buffs"] as Array).size()
+		if casino.has("spin_count"):
+			return int(casino.get("spin_count", 0))
+	return 0
+
+
 func _update_coop_alert(state: Dictionary, coop: Dictionary) -> void:
 	var shielded_boss_kind: String = ""
 	var enemies: Array = state.get("enemies", [])
@@ -408,16 +440,16 @@ func _update_coop_alert(state: Dictionary, coop: Dictionary) -> void:
 	var bell_left: float = float(coop.get("bell_left_timer", 0.0))
 	var bell_right: float = float(coop.get("bell_right_timer", 0.0))
 	if bell_left > 0.0 and bell_right <= 0.0:
-		alert = "🔔 左侧共鸣钟已响 (%.1fs)！队友快敲右侧钟楼破盾！" % bell_left
+		alert = "🔔 左侧警钟亭已响 (%.1fs)！队友快敲右侧警钟亭破石盾！" % bell_left
 		show_boss_portrait = (shielded_boss_kind != "")
 	elif bell_right > 0.0 and bell_left <= 0.0:
-		alert = "🔔 右侧共鸣钟已响 (%.1fs)！队友快敲左侧钟楼破盾！" % bell_right
+		alert = "🔔 右侧警钟亭已响 (%.1fs)！队友快敲左侧警钟亭破石盾！" % bell_right
 		show_boss_portrait = (shielded_boss_kind != "")
 	elif coop.get("heavy_waiting", null) is Dictionary:
 		alert = "🤝 队友正在等合抬重炮！快跑过去按 F / K 一起抬！"
 		show_boss_portrait = false
 	elif shielded_boss_kind != "":
-		alert = "🛡️ Boss 开启双人共鸣护盾！同步敲两侧钟楼，或接力抛投合成🌟合体弹破盾！"
+		alert = "🛡️ 石精 Boss 开启双人共鸣岩盾！同步敲两侧警钟亭，或接力抛投合成🌟合体弹破盾！"
 		show_boss_portrait = true
 
 	if show_boss_portrait and shielded_boss_kind != _active_alert_boss_kind:
@@ -433,7 +465,10 @@ func _update_coop_alert(state: Dictionary, coop: Dictionary) -> void:
 	_lbl_coop_alert.text = alert
 
 
-func _update_hero_cards(players: Array) -> void:
+func _update_hero_cards(state: Dictionary, players: Array) -> void:
+	var mods: Dictionary = state.get("mods", {})
+	var cost_mult: float = float(mods.get("cost_mult", 1.0))
+
 	for idx: int in range(2):
 		var card: Dictionary = _p1_card if idx == 0 else _p2_card
 		var panel: PanelContainer = card["panel"]
@@ -456,37 +491,66 @@ func _update_hero_cards(players: Array) -> void:
 
 		var key_basic: String = "Q" if idx == 0 else "U"
 		var key_sig: String = "R" if idx == 0 else "O"
+		var key_t1: String = "F" if idx == 0 else "K"
+		var key_t2: String = "E" if idx == 0 else "J"
 		var points: int = int(progress.get("points", 0))
-		var pts_tag: String = "(+%d点)" % points if points > 0 else ""
+		var pts_tag: String = " (+%d点)" % points if points > 0 else ""
 
+		var holding: Variant = player.get("holding", null)
+		var state_badge: String = ""
+		if holding is Dictionary and String((holding as Dictionary).get("kind", "")) == "combo_core":
+			state_badge = " · 🌟合体弹!"
+		elif float(player.get("sleep_timer", 0.0)) > 0.0:
+			state_badge = " · 💤熟睡!"
+
+		var short_hero: String = String(meta.get("short", String(player.get("name", ""))))
+		var p_prefix: String = "P%d·%s" % [idx + 1, short_hero]
 		var name_lbl: Label = card["name"]
-		name_lbl.text = "%s Lv.%d %s" % [
-			String(player.get("name", "")),
+		name_lbl.text = "%s Lv.%d%s%s" % [
+			p_prefix,
 			int(progress.get("level", 1)),
 			pts_tag,
+			state_badge,
 		]
 
-		# Zero-CD Basic Attack (Q/U) + Lv.1 Unlocked Signature Skill (R/O)
 		var sig_cd: float = float(player.get("ult_cd", player.get("skill_cd", 0.0)))
 		var sig_txt: String = "就绪!" if sig_cd <= 0.0 else "%ds" % ceili(sig_cd)
 
 		var skills_lbl: Label = card["skills"]
-		skills_lbl.text = "%s 普攻 [无CD·按住连发]  %s 招牌技 [%s]" % [
+		skills_lbl.text = "%s普攻[无CD]  %s招牌技[%s]" % [
 			key_basic,
 			key_sig,
 			sig_txt,
 		]
 
-		var holding: Variant = player.get("holding", null)
-		var status_txt: String = String(meta["role"])
-		var status_col: Color = card["accent_col"]
-		if holding is Dictionary and String(holding.get("kind", "")) == "combo_core":
-			status_txt = "🌟 手持合体弹!"
-			status_col = UiThemeRef.GOLD_BRIGHT
-		elif float(player.get("sleep_timer", 0.0)) > 0.0:
-			status_txt = "💤 熟睡中! 队友快拍醒"
-			status_col = UiThemeRef.P2_PINK_LIGHT
+		var towers_lbl: Label = card["towers"]
+		towers_lbl.text = _format_player_towers(player, idx, key_t1, key_t2, cost_mult)
+		towers_lbl.add_theme_color_override("font_color", card["accent_col"] as Color)
 
-		var status_lbl: Label = card["status"]
-		status_lbl.text = status_txt
-		status_lbl.add_theme_color_override("font_color", status_col)
+
+func _format_player_towers(
+	player: Dictionary,
+	player_idx: int,
+	key_t1: String,
+	key_t2: String,
+	cost_mult: float
+) -> String:
+	var raw_towers: Variant = player.get("towers", null)
+	var towers: Array = []
+	if raw_towers is Array and not (raw_towers as Array).is_empty():
+		towers = raw_towers as Array
+	else:
+		towers = GameData.p1_towers if player_idx == 0 else GameData.p2_towers
+
+	var parts: Array[String] = []
+	var keys: Array[String] = [key_t1, key_t2]
+	for i: int in range(mini(2, towers.size())):
+		var cid: String = String(towers[i])
+		var critter: Dictionary = GameData.get_critter(cid)
+		var cname: String = String(critter.get("short", cid))
+		var cost: int = maxi(1, int(round(float(critter.get("cost", 50)) * cost_mult)))
+		parts.append("%s建%s(%dG)" % [keys[i], cname, cost])
+
+	if parts.is_empty():
+		return "%s/%s 空屋舍原地建塔" % [key_t1, key_t2]
+	return " / ".join(parts)

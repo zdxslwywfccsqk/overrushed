@@ -11,11 +11,13 @@ const MatchContextRef = preload("res://src/gameplay/match_context.gd")
 const NavigationSystemRef = preload("res://src/gameplay/navigation_system.gd")
 const TurretSystemRef = preload("res://src/gameplay/turret_system.gd")
 const CoopSystemRef = preload("res://src/gameplay/coop_system.gd")
+const CasinoSystemRef = preload("res://src/gameplay/casino_system.gd")
 
 
 # === PUBLIC API ===
 
-## Handles F / K / KP1: grab/drop items, lift critters (1P light / 2P heavy), scoop teammates, or feed turrets.
+## Handles F / K / KP1: grab/drop items, direct-build Slot 0 tower on empty pad,
+## 2P heavy twin-lift relocation, wake/scoop teammates, or feed turrets.
 static func do_pick_drop(ctx: MatchContextRef, p: Dictionary) -> void:
 	if float(p.get("stun_timer", 0.0)) > 0.0 or float(p.get("sleep_timer", 0.0)) > 0.0 \
 	or int(p.get("carried_by_teammate", 0)) > 0 or p.get("launch_fly", null) != null:
@@ -131,8 +133,9 @@ static func do_throw(ctx: MatchContextRef, p: Dictionary) -> void:
 	_pop_pouch(ctx, p)
 
 
-## Handles E / J / KP3: wake Koala, bonk poacher, ring bell, pull lever, smash ice,
-## repair bridge/turtle, summon at altar, upgrade turret, or fan wok.
+## Handles E / J / KP3: wake Koala, bonk Magnet Stone Imp, ring bell, pull resonance lever,
+## trigger Slot Machine / Lucky Arcade, smash ice, repair bridge/turtle, upgrade turret,
+## direct-build player's Slot 1 tower on an empty pad, or fan wok.
 static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 	if float(p.get("stun_timer", 0.0)) > 0.0 or float(p.get("sleep_timer", 0.0)) > 0.0 \
 	or int(p.get("carried_by_teammate", 0)) > 0:
@@ -153,7 +156,7 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 			CoopSystemRef.wake_koala_coop(ctx, mate, p)
 			return
 
-	# 1. Bonk Poacher
+	# 1. Bonk Magnet Stone Imp (poacher)
 	var enemies: Array = state.get("enemies", [])
 	for e_v in enemies:
 		var e: Dictionary = e_v
@@ -163,7 +166,7 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 			e["hp"] = float(e.get("hp", 0.0)) - 60.0
 			e["stun_timer"] = 1.8
 			SoundFX.play("bonk")
-			ctx.add_floater(ex, ez, "🔨 拍晕偷猎贼!", Color(1.0, 0.85, 0.35), 16)
+			ctx.add_floater(ex, ez, "🔨 拍晕磁石石精!", Color(1.0, 0.85, 0.35), 16)
 			var carried_v: Variant = e.get("carrying_critter", null)
 			if carried_v is Dictionary:
 				TurretSystemRef.rescue_critter(ctx, carried_v as Dictionary, p)
@@ -174,37 +177,15 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 	var stations: Array = stage.get("stations", [])
 
 	# 2. Ring Twin Co-op Bell Tower
-	var best_bell: Dictionary = {}
-	var best_bell_sc: float = 1e9
-	for st_v in stations:
-		var st_def: Dictionary = st_v
-		if String(st_def.get("type", "")) == "bell":
-			var sp: Vector3 = st_def["pos"]
-			var sp2: Vector2 = Vector2(sp.x, sp.z)
-			if p_pos.distance_to(sp2) < 2.5:
-				var sc: float = _facing_score(p, sp2)
-				if sc < best_bell_sc:
-					best_bell_sc = sc
-					best_bell = st_def
+	var best_bell: Dictionary = _find_nearest_station(stations, p, p_pos, "bell", 2.5)
 	if not best_bell.is_empty():
 		var sp: Vector3 = best_bell["pos"]
 		var side: String = "left" if String(best_bell.get("id", "")).ends_with("_l") else "right"
 		CoopSystemRef.try_ring_bell(ctx, p, side, sp)
 		return
 
-	# 3. Pull Ultimate Lever
-	var best_lever: Dictionary = {}
-	var best_lever_sc: float = 1e9
-	for st_v in stations:
-		var st_def: Dictionary = st_v
-		if String(st_def.get("type", "")) == "lever":
-			var sp: Vector3 = st_def["pos"]
-			var sp2: Vector2 = Vector2(sp.x, sp.z)
-			if p_pos.distance_to(sp2) < 2.3:
-				var sc: float = _facing_score(p, sp2)
-				if sc < best_lever_sc:
-					best_lever_sc = sc
-					best_lever = st_def
+	# 3. Pull Treehouse Resonance Lever
+	var best_lever: Dictionary = _find_nearest_station(stations, p, p_pos, "lever", 2.3)
 	if not best_lever.is_empty():
 		var sp: Vector3 = best_lever["pos"]
 		if float(state.get("ult_energy", 0.0)) >= 100.0:
@@ -221,12 +202,24 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 			if float(state.get("lever_left_timer", 0.0)) > 0.0 and float(state.get("lever_right_timer", 0.0)) > 0.0:
 				CoopSystemRef.trigger_dragon_sneeze(ctx)
 			else:
-				ctx.add_floater(sp.x, sp.z, "🔴 闸杆拉下! 队友快拉另一侧!", Color(1.0, 0.85, 0.35), 16)
+				ctx.add_floater(sp.x, sp.z, "🌳 共振杆拉下! 队友快拉另一侧!", Color(1.0, 0.85, 0.35), 16)
 		else:
-			ctx.add_floater(sp.x, sp.z, "喷嚏充能 %d%% / 100%%" % int(state.get("ult_energy", 0.0)), Color(0.88, 0.80, 1.0), 14)
+			ctx.add_floater(sp.x, sp.z, "古树共振充能 %d%% / 100%%" % int(state.get("ult_energy", 0.0)), Color(0.88, 0.80, 1.0), 14)
 		return
 
-	# 4. Smash Ice on critters & woks
+	# 4. Trigger Gem Slot Machine House (slot_house)
+	var best_slot: Dictionary = _find_nearest_station(stations, p, p_pos, "slot_house", 2.6)
+	if not best_slot.is_empty():
+		CasinoSystemRef.try_start_slot_spin(ctx, p, best_slot["pos"])
+		return
+
+	# 5. Trigger Lucky Arcade House (arcade_house)
+	var best_arcade: Dictionary = _find_nearest_station(stations, p, p_pos, "arcade_house", 2.6)
+	if not best_arcade.is_empty():
+		CasinoSystemRef.play_lucky_arcade(ctx, p, best_arcade["pos"])
+		return
+
+	# 6. Smash Ice on critters & woks
 	var critters: Array = state.get("critters", [])
 	var best_fc: Dictionary = {}
 	var best_fc_sc: float = 1e9
@@ -261,7 +254,7 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 		ctx.add_floater(float(best_fw.get("x", 0.0)), float(best_fw.get("z", 0.0)), "🔨 炒锅解冻!", Color(0.56, 0.88, 0.96), 15)
 		return
 
-	# 5. Repair Broken Bridge
+	# 7. Repair Broken Bridge
 	var bridges: Array = state.get("bridges", [])
 	for b_v in bridges:
 		var b: Dictionary = b_v
@@ -277,7 +270,7 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 				ctx.add_floater(bcx, bcz, "✨ 木桥修好了!", Color(0.50, 0.93, 0.60), 18)
 			return
 
-	# 6. Repair Turtle
+	# 8. Repair Turtle
 	var best_turt: Dictionary = {}
 	var best_turt_sc: float = 1e9
 	for c_v in critters:
@@ -299,15 +292,18 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 		ctx.add_floater(float(best_turt.get("x", 0.0)), float(best_turt.get("z", 0.0)), "🔔 龟壳修好!", Color(0.50, 0.93, 0.60), 15)
 		return
 
-	# 7. Summoning Altar (4 Runes)
-	if p.get("holding", null) == null and _try_summon_at_altar(ctx, p, p_pos):
-		return
-
-	# 8. In-Place Upgrade
+	# 9. In-Place Upgrade Existing Critter
 	if _try_upgrade_nearby_critter(ctx, p, p_pos):
 		return
 
-	# 9. Fan Wok
+	# 10. Direct-Build Player's Slot 1 Tower on nearby empty pad
+	var kind1: String = _get_player_tower(p, 1)
+	var pad1: Dictionary = _find_nearest_empty_pad_for_kind(state, p, p_pos, kind1)
+	if not pad1.is_empty():
+		TurretSystemRef.build_tower_at_pad(ctx, p, kind1, pad1)
+		return
+
+	# 11. Fan Wok
 	var best_fan: Dictionary = {}
 	var best_fan_sc: float = 1e9
 	for w_v in woks:
@@ -521,7 +517,7 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 				best_score = sc
 				best_res = _make_focus(state, i2.x, i2.y, 0.72, "🌟 接力拾取" if is_relay else "拾取食材")
 
-	# Stations (crates, water well, bell, lever)
+	# Stations (supply houses, bell, lever, slot_house, arcade_house)
 	var stations: Array = stage.get("stations", [])
 	for st_v in stations:
 		var st_def: Dictionary = st_v
@@ -538,7 +534,7 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 			var sc: float = _facing_score(p, sp2) - 0.25
 			if sc < best_score:
 				best_score = sc
-				best_res = _make_focus(state, sp.x, sp.z, 1.10, "🔔 敲响共鸣铃")
+				best_res = _make_focus(state, sp.x, sp.z, 1.10, "🔔 敲响村口警钟")
 		elif stype == "lever" and d < 2.3:
 			var ult_ready: bool = float(state.get("ult_energy", 0.0)) >= 100.0
 			var sc: float = _facing_score(p, sp2) - (0.55 if ult_ready else 0.0)
@@ -549,30 +545,72 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 					sp.x,
 					sp.z,
 					1.05,
-					"🔴 拉闸放龙息!" if ult_ready else String(st_def.get("label", "龙息闸杆"))
+					"🌳 拉杆净世金光!" if ult_ready else String(st_def.get("label", "古树共振杆"))
 				)
-
-	# Altar slots
-	var slots: Array = stage.get("altar_slots", [])
-	var deck: Array = state.get("deck", [])
-	for i in range(mini(slots.size(), deck.size())):
-		var sp: Vector3 = slots[i]
-		var sp2: Vector2 = Vector2(sp.x, sp.z)
-		if p_pos.distance_to(sp2) < 1.95:
-			var kind: String = String(deck[i])
-			var meta: Dictionary = GameData.get_critter(kind)
-			var cost: int = TurretSystemRef.get_summon_cost(state, kind)
-			var lbl: String = (
-				"%s已满" % String(meta.get("short", kind))
-				if cost < 0
-				else "召唤%s(%dG)" % [String(meta.get("short", kind)), cost]
-			)
-			var sc: float = _facing_score(p, sp2)
+		elif stype == "slot_house" and d < 2.6:
+			var can_spin: bool = int(state.get("gems", 0)) >= GameData.SLOT_MACHINE_COST_GEMS
+			var sc: float = _facing_score(p, sp2) - (0.35 if can_spin else 0.05)
 			if sc < best_score:
 				best_score = sc
-				best_res = _make_focus(state, sp.x, sp.z, 0.92, lbl)
+				best_res = _make_focus(
+					state,
+					sp.x,
+					sp.z,
+					1.22,
+					"🎰 晶钻老虎机 (%d💎)" % GameData.SLOT_MACHINE_COST_GEMS
+				)
+		elif stype == "arcade_house" and d < 2.6:
+			var acd: float = float(state.get("arcade_cd", 0.0))
+			var can_play: bool = acd <= 0.0 and int(state.get("gold", 0)) >= GameData.ARCADE_COST_GOLD
+			var sc: float = _facing_score(p, sp2) - (0.28 if can_play else 0.0)
+			var albl: String = (
+				"🎲 冷却 %.1fs" % acd
+				if acd > 0.0
+				else "🎲 幸运游艺屋 (%dG)" % GameData.ARCADE_COST_GOLD
+			)
+			if sc < best_score:
+				best_score = sc
+				best_res = _make_focus(state, sp.x, sp.z, 1.22, albl)
 
-	# Critters (frozen / repair turtle / upgrade / lift)
+	# Empty direct-build plots (turret_pads & road_pads matching player's 2 asymmetric towers)
+	var kind0: String = _get_player_tower(p, 0)
+	var kind1: String = _get_player_tower(p, 1)
+	var k0_key: String = "F" if int(p.get("id", 1)) == 1 else "K"
+	var k1_key: String = "E" if int(p.get("id", 1)) == 1 else "J"
+	var k0_road: bool = bool(GameData.get_critter(kind0).get("is_roadblock", false))
+	var k1_road: bool = bool(GameData.get_critter(kind1).get("is_roadblock", false))
+
+	if not k0_road or not k1_road:
+		var turret_pads: Array = stage.get("turret_pads", [])
+		for pad_v in turret_pads:
+			var pad: Dictionary = pad_v
+			if _is_pad_occupied(critters, String(pad.get("id", ""))):
+				continue
+			var pv: Vector3 = pad["pos"]
+			var pv2: Vector2 = Vector2(pv.x, pv.z)
+			if p_pos.distance_to(pv2) < 2.5:
+				var sc: float = _facing_score(p, pv2) - 0.12
+				if sc < best_score:
+					best_score = sc
+					var lbl: String = _format_build_pad_label(state, kind0, k0_key, kind1, k1_key, false)
+					best_res = _make_focus(state, pv.x, pv.z, 1.15, lbl)
+
+	if k0_road or k1_road:
+		var road_pads: Array = stage.get("road_pads", [])
+		for pad_v in road_pads:
+			var pad: Dictionary = pad_v
+			if _is_pad_occupied(critters, String(pad.get("id", ""))):
+				continue
+			var pv: Vector3 = pad["pos"]
+			var pv2: Vector2 = Vector2(pv.x, pv.z)
+			if p_pos.distance_to(pv2) < 3.6:
+				var sc: float = _facing_score(p, pv2) - 0.12
+				if sc < best_score:
+					best_score = sc
+					var lbl: String = _format_build_pad_label(state, kind0, k0_key, kind1, k1_key, true)
+					best_res = _make_focus(state, pv.x, pv.z, 1.18, lbl)
+
+	# Critters (frozen / repair turtle / upgrade / heavy 2P twin-lift)
 	for c_v in critters:
 		var c: Dictionary = c_v
 		if String(c.get("carried_by", "")) != "" or String(c.get("stolen_by", "")) != "":
@@ -583,7 +621,7 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 		var reach: float = 3.5 if ck == "turtle" else 2.5
 		if d >= reach:
 			continue
-		var lbl: String = "抱起魔兽"
+		var lbl: String = ""
 		var bonus: float = 0.0
 		if float(c.get("frozen_timer", 0.0)) > 0.0:
 			lbl = "🔨 砸冰解冻"
@@ -595,9 +633,15 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 			var ucost: int = TurretSystemRef.get_upgrade_cost(state, c)
 			if ucost > 0 and int(state.get("gold", 0)) >= ucost:
 				lbl = "👑 升级(%dG)" % ucost
-				bonus = -0.20
+				bonus = -0.22
 			elif bool(c.get("is_heavy", false)) and not bool(state.get("is_solo", false)):
 				lbl = "🤝 双人合抬"
+				bonus = 0.05
+			elif ucost > 0:
+				lbl = "👑 升级需%dG" % ucost
+				bonus = 0.15
+		if lbl == "":
+			continue
 		var sc: float = _facing_score(p, c2) + bonus
 		if sc < best_score:
 			best_score = sc
@@ -878,42 +922,56 @@ static func _pick_from_world(ctx: MatchContextRef, p: Dictionary) -> void:
 			_try_rabbit_dup(ctx, p, gives)
 		return
 
-	# 4. Critter (facing-biased; Light 1P or Heavy 2P Twin-Lift!)
-	var best_c: Dictionary = {}
-	var best_c_sc: float = 1e9
-	var critters: Array = state.get("critters", [])
-	for c_v in critters:
-		var c: Dictionary = c_v
-		if String(c.get("carried_by", "")) != "" or String(c.get("stolen_by", "")) != "":
-			continue
-		var reach: float = 3.5 if String(c.get("kind", "")) == "turtle" else 2.3
-		var c2: Vector2 = Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))
-		if p_pos.distance_to(c2) < reach:
-			var sc: float = _facing_score(p, c2)
-			if sc < best_c_sc:
-				best_c_sc = sc
-				best_c = c
-	if not best_c.is_empty():
-		if bool(best_c.get("is_heavy", false)) and not bool(state.get("is_solo", false)):
-			CoopSystemRef.try_heavy_lift(ctx, p, best_c)
-			return
-		best_c["carried_by"] = str(p.get("id", 1))
-		best_c["pad_id"] = ""
-		p["holding"] = {"type": "critter", "ref": best_c}
-		SoundFX.play("pick")
-		ctx.add_floater(px, pz, "抱起魔兽!", Color(1.0, 0.85, 0.35), 14)
-		return
-
-	# 5. Teammate interaction (Wake Koala OR Kangaroo Scoop!)
+	# 4. Wake sleeping Koala teammate before building
 	var players: Array = state.get("players", [])
 	for mate_v in players:
 		var mate: Dictionary = mate_v
 		if mate == p or int(mate.get("carried_by_teammate", 0)) > 0 or mate.get("launch_fly", null) != null:
 			continue
+		if float(mate.get("sleep_timer", 0.0)) > 0.0 \
+		and p_pos.distance_to(Vector2(float(mate.get("x", 0.0)), float(mate.get("z", 0.0)))) < 2.2:
+			CoopSystemRef.wake_koala_coop(ctx, mate, p)
+			return
+
+	# 5. Direct-Build Player's Slot 0 Tower on nearby unoccupied pad
+	var kind0: String = _get_player_tower(p, 0)
+	var pad0: Dictionary = _find_nearest_empty_pad_for_kind(state, p, p_pos, kind0)
+	if not pad0.is_empty():
+		TurretSystemRef.build_tower_at_pad(ctx, p, kind0, pad0)
+		return
+
+	# 6. Heavy 2P Twin-Lift on an already-built heavy turret (relocation)
+	var best_heavy: Dictionary = {}
+	var best_heavy_sc: float = 1e9
+	var critters: Array = state.get("critters", [])
+	for c_v in critters:
+		var c: Dictionary = c_v
+		if not bool(c.get("is_heavy", false)) or String(c.get("carried_by", "")) != "" \
+		or String(c.get("stolen_by", "")) != "":
+			continue
+		var c2: Vector2 = Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))
+		if p_pos.distance_to(c2) < 2.4:
+			var sc: float = _facing_score(p, c2)
+			if sc < best_heavy_sc:
+				best_heavy_sc = sc
+				best_heavy = c
+	if not best_heavy.is_empty():
+		if not bool(state.get("is_solo", false)):
+			CoopSystemRef.try_heavy_lift(ctx, p, best_heavy)
+		else:
+			best_heavy["carried_by"] = str(p.get("id", 1))
+			best_heavy["pad_id"] = ""
+			p["holding"] = {"type": "critter", "ref": best_heavy}
+			SoundFX.play("pick")
+			ctx.add_floater(px, pz, "抱起重炮换位!", Color(1.0, 0.85, 0.35), 14)
+		return
+
+	# 7. Kangaroo teammate scoop
+	for mate_v in players:
+		var mate: Dictionary = mate_v
+		if mate == p or int(mate.get("carried_by_teammate", 0)) > 0 or mate.get("launch_fly", null) != null:
+			continue
 		if p_pos.distance_to(Vector2(float(mate.get("x", 0.0)), float(mate.get("z", 0.0)))) < 2.1:
-			if float(mate.get("sleep_timer", 0.0)) > 0.0:
-				CoopSystemRef.wake_koala_coop(ctx, mate, p)
-				return
 			if String(p.get("hero_id", "")) == "kangaroo":
 				mate["carried_by_teammate"] = int(p.get("id", 1))
 				p["holding"] = {"type": "teammate", "ref": mate}
@@ -1030,68 +1088,101 @@ static func _place_held_critter(ctx: MatchContextRef, p: Dictionary, c: Dictiona
 	_pop_pouch(ctx, p)
 
 
-static func _try_summon_at_altar(ctx: MatchContextRef, p: Dictionary, p_pos: Vector2) -> bool:
-	var state: Dictionary = ctx.state
+static func _get_player_tower(p: Dictionary, slot_idx: int) -> String:
+	var towers_v: Variant = p.get("towers", null)
+	if towers_v is Array:
+		var t_arr: Array = towers_v
+		if slot_idx >= 0 and slot_idx < t_arr.size():
+			return String(t_arr[slot_idx])
+	var fallback: Array = GameData.p1_towers if int(p.get("id", 1)) == 1 else GameData.p2_towers
+	if slot_idx >= 0 and slot_idx < fallback.size():
+		return String(fallback[slot_idx])
+	return "frog" if slot_idx == 0 else "slime"
+
+
+static func _is_pad_occupied(critters: Array, pad_id: String) -> bool:
+	for c_v in critters:
+		if String((c_v as Dictionary).get("pad_id", "")) == pad_id:
+			return true
+	return false
+
+
+static func _find_nearest_empty_pad_for_kind(
+	state: Dictionary,
+	p: Dictionary,
+	p_pos: Vector2,
+	kind: String
+) -> Dictionary:
 	var stage: Dictionary = state.get("stage", {})
-	var slots: Array = stage.get("altar_slots", [])
-	var deck: Array = state.get("deck", [])
-	var best_idx: int = -1
+	var meta: Dictionary = GameData.get_critter(kind)
+	var is_road: bool = bool(meta.get("is_roadblock", false))
+	var pads: Array = stage.get("road_pads", []) if is_road else stage.get("turret_pads", [])
+	var reach: float = 3.6 if is_road else 2.5
+	var critters: Array = state.get("critters", [])
+	var best_pad: Dictionary = {}
 	var best_sc: float = 1e9
-	for i in range(mini(slots.size(), deck.size())):
-		var sp: Vector3 = slots[i]
-		var sp2: Vector2 = Vector2(sp.x, sp.z)
-		if p_pos.distance_to(sp2) < 1.95:
-			var sc: float = _facing_score(p, sp2)
+
+	for pad_v in pads:
+		var pad: Dictionary = pad_v
+		if _is_pad_occupied(critters, String(pad.get("id", ""))):
+			continue
+		var pv: Vector3 = pad["pos"]
+		var pv2: Vector2 = Vector2(pv.x, pv.z)
+		if p_pos.distance_to(pv2) < reach:
+			var sc: float = _facing_score(p, pv2)
 			if sc < best_sc:
 				best_sc = sc
-				best_idx = i
+				best_pad = pad
+	return best_pad
 
-	if best_idx < 0:
-		return false
 
-	var kind: String = String(deck[best_idx])
-	var cost: int = TurretSystemRef.get_summon_cost(state, kind)
-	var meta: Dictionary = GameData.get_critter(kind)
-	var sp: Vector3 = slots[best_idx]
+static func _find_nearest_station(
+	stations: Array,
+	p: Dictionary,
+	p_pos: Vector2,
+	station_type: String,
+	reach: float
+) -> Dictionary:
+	var best_st: Dictionary = {}
+	var best_sc: float = 1e9
+	for st_v in stations:
+		var st_def: Dictionary = st_v
+		if String(st_def.get("type", "")) == station_type:
+			var sp: Vector3 = st_def["pos"]
+			var sp2: Vector2 = Vector2(sp.x, sp.z)
+			if p_pos.distance_to(sp2) < reach:
+				var sc: float = _facing_score(p, sp2)
+				if sc < best_sc:
+					best_sc = sc
+					best_st = st_def
+	return best_st
 
-	if cost < 0:
-		SoundFX.play("alert")
-		ctx.add_floater(sp.x, sp.z, "%s已达上限!" % String(meta.get("short", kind)), Color(1.0, 0.56, 0.68), 14)
-	elif int(state.get("gold", 0)) < cost:
-		SoundFX.play("alert")
-		ctx.add_floater(sp.x, sp.z, "金币不足! 需 %dG" % cost, Color(1.0, 0.85, 0.35), 14)
-	else:
-		state["gold"] = int(state["gold"]) - cost
-		var pads: Array = stage["road_pads"] if bool(meta.get("is_roadblock", false)) else stage["turret_pads"]
-		var critters: Array = state.get("critters", [])
-		var free_pad: Dictionary = {}
-		for pad_v in pads:
-			var pad: Dictionary = pad_v
-			var pad_id: String = String(pad.get("id", ""))
-			var occ: bool = false
-			for o_v in critters:
-				var o: Dictionary = o_v
-				if String(o.get("pad_id", "")) == pad_id:
-					occ = true
-					break
-			if not occ:
-				free_pad = pad
-				break
 
-		if bool(meta.get("heavy", false)) and not free_pad.is_empty():
-			var fp: Vector3 = free_pad["pos"]
-			critters.append(TurretSystemRef.make_critter(ctx, kind, fp.x, fp.z, String(free_pad.get("id", "")), cost))
-			ctx.add_floater(fp.x, fp.z, "🔥 召唤重炮 %s! 换位需双人合抬!" % String(meta.get("short", kind)), Color(1.0, 0.85, 0.35), 16)
+static func _format_build_pad_label(
+	state: Dictionary,
+	kind0: String,
+	k0_key: String,
+	kind1: String,
+	k1_key: String,
+	road_only: bool
+) -> String:
+	var parts: Array[String] = []
+	var pairs: Array = [[kind0, k0_key], [kind1, k1_key]]
+	for pair_v in pairs:
+		var pair: Array = pair_v
+		var k: String = String(pair[0])
+		var key_lbl: String = String(pair[1])
+		var meta: Dictionary = GameData.get_critter(k)
+		if bool(meta.get("is_roadblock", false)) != road_only:
+			continue
+		var cost: int = TurretSystemRef.get_summon_cost(state, k)
+		var short_name: String = String(meta.get("short", k))
+		if cost < 0:
+			parts.append("%s:%s(满)" % [key_lbl, short_name])
 		else:
-			var nc: Dictionary = TurretSystemRef.make_critter(ctx, kind, p_pos.x, p_pos.y, "", cost)
-			nc["carried_by"] = str(p.get("id", 1))
-			critters.append(nc)
-			p["holding"] = {"type": "critter", "ref": nc}
-			ctx.add_floater(sp.x, sp.z, "✨ 召唤 %s! -%dG" % [String(meta.get("short", kind)), cost], Color(1.0, 0.85, 0.35), 16)
-		SoundFX.play("summon")
-		ctx.spawn_particles(sp.x, sp.z, Color(1.0, 0.85, 0.35), 16)
-		ctx.award_xp(p, 8)
-	return true
+			parts.append("%s:%s(%dG)" % [key_lbl, short_name, cost])
+	var prefix: String = "🐢 " if road_only else "🏠 "
+	return prefix + " / ".join(PackedStringArray(parts))
 
 
 static func _try_upgrade_nearby_critter(ctx: MatchContextRef, p: Dictionary, p_pos: Vector2) -> bool:
@@ -1120,30 +1211,12 @@ static func _try_upgrade_nearby_critter(ctx: MatchContextRef, p: Dictionary, p_p
 
 	var c: Dictionary = best_c
 	var ucost: int = best_ucost
-	var ck: String = String(c.get("kind", ""))
 	var cx: float = float(c.get("x", 0.0))
 	var cz: float = float(c.get("z", 0.0))
 	if int(state.get("gold", 0)) >= ucost:
 		state["gold"] = int(state["gold"]) - ucost
 		c["spent_gold"] = int(c.get("spent_gold", 0)) + ucost
-		c["level"] = int(c.get("level", 1)) + 1
-		var meta: Dictionary = GameData.get_critter(ck)
-		var li: int = int(c["level"]) - 1
-		if ck == "dragon":
-			var fried_charges: Array = meta["fried_charges"]
-			c["heat"] = 0.0
-			c["overheated"] = false
-			c["charges"] = int(fried_charges[li])
-			c["max_ammo"] = int(fried_charges[li])
-		elif ck == "turtle":
-			var max_hps: Array = meta["max_hp"]
-			c["max_hp"] = float(max_hps[li])
-			c["hp"] = float(c["max_hp"])
-			c["grumpy"] = false
-		else:
-			var max_ammos: Array = meta["max_ammo"]
-			c["max_ammo"] = int(max_ammos[li])
-			c["ammo"] = int(c["max_ammo"])
+		TurretSystemRef.upgrade_critter_level(c)
 		SoundFX.play("levelup")
 		ctx.spawn_particles(cx, cz, Color(1.0, 0.85, 0.35), 20)
 		ctx.add_floater(cx, cz, "👑 升至 Lv.%d!" % int(c["level"]), Color(1.0, 0.85, 0.35), 18)

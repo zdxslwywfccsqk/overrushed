@@ -19,6 +19,8 @@ static func build_stage(parent: Node3D, stage_data: Dictionary) -> Dictionary:
 	var wok_nodes: Dictionary = {}
 	var lever_nodes: Dictionary = {}
 	var bell_nodes: Dictionary = {}
+	var slot_nodes: Dictionary = {}
+	var arcade_nodes: Dictionary = {}
 
 	# 1. Deep chasm bed (y = -2.2) + animated water/lava/canyon surface (y = -1.55)
 	var water_mesh: MeshInstance3D = StageTerrainRef.build_chasm_and_surface(root, stage_data, animated_props)
@@ -67,11 +69,21 @@ static func build_stage(parent: Node3D, stage_data: Dictionary) -> Dictionary:
 				var bell_obj: Dictionary = StagePropsRef.build_coop_bell_station(st)
 				root.add_child(bell_obj["root"] as Node3D)
 				bell_nodes[str(bell_obj["side"])] = bell_obj
+			"slot_house":
+				var slot_obj: Dictionary = StagePropsRef.build_slot_house(st)
+				root.add_child(slot_obj["root"] as Node3D)
+				slot_nodes[str(slot_obj["id"])] = slot_obj
+			"arcade_house":
+				var arcade_obj: Dictionary = StagePropsRef.build_arcade_house(st)
+				root.add_child(arcade_obj["root"] as Node3D)
+				arcade_nodes[str(arcade_obj["id"])] = arcade_obj
 
-	# 7. Glowing 4-Rune Summoning Altar
-	var altar_rings: Array = StagePropsRef.build_summoning_altar(root, stage_data, animated_props)
+	# 7. Glowing 4-Rune Summoning Altar (safely skipped when altar_center == null)
+	var altar_rings: Array = []
+	if StageTerrainRef.get_any(stage_data, ["altar_center", "altarCenter"], null) != null:
+		altar_rings = StagePropsRef.build_summoning_altar(root, stage_data, animated_props)
 
-	# 8. Sleeping 3D Baby Elder Dragon on Golden Cushion Nest
+	# 8. Village Elder Great Oak Treehouse (preserves "baby_dragon" key for full backwards compatibility)
 	var baby_dragon: Dictionary = StagePropsRef.build_baby_dragon(root, stage_data)
 
 	return {
@@ -82,6 +94,8 @@ static func build_stage(parent: Node3D, stage_data: Dictionary) -> Dictionary:
 		"wok_nodes": wok_nodes,
 		"lever_nodes": lever_nodes,
 		"bell_nodes": bell_nodes,
+		"slot_nodes": slot_nodes,
+		"arcade_nodes": arcade_nodes,
 		"altar_rings": altar_rings,
 		"baby_dragon": baby_dragon,
 		"animated_props": animated_props,
@@ -108,10 +122,12 @@ static func update_stage(diorama: Dictionary, state: Dictionary, dt: float, t: f
 	# 3. Dynamic Plank Bridges (intact vs broken + repair % tag)
 	_update_bridges(diorama.get("bridge_nodes", {}), state.get("bridges", null), t)
 
-	# 4-8. Interactive stations, 4-Rune Summoning Altar & Baby Elder Dragon
+	# 4-9. Interactive stations, Casino Houses, Summoning Altar & Village Elder Great Oak Treehouse
 	StagePropsRef.update_woks(diorama.get("wok_nodes", {}), stage, state, t)
 	StagePropsRef.update_levers(diorama.get("lever_nodes", {}), state, dt, t)
 	StagePropsRef.update_bells(diorama.get("bell_nodes", {}), state, dt, t)
+	StagePropsRef.update_slot_houses(diorama.get("slot_nodes", {}), state, dt, t)
+	StagePropsRef.update_arcade_houses(diorama.get("arcade_nodes", {}), state, dt, t)
 	StagePropsRef.update_altar(diorama.get("altar_rings", []), state, t)
 	StagePropsRef.update_dragon(diorama.get("baby_dragon", {}), state, t)
 
@@ -179,6 +195,9 @@ static func _update_ambient_props(
 					var c: Color = pmat.albedo_color
 					c.a = base_a * (0.72 + 0.28 * sin(t * 2.8 + phase))
 					pmat.albedo_color = c
+			"windmill_blades":
+				var w_spd: float = float(p.get("speed", 1.35)) * (2.35 if wind_active else 1.0)
+				node.rotation.z -= w_spd * dt
 
 
 static func _update_bridges(bridge_nodes: Dictionary, st_bridges: Variant, t: float) -> void:

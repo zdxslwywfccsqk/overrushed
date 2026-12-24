@@ -1,6 +1,6 @@
 class_name MenuScreens
 extends RefCounted
-## Title screen and Stage/Deck/Co-op/Hero Select screen presentation layer.
+## Title screen and Stage/Asymmetric-Tower/Co-op/Hero Select screen presentation layer.
 ##
 ## Owns `title_root` and `select_root` Controls attached to the game's UI CanvasLayer.
 ## Emits user-intent signals and renders from ViewModel Dictionaries without mutating game state.
@@ -19,6 +19,7 @@ signal mute_toggled
 signal back_to_title_pressed
 signal stage_selected(stage_id: int)
 signal deck_toggled(critter_id: String)
+signal player_tower_toggled(player_num: int, critter_id: String)
 signal mode_changed(is_two_player: bool)
 signal difficulty_changed(diff: String)
 signal hero_cycled(player_num: int, delta: int)
@@ -27,10 +28,10 @@ signal start_match_pressed
 
 # === CONSTANTS ===
 const COOP_TIPS: Array = [
-	"🌟 一传一接 → 双人超能弹",
-	"🤝 双人合抬重炮 / 瞄准3×超载",
-	"🔔 同步敲双钟 → 击碎Boss护盾",
-	"🌈 R+O同放 → 双雄虹光天罚",
+	"🏠 屋舍原地建塔 · 每人限带 2 塔",
+	"🎰 晶钻老虎机 3 滚轮抽逆天增益",
+	"🎲 幸运游艺屋 50G 博盲盒/白嫖塔",
+	"🔔 双钟破石盾 · R+O 双雄合击",
 ]
 
 const DIFFICULTY_OPTIONS: Array = [
@@ -47,6 +48,10 @@ const HERO_SHOWCASE_CAPTIONS: Dictionary = {
 	"platypus": "鸭嘴兽",
 }
 
+const P1_CARD_BG: Color = Color(0.84, 0.96, 1.0, 1.0)
+const P2_CARD_BG: Color = Color(1.0, 0.88, 0.93, 1.0)
+const IDLE_CARD_BG: Color = Color(1.0, 0.97, 0.90, 1.0)
+
 
 # === VIEW REFERENCES ===
 var title_root: Control = null
@@ -57,6 +62,9 @@ var _stage_cards: HBoxContainer = null
 var _lbl_stage_title: Label = null
 var _lbl_stage_desc: Label = null
 var _lbl_deck_hdr: Label = null
+var _tower_tab_row: HBoxContainer = null
+var _btn_tab_p1: Button = null
+var _btn_tab_p2: Button = null
 var _deck_grid: GridContainer = null
 var _btn_mode_2p: Button = null
 var _btn_mode_1p: Button = null
@@ -64,6 +72,11 @@ var _diff_buttons: Dictionary = {}
 var _p1_picker: Dictionary = {}
 var _p2_picker: Dictionary = {}
 var _btn_start_match: Button = null
+
+
+# === UI LOCAL STATE ===
+var _active_tower_tab: int = 1
+var _last_vm: Dictionary = {}
 
 
 # === PUBLIC API ===
@@ -88,10 +101,13 @@ func set_mute_label(muted: bool) -> void:
 
 
 ## Refreshes all dynamic widgets on the Stage Select screen from a ViewModel Dictionary.
-## Expected keys: `selected_stage`, `selected_deck`, `is_two_player`, `difficulty`, `p1_hero_id`, `p2_hero_id`.
+## Expected keys: `selected_stage`, `selected_deck`, `p1_towers`, `p2_towers`,
+## `is_two_player`, `difficulty`, `p1_hero_id`, `p2_hero_id`.
 func refresh_select(vm: Dictionary) -> void:
 	if select_root == null:
 		return
+
+	_last_vm = vm.duplicate(true)
 
 	var selected_stage: int = int(vm.get("selected_stage", 1))
 	var selected_deck: Array = vm.get("selected_deck", [])
@@ -100,9 +116,16 @@ func refresh_select(vm: Dictionary) -> void:
 	var p1_hero_id: String = String(vm.get("p1_hero_id", "koala"))
 	var p2_hero_id: String = String(vm.get("p2_hero_id", "kangaroo"))
 
+	var p1_towers: Array = _resolve_player_towers(vm, "p1_towers", selected_deck, 0)
+	var p2_towers: Array = _resolve_player_towers(vm, "p2_towers", selected_deck, 2)
+
+	if not is_two_player:
+		_active_tower_tab = 1
+
 	_refresh_stage_cards(selected_stage)
-	_refresh_stage_info(selected_stage, selected_deck.size())
-	_refresh_deck_grid(selected_deck)
+	_refresh_stage_info(selected_stage, is_two_player, selected_deck.size())
+	_refresh_tower_tabs(is_two_player, p1_towers.size(), p2_towers.size())
+	_refresh_deck_grid(is_two_player, selected_deck, p1_towers, p2_towers)
 	_refresh_mode_buttons(is_two_player)
 	_refresh_difficulty_buttons(difficulty)
 	_refresh_hero_buttons(p1_hero_id, p2_hero_id, is_two_player)
@@ -132,7 +155,7 @@ func _build_title_screen(parent_layer: CanvasLayer) -> void:
 	# Top bar
 	var top_bar: HBoxContainer = HBoxContainer.new()
 	var ver_pill: Dictionary = UiThemeRef.make_pill(
-		"✨ OverRushed v1.0 · Godot 4.4 任天堂 2.5D · 强制双人强协作版",
+		"✨ OverRushed v3.0 · 动物村防卫战 · Godot 4 任天堂 2.5D",
 		UiThemeRef.GOLD_BRIGHT,
 		UiThemeRef.PANEL_DARK,
 		14
@@ -167,10 +190,10 @@ func _build_title_screen(parent_layer: CanvasLayer) -> void:
 	logo_box.add_child(logo_lbl)
 
 	var sub_pill: Dictionary = UiThemeRef.make_pill(
-		"活体魔兽工坊 · 双人同场动态协作塔防 (Godot 4)",
+		"动物村防卫战：石精来袭！· 屋舍建塔 × 晶钻老虎机 × 非对称双人协作",
 		Color.WHITE,
 		UiThemeRef.CRIMSON_BANNER,
-		18
+		17
 	)
 	var sub_panel: PanelContainer = sub_pill["panel"]
 	sub_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -250,7 +273,7 @@ func _build_title_screen(parent_layer: CanvasLayer) -> void:
 	dock.alignment = BoxContainer.ALIGNMENT_CENTER
 	dock.add_theme_constant_override("separation", 14)
 
-	var btn_start: Button = UiThemeRef.make_btn("🎮 开始双人冒险", UiThemeRef.CRIMSON_BRIGHT, Color.WHITE, 19)
+	var btn_start: Button = UiThemeRef.make_btn("🎮 开始动物村守卫", UiThemeRef.CRIMSON_BRIGHT, Color.WHITE, 19)
 	btn_start.pressed.connect(func() -> void: start_adventure_pressed.emit())
 
 	var btn_hero: Button = UiThemeRef.make_btn("🦸 五大动物英雄", UiThemeRef.GOLD, UiThemeRef.INK_DARK, 18)
@@ -297,7 +320,7 @@ func _build_select_screen(parent_layer: CanvasLayer) -> void:
 	left_top.add_child(btn_back)
 
 	var preview_pill: Dictionary = UiThemeRef.make_pill(
-		"🎥 Godot 4 实时 2.5D 立体沙盘预览（点击下方切换关卡）",
+		"🎥 动物村 2.5D 立体沙盘实时预览（点击下方切换村落关卡）",
 		UiThemeRef.CREAM_LIGHT,
 		UiThemeRef.PANEL_DARK,
 		14
@@ -320,7 +343,7 @@ func _build_select_screen(parent_layer: CanvasLayer) -> void:
 
 	# Right Setup Panel
 	var pane: PanelContainer = PanelContainer.new()
-	pane.custom_minimum_size = Vector2(452.0, 0.0)
+	pane.custom_minimum_size = Vector2(464.0, 0.0)
 	pane.add_theme_stylebox_override(
 		"panel",
 		UiThemeRef.make_style(UiThemeRef.CREAM_BG, UiThemeRef.INK_DARK, 22, 4, 15, 12)
@@ -328,7 +351,7 @@ func _build_select_screen(parent_layer: CanvasLayer) -> void:
 	hbox.add_child(pane)
 
 	var pv: VBoxContainer = VBoxContainer.new()
-	pv.add_theme_constant_override("separation", 7)
+	pv.add_theme_constant_override("separation", 6)
 	pane.add_child(pv)
 
 	_lbl_stage_title = Label.new()
@@ -338,15 +361,30 @@ func _build_select_screen(parent_layer: CanvasLayer) -> void:
 
 	_lbl_stage_desc = Label.new()
 	_lbl_stage_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_lbl_stage_desc.add_theme_font_size_override("font_size", 13)
+	_lbl_stage_desc.add_theme_font_size_override("font_size", 12)
 	_lbl_stage_desc.add_theme_color_override("font_color", UiThemeRef.TEXT_SUB)
 	pv.add_child(_lbl_stage_desc)
 
 	_lbl_deck_hdr = Label.new()
-	_lbl_deck_hdr.text = "1. 出战防御塔（6 选 4 · 带入 4 格祭坛）"
+	_lbl_deck_hdr.text = "1. 屋舍防御塔非对称配置（P1 / P2 各选 2 塔）"
 	_lbl_deck_hdr.add_theme_font_size_override("font_size", 13)
 	_lbl_deck_hdr.add_theme_color_override("font_color", UiThemeRef.TEXT_MUTED)
 	pv.add_child(_lbl_deck_hdr)
+
+	_tower_tab_row = HBoxContainer.new()
+	_tower_tab_row.add_theme_constant_override("separation", 8)
+
+	_btn_tab_p1 = UiThemeRef.make_btn("🟦 配置 P1 专属塔 (2/2)", UiThemeRef.P1_CYAN, UiThemeRef.INK_DARK, 12)
+	_btn_tab_p1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_tab_p1.pressed.connect(func() -> void: _on_select_tower_tab(1))
+
+	_btn_tab_p2 = UiThemeRef.make_btn("🩷 配置 P2 专属塔 (2/2)", UiThemeRef.CREAM_BTN, UiThemeRef.INK_DARK, 12)
+	_btn_tab_p2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_tab_p2.pressed.connect(func() -> void: _on_select_tower_tab(2))
+
+	_tower_tab_row.add_child(_btn_tab_p1)
+	_tower_tab_row.add_child(_btn_tab_p2)
+	pv.add_child(_tower_tab_row)
 
 	_deck_grid = GridContainer.new()
 	_deck_grid.columns = 3
@@ -416,7 +454,7 @@ func _build_select_screen(parent_layer: CanvasLayer) -> void:
 	pv.add_child(hero_hdr_row)
 
 	var hero_pick_col: VBoxContainer = VBoxContainer.new()
-	hero_pick_col.add_theme_constant_override("separation", 6)
+	hero_pick_col.add_theme_constant_override("separation", 5)
 	_p1_picker = _build_hero_picker_row(hero_pick_col, 1, UiThemeRef.P1_CYAN, UiThemeRef.P1_CYAN_LIGHT)
 	_p2_picker = _build_hero_picker_row(hero_pick_col, 2, UiThemeRef.P2_PINK, UiThemeRef.P2_PINK_LIGHT)
 	pv.add_child(hero_pick_col)
@@ -425,12 +463,33 @@ func _build_select_screen(parent_layer: CanvasLayer) -> void:
 	pane_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pv.add_child(pane_spacer)
 
-	_btn_start_match = UiThemeRef.make_btn("⚔️ 双人守卫工坊！", UiThemeRef.CRIMSON, Color.WHITE, 18)
+	_btn_start_match = UiThemeRef.make_btn("⚔️ 双人守卫动物村！", UiThemeRef.CRIMSON, Color.WHITE, 18)
 	_btn_start_match.pressed.connect(func() -> void: start_match_pressed.emit())
 	pv.add_child(_btn_start_match)
 
 
 # === SELECT SCREEN REFRESH HELPERS ===
+func _on_select_tower_tab(tab_num: int) -> void:
+	_active_tower_tab = clampi(tab_num, 1, 2)
+	SoundFX.play("click")
+	if not _last_vm.is_empty():
+		refresh_select(_last_vm)
+
+
+func _resolve_player_towers(
+	vm: Dictionary,
+	key: String,
+	fallback_deck: Array,
+	slice_start: int
+) -> Array:
+	if vm.has(key) and vm.get(key) is Array:
+		return vm.get(key) as Array
+	var out: Array = []
+	for idx: int in range(slice_start, mini(slice_start + 2, fallback_deck.size())):
+		out.append(String(fallback_deck[idx]))
+	return out
+
+
 func _build_hero_picker_row(
 	parent: VBoxContainer,
 	player_num: int,
@@ -450,16 +509,16 @@ func _build_hero_picker_row(
 	panel.add_child(row)
 
 	var btn_prev: Button = UiThemeRef.make_btn("◀", UiThemeRef.BTN_DARK, accent_col, 14)
-	btn_prev.custom_minimum_size = Vector2(36.0, 44.0)
+	btn_prev.custom_minimum_size = Vector2(36.0, 42.0)
 	_apply_compact_btn_style(btn_prev, UiThemeRef.BTN_DARK, accent_col, 10, 2, 6, 4)
 	btn_prev.pressed.connect(func() -> void: hero_cycled.emit(player_num, -1))
 	row.add_child(btn_prev)
 
 	var portrait_card: PanelContainer = PortraitLibraryRef.make_portrait_card(
 		null,
-		52,
+		48,
 		accent_col,
-		14,
+		12,
 		3
 	)
 	row.add_child(portrait_card)
@@ -486,7 +545,7 @@ func _build_hero_picker_row(
 	info_col.add_child(lbl_meta)
 
 	var btn_next: Button = UiThemeRef.make_btn("▶", UiThemeRef.BTN_DARK, accent_col, 14)
-	btn_next.custom_minimum_size = Vector2(36.0, 44.0)
+	btn_next.custom_minimum_size = Vector2(36.0, 42.0)
 	_apply_compact_btn_style(btn_next, UiThemeRef.BTN_DARK, accent_col, 10, 2, 6, 4)
 	btn_next.pressed.connect(func() -> void: hero_cycled.emit(player_num, 1))
 	row.add_child(btn_next)
@@ -513,7 +572,7 @@ func _refresh_stage_cards(selected_stage: int) -> void:
 
 		var btn: Button = UiThemeRef.make_btn("", bg, UiThemeRef.INK_DARK, 14)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(210.0, 68.0)
+		btn.custom_minimum_size = Vector2(218.0, 68.0)
 		_apply_compact_btn_style(btn, bg, UiThemeRef.INK_DARK, 16, 3, 8, 6)
 		btn.pressed.connect(func() -> void: stage_selected.emit(sid))
 
@@ -549,7 +608,7 @@ func _refresh_stage_cards(selected_stage: int) -> void:
 		row.add_child(info_col)
 
 		var lbl_title: Label = Label.new()
-		lbl_title.text = "第 %d 关 · %s" % [sid, String(stage["short_name"])]
+		lbl_title.text = "第 %d 关 · %s" % [sid, String(stage["title"])]
 		lbl_title.add_theme_font_size_override("font_size", 14)
 		lbl_title.add_theme_color_override("font_color", UiThemeRef.INK_DARK)
 		lbl_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -570,72 +629,169 @@ func _refresh_stage_cards(selected_stage: int) -> void:
 		_stage_cards.add_child(btn)
 
 
-func _refresh_stage_info(selected_stage: int, deck_count: int) -> void:
+func _refresh_stage_info(selected_stage: int, is_two_player: bool, deck_count: int) -> void:
 	var cur: Dictionary = GameData.get_stage(selected_stage)
 	_lbl_stage_title.text = "第 %d 关 · %s (%s)" % [
 		selected_stage,
 		String(cur["title"]),
 		String(cur["waves_label"]),
 	]
-	_lbl_stage_desc.text = "%s\n关底：%s · 初始 %dG" % [
+	var start_gems: int = int(cur.get("start_gems", 2))
+	_lbl_stage_desc.text = "%s\n关底：%s · 初始 %dG / %d💎" % [
 		String(cur["desc"]),
 		String(cur["boss_label"]),
 		int(cur["start_gold"]),
+		start_gems,
 	]
-	_lbl_deck_hdr.text = "1. 出战防御塔（6 选 4 · 已选 %d / 4）" % deck_count
+	if is_two_player:
+		_lbl_deck_hdr.text = "1. 屋舍防御塔非对称配置（每人限带 2 塔 · 点击下方切换配置）"
+	else:
+		_lbl_deck_hdr.text = "1. 出战屋舍防御塔 (最多选 4 种 · 已选 %d/4)" % deck_count
 
 
-func _refresh_deck_grid(selected_deck: Array) -> void:
+func _refresh_tower_tabs(is_two_player: bool, p1_count: int, p2_count: int) -> void:
+	if _tower_tab_row == null:
+		return
+	_tower_tab_row.visible = is_two_player
+	if not is_two_player:
+		return
+
+	_btn_tab_p1.text = "🟦 配置 P1 专属塔 (%d/2)" % p1_count
+	_btn_tab_p2.text = "🩷 配置 P2 专属塔 (%d/2)" % p2_count
+
+	var p1_active: bool = (_active_tower_tab == 1)
+	var p1_bg: Color = UiThemeRef.P1_CYAN if p1_active else UiThemeRef.CREAM_BTN
+	var p1_border: Color = UiThemeRef.GOLD if p1_active else UiThemeRef.INK_DARK
+	_apply_compact_btn_style(_btn_tab_p1, p1_bg, p1_border, 12, 3, 8, 5)
+
+	var p2_active: bool = (_active_tower_tab == 2)
+	var p2_bg: Color = UiThemeRef.P2_PINK if p2_active else UiThemeRef.CREAM_BTN
+	var p2_border: Color = UiThemeRef.GOLD if p2_active else UiThemeRef.INK_DARK
+	_apply_compact_btn_style(_btn_tab_p2, p2_bg, p2_border, 12, 3, 8, 5)
+	_btn_tab_p2.add_theme_color_override("font_color", Color.WHITE if p2_active else UiThemeRef.INK_DARK)
+	_btn_tab_p2.add_theme_color_override("font_hover_color", Color.WHITE if p2_active else UiThemeRef.INK_DARK)
+	_btn_tab_p2.add_theme_color_override("font_pressed_color", Color.WHITE if p2_active else UiThemeRef.INK_DARK)
+
+
+func _refresh_deck_grid(
+	is_two_player: bool,
+	selected_deck: Array,
+	p1_towers: Array,
+	p2_towers: Array
+) -> void:
 	UiThemeRef.clear_children(_deck_grid)
 	for raw_cid: Variant in GameData.CRITTER_IDS:
 		var cid: String = String(raw_cid)
 		var critter: Dictionary = GameData.get_critter(cid)
-		var picked: bool = selected_deck.has(cid)
-		var bg: Color = UiThemeRef.GOLD_PICK if picked else Color(1.0, 0.97, 0.90)
-		var frame_border: Color = UiThemeRef.CRIMSON if picked else UiThemeRef.INK_DARK
+		var in_p1: bool = is_two_player and p1_towers.has(cid)
+		var in_p2: bool = is_two_player and p2_towers.has(cid)
+		var solo_picked: bool = (not is_two_player) and selected_deck.has(cid)
+
+		var bg: Color = IDLE_CARD_BG
+		var card_border: Color = UiThemeRef.INK_DARK
+		var frame_border: Color = UiThemeRef.INK_DARK
+		var badge_text: String = ""
+		var badge_bg: Color = UiThemeRef.GOLD
+		var badge_fg: Color = UiThemeRef.INK_DARK
+
+		if is_two_player:
+			if in_p1 and in_p2:
+				bg = UiThemeRef.GOLD_PICK
+				card_border = UiThemeRef.GOLD
+				frame_border = UiThemeRef.CRIMSON
+				badge_text = "P1·P2"
+				badge_bg = UiThemeRef.GOLD
+				badge_fg = UiThemeRef.INK_DARK
+			elif in_p1:
+				bg = P1_CARD_BG
+				card_border = UiThemeRef.P1_CYAN
+				frame_border = UiThemeRef.GOLD
+				badge_text = "P1"
+				badge_bg = UiThemeRef.P1_CYAN
+				badge_fg = UiThemeRef.INK_DARK
+			elif in_p2:
+				bg = P2_CARD_BG
+				card_border = UiThemeRef.P2_PINK
+				frame_border = UiThemeRef.GOLD
+				badge_text = "P2"
+				badge_bg = UiThemeRef.P2_PINK
+				badge_fg = Color.WHITE
+		else:
+			if solo_picked:
+				bg = UiThemeRef.GOLD_PICK
+				card_border = UiThemeRef.CRIMSON
+				frame_border = UiThemeRef.CRIMSON
+				badge_text = "✓"
+				badge_bg = UiThemeRef.GOLD
+				badge_fg = UiThemeRef.INK_DARK
 
 		var btn: Button = UiThemeRef.make_btn("", bg, UiThemeRef.INK_DARK, 12)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(124.0, 98.0)
-		_apply_compact_btn_style(btn, bg, UiThemeRef.INK_DARK, 14, 3, 6, 6)
-		btn.pressed.connect(func() -> void: deck_toggled.emit(cid))
+		btn.custom_minimum_size = Vector2(126.0, 94.0)
+		_apply_compact_btn_style(btn, bg, card_border, 14, 3, 6, 5)
+
+		if is_two_player:
+			var active_tab_cap: int = _active_tower_tab
+			btn.pressed.connect(func() -> void: player_tower_toggled.emit(active_tab_cap, cid))
+		else:
+			btn.pressed.connect(func() -> void: deck_toggled.emit(cid))
 
 		var card_margin: MarginContainer = MarginContainer.new()
 		card_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 		card_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card_margin.add_theme_constant_override("margin_left", 6)
 		card_margin.add_theme_constant_override("margin_right", 6)
-		card_margin.add_theme_constant_override("margin_top", 6)
-		card_margin.add_theme_constant_override("margin_bottom", 6)
+		card_margin.add_theme_constant_override("margin_top", 5)
+		card_margin.add_theme_constant_override("margin_bottom", 5)
 		btn.add_child(card_margin)
 
 		var col: VBoxContainer = VBoxContainer.new()
 		col.alignment = BoxContainer.ALIGNMENT_CENTER
-		col.add_theme_constant_override("separation", 4)
+		col.add_theme_constant_override("separation", 3)
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card_margin.add_child(col)
 
 		var portrait_card: PanelContainer = PortraitLibraryRef.make_portrait_card(
 			PortraitLibraryRef.get_critter_texture(cid),
-			52,
+			48,
 			frame_border,
 			12,
 			3
 		)
 		col.add_child(portrait_card)
 
-		var badge_prefix: String = "✓ " if picked else ""
 		var lbl: Label = Label.new()
-		lbl.text = "%s%s %dG" % [badge_prefix, String(critter["short"]), int(critter["cost"])]
+		lbl.text = "%s %dG" % [String(critter["short"]), int(critter["cost"])]
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.add_theme_font_size_override("font_size", 12)
 		lbl.add_theme_color_override(
 			"font_color",
-			UiThemeRef.CRIMSON_TEXT if picked else UiThemeRef.INK_DARK
+			UiThemeRef.CRIMSON_TEXT if (in_p1 or in_p2 or solo_picked) else UiThemeRef.INK_DARK
 		)
 		lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(lbl)
+
+		if badge_text != "":
+			var badge_panel: PanelContainer = PanelContainer.new()
+			badge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			badge_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+			badge_panel.offset_left = -46.0
+			badge_panel.offset_right = -5.0
+			badge_panel.offset_top = 4.0
+			badge_panel.offset_bottom = 24.0
+			badge_panel.add_theme_stylebox_override(
+				"panel",
+				UiThemeRef.make_style(badge_bg, UiThemeRef.GOLD, 8, 2, 5, 1)
+			)
+			var badge_lbl: Label = Label.new()
+			badge_lbl.text = badge_text
+			badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			badge_lbl.add_theme_font_size_override("font_size", 11)
+			badge_lbl.add_theme_color_override("font_color", badge_fg)
+			badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			badge_panel.add_child(badge_lbl)
+			btn.add_child(badge_panel)
 
 		_deck_grid.add_child(btn)
 
@@ -661,7 +817,7 @@ func _refresh_difficulty_buttons(difficulty: String) -> void:
 func _refresh_hero_buttons(p1_hero_id: String, p2_hero_id: String, is_two_player: bool) -> void:
 	_update_hero_picker_row(_p1_picker, 1, p1_hero_id, true)
 	_update_hero_picker_row(_p2_picker, 2, p2_hero_id, is_two_player)
-	_btn_start_match.text = "⚔️ 双人协作守卫工坊！" if is_two_player else "⚔️ 单人试玩工坊！"
+	_btn_start_match.text = "⚔️ 双人协作守卫动物村！" if is_two_player else "⚔️ 单人守卫动物村！"
 
 
 func _update_hero_picker_row(

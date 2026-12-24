@@ -120,6 +120,108 @@ static func get_upgrade_cost(state: Dictionary, c: Dictionary) -> int:
 	return int(round(float(costs[level - 1]) * float(mods.get("cost_mult", 1.0))))
 
 
+## Builds a critter tower directly on an empty pad with half-loaded starter ammo.
+static func build_tower_at_pad(ctx: MatchContextRef, p: Dictionary, kind: String, pad: Dictionary) -> bool:
+	var state: Dictionary = ctx.state
+	var pad_id: String = String(pad.get("id", ""))
+	var pv: Vector3 = pad["pos"]
+	var critters: Array = state.get("critters", [])
+	for o_v in critters:
+		if String((o_v as Dictionary).get("pad_id", "")) == pad_id:
+			return false
+
+	var meta: Dictionary = GameData.get_critter(kind)
+	var cost: int = get_summon_cost(state, kind)
+	if cost < 0:
+		SoundFX.play("alert")
+		ctx.add_floater(pv.x, pv.z, "%s已达上限!" % String(meta.get("short", kind)), Color(1.0, 0.56, 0.68), 15)
+		return false
+	if int(state.get("gold", 0)) < cost:
+		SoundFX.play("alert")
+		ctx.add_floater(pv.x, pv.z, "金币不足! 建%s需 %dG" % [String(meta.get("short", kind)), cost], Color(1.0, 0.85, 0.35), 15)
+		return false
+
+	state["gold"] = int(state["gold"]) - cost
+	var nc: Dictionary = make_critter(ctx, kind, pv.x, pv.z, pad_id, cost)
+	if kind == "dragon":
+		var starter_charges: int = maxi(1, int(ceil(float(nc.get("charges", 6)) * 0.5)))
+		nc["charges"] = starter_charges
+	elif kind != "turtle":
+		var starter_ammo: int = maxi(1, int(ceil(float(nc.get("max_ammo", 12)) * 0.5)))
+		nc["ammo"] = starter_ammo
+	critters.append(nc)
+
+	SoundFX.play("summon")
+	ctx.spawn_particles(pv.x, pv.z, Color(1.0, 0.86, 0.32), 18)
+	ctx.spawn_shock_ring(pv.x, pv.z, 2.0, Color(1.0, 0.86, 0.32), 0.34)
+	ctx.add_floater(pv.x, pv.z, "🏠 建好 %s! -%dG" % [String(meta.get("short", kind)), cost], Color(1.0, 0.88, 0.35), 17)
+	ctx.award_xp(p, 8)
+	return true
+
+
+## Upgrades a critter by 1 level (up to Lv.3) and refills its ammo/charges/HP to the new tier.
+static func upgrade_critter_level(c: Dictionary) -> void:
+	var cur_lv: int = int(c.get("level", 1))
+	if cur_lv >= 3:
+		return
+	c["level"] = cur_lv + 1
+	var ck: String = String(c.get("kind", ""))
+	var meta: Dictionary = GameData.get_critter(ck)
+	var li: int = int(c["level"]) - 1
+	c["on_fire"] = false
+	c["frozen_timer"] = 0.0
+	if ck == "dragon":
+		var fried_charges: Array = meta["fried_charges"]
+		c["heat"] = 0.0
+		c["overheated"] = false
+		c["charges"] = int(fried_charges[li])
+		c["max_ammo"] = int(fried_charges[li])
+		c["charge_type"] = "fried_chili"
+	elif ck == "turtle":
+		var max_hps: Array = meta["max_hp"]
+		c["max_hp"] = float(max_hps[li])
+		c["hp"] = float(c["max_hp"])
+		c["grumpy"] = false
+	else:
+		var max_ammos: Array = meta["max_ammo"]
+		c["max_ammo"] = int(max_ammos[li])
+		c["ammo"] = int(c["max_ammo"])
+
+
+## Reloads all critters on the field (optionally as combo-powered overloaded shots).
+static func reload_all_critters(ctx: MatchContextRef, combo_powered: bool = false) -> void:
+	var critters: Array = ctx.state.get("critters", [])
+	for c_v in critters:
+		var c: Dictionary = c_v
+		var ck: String = String(c.get("kind", ""))
+		var meta: Dictionary = GameData.get_critter(ck)
+		var li: int = clampi(int(c.get("level", 1)) - 1, 0, 2)
+		c["on_fire"] = false
+		c["frozen_timer"] = 0.0
+		if combo_powered:
+			c["combo_powered"] = true
+		if ck == "dragon":
+			var fried_charges: Array = meta["fried_charges"]
+			c["heat"] = 0.0
+			c["overheated"] = false
+			c["charges"] = int(fried_charges[li]) + (2 if combo_powered else 0)
+			c["max_ammo"] = int(c["charges"])
+			c["charge_type"] = "combo_core" if combo_powered else "fried_chili"
+		elif ck == "turtle":
+			c["hp"] = float(c.get("max_hp", 130.0))
+			c["grumpy"] = false
+		else:
+			var max_ammos: Array = meta["max_ammo"]
+			c["ammo"] = int(max_ammos[li])
+			c["max_ammo"] = int(c["ammo"])
+		ctx.spawn_particles(
+			float(c.get("x", 0.0)),
+			float(c.get("z", 0.0)),
+			Color(1.0, 0.85, 0.30) if combo_powered else Color(0.50, 0.93, 0.60),
+			8
+		)
+
+
 ## Feeds an ingredient or Co-op Combo Core to critter `c` under strict Binary Reload rules.
 static func feed_critter(ctx: MatchContextRef, c: Dictionary, kind: String, feeder: Variant = null) -> bool:
 	var state: Dictionary = ctx.state
@@ -282,6 +384,10 @@ static func update_critters(ctx: MatchContextRef, dt: float) -> void:
 	var players: Array = state.get("players", [])
 	var coop: Dictionary = state.get("coop", {})
 	var aiming_map: Dictionary = coop.get("aiming", {})
+	var mods: Dictionary = state.get("mods", {})
+	var global_dmg_mult: float = float(mods.get("damage_mult", 1.0))
+	var global_haste_mult: float = float(mods.get("haste_mult", 1.0))
+	var frenzy_active: bool = float(state.get("frenzy_timer", 0.0)) > 0.0
 	var zen_active: bool = float(state.get("zen_domain_timer", 0.0)) > 0.0
 
 	for c_v in critters:
@@ -308,7 +414,7 @@ static func update_critters(ctx: MatchContextRef, dt: float) -> void:
 		var cx: float = float(c.get("x", 0.0))
 		var cz: float = float(c.get("z", 0.0))
 		var aim_charge: float = float(c.get("aim_charge", 0.0))
-		var haste: float = (1.45 if zen_active else 1.0) * (1.0 + aim_charge * 0.65)
+		var haste: float = global_haste_mult * (1.65 if frenzy_active else 1.0) * (1.45 if zen_active else 1.0) * (1.0 + aim_charge * 0.65)
 		for pl_v in players:
 			var pl: Dictionary = pl_v
 			if String(pl.get("hero_id", "")) == "koala" and float(pl.get("sleep_timer", 0.0)) <= 0.0 \
@@ -320,7 +426,7 @@ static func update_critters(ctx: MatchContextRef, dt: float) -> void:
 
 		var meta: Dictionary = GameData.get_critter(ck)
 		var li: int = int(c.get("level", 1)) - 1
-		var dmult: float = (1.0 + aim_charge * 0.85) * (1.45 if bool(c.get("combo_powered", false)) else 1.0)
+		var dmult: float = global_dmg_mult * (1.0 + aim_charge * 0.85) * (1.45 if bool(c.get("combo_powered", false)) else 1.0)
 
 		if ck == "turtle":
 			_update_turtle(c, meta, li, dt)

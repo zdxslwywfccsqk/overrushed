@@ -23,10 +23,12 @@ var next_id: int = 1
 ## - on_floater(x: float, z: float, text: String, col: Color, font_sz: int)
 ## - on_wave_banner(title: String, subtitle: String)
 ## - on_open_upgrade(bonus_gold: int)
+## - on_open_slot_machine(p: Dictionary, roll: Dictionary)
 ## - on_end_game(won: bool)
 var on_floater: Callable = Callable()
 var on_wave_banner: Callable = Callable()
 var on_open_upgrade: Callable = Callable()
+var on_open_slot_machine: Callable = Callable()
 var on_end_game: Callable = Callable()
 
 
@@ -55,6 +57,22 @@ func show_wave_banner(title: String, subtitle: String) -> void:
 func open_upgrade(bonus_gold: int) -> void:
 	if on_open_upgrade.is_valid():
 		on_open_upgrade.call(bonus_gold)
+
+
+## Triggers the 3-reel Gem Slot Machine modal through the UI callback.
+func open_slot_machine(p: Dictionary, roll: Dictionary) -> void:
+	if on_open_slot_machine.is_valid():
+		on_open_slot_machine.call(p, roll)
+
+
+## Increments the match crystal gem balance and emits a sparkling cyan floater.
+func add_gems(amt: int, x: float = 0.0, z: float = 0.0, reason: String = "") -> void:
+	if amt <= 0:
+		return
+	state["gems"] = int(state.get("gems", 0)) + amt
+	spawn_particles(x, z, Color(0.32, 0.92, 1.0), 10)
+	var msg: String = ("+%d💎 %s" % [amt, reason]).strip_edges()
+	add_floater(x, z, msg, Color(0.32, 0.92, 1.0), 17)
 
 
 ## Triggers end-of-match flow (victory or defeat) through the UI callback.

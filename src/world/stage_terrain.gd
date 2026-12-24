@@ -546,64 +546,137 @@ static func build_islands(root: Node3D, stage: Dictionary, animated_props: Array
 	_build_outer_scenery(root, chasm_type, animated_props)
 
 
-## Places outer biome scenery strictly outside expanded walkable islands (|z| >= 10.6, |x| <= 21.0).
+## Places outer Animal Village scenery strictly outside expanded walkable islands (|z| >= 10.6, |x| <= 21.0).
 static func _build_outer_scenery(root: Node3D, chasm_type: String, animated_props: Array) -> void:
 	# Strictly outside expanded walkable play rectangles (|z| >= 10.6, |x| <= 21.0)
 	var prop_root: Node3D = Node3D.new()
 	prop_root.name = "OuterScenery"
 	root.add_child(prop_root)
 
+	var roof_red: Color = COL_CRIMSON
+	var roof_teal: Color = Color(0.18, 0.66, 0.62)
+	var roof_amber: Color = Color(0.92, 0.60, 0.18)
+	var roof_ice: Color = Color(0.28, 0.62, 0.84)
+
 	if chasm_type == "water":
+		# Stage 1: 青草橡树村 — cozy Animal Village cottages alongside rounded apple trees & flower shrubs
 		var islet_mat: ShaderMaterial = _toon(COL_GRASS_MID)
 		var edge_spots: Array = [
-			[-20.2, -10.8, "tree"], [-15.4, -11.2, "shrub"], [-10.2, -10.9, "tree"],
-			[-4.8, -11.1, "shrub"], [4.8, -11.1, "tree"], [10.4, -10.9, "shrub"],
-			[15.6, -11.2, "tree"], [20.4, -10.8, "tree"],
-			[-20.2, 10.8, "tree"], [-15.2, 11.2, "shrub"], [-10.0, 10.9, "tree"],
-			[-4.6, 11.1, "shrub"], [5.0, 11.1, "tree"], [10.6, 10.9, "shrub"],
-			[15.4, 11.2, "tree"], [20.4, 10.8, "tree"],
+			[-20.2, -10.8, "tree", 0.0],
+			[-15.4, -11.3, "cottage_red", 0.14],
+			[-10.2, -10.9, "tree", 0.0],
+			[-5.0, -11.2, "shrub", 0.0],
+			[4.8, -11.3, "cottage_teal", -0.12],
+			[10.4, -10.9, "tree", 0.0],
+			[15.6, -11.3, "cottage_amber", -0.16],
+			[20.4, -10.8, "tree", 0.0],
+			[-20.2, 10.8, "tree", 0.0],
+			[-15.2, 11.2, "shrub", 0.0],
+			[-10.0, 11.3, "cottage_amber", 0.18],
+			[-4.6, 11.1, "shrub", 0.0],
+			[5.0, 11.1, "tree", 0.0],
+			[10.6, 11.3, "cottage_red", -0.15],
+			[15.4, 11.2, "shrub", 0.0],
+			[20.4, 10.8, "tree", 0.0],
 		]
 		for i: int in range(edge_spots.size()):
 			var sp: Array = edge_spots[i]
 			var px: float = float(sp[0])
 			var pz: float = float(sp[1])
-			_add_mesh(prop_root, _cyl(0.95, 1.15, 1.55, 10), islet_mat, Vector3(px, -0.82, pz))
-			var obj: Node3D = (
-				_create_toy_pine_tree(0.88 + float(i % 3) * 0.12)
-				if str(sp[2]) == "tree"
-				else _create_shrub(0.98, true)
-			)
+			var kind: String = str(sp[2])
+			var yaw: float = float(sp[3])
+			var is_cottage: bool = kind.begins_with("cottage_")
+			var r_top: float = 1.38 if is_cottage else 0.95
+			var r_bot: float = 1.58 if is_cottage else 1.15
+			_add_mesh(prop_root, _cyl(r_top, r_bot, 1.55, 10), islet_mat, Vector3(px, -0.82, pz))
+			var obj: Node3D
+			if kind == "cottage_red":
+				obj = _create_village_cottage(roof_red, 0.96)
+			elif kind == "cottage_teal":
+				obj = _create_village_cottage(roof_teal, 0.98)
+			elif kind == "cottage_amber":
+				obj = _create_village_cottage(roof_amber, 0.94)
+			elif kind == "tree":
+				obj = _create_toy_pine_tree(0.90 + float(i % 3) * 0.12)
+			else:
+				obj = _create_shrub(1.02, true)
 			obj.position = Vector3(px, -0.05, pz)
+			obj.rotation.y = yaw
 			prop_root.add_child(obj)
 	elif chasm_type == "lava":
+		# Stage 2: 温泉红叶村 — North Frost side (frosted pines, snowy cottages, ice crystals)
+		# & South Hot-Spring side (autumn maple-red trees, warm onsen cottages, tavern lanterns)
 		var ice_islet_mat: ShaderMaterial = _toon(COL_ICE_MID)
-		var basalt_mat: ShaderMaterial = _toon(Color(0.23, 0.16, 0.25))
+		var basalt_mat: ShaderMaterial = _toon(Color(0.29, 0.21, 0.28))
 		var xs: Array[float] = [-20.2, -14.8, -9.2, -3.4, 2.6, 8.6, 14.4, 20.0]
 		for i: int in range(xs.size()):
 			var px: float = xs[i]
-			_add_mesh(prop_root, _cyl(0.92, 1.12, 1.50, 8), ice_islet_mat, Vector3(px, -0.84, -11.0))
-			var crys: Node3D = _create_ice_crystal_cluster(0.90 + float(i % 2) * 0.24, animated_props, float(i) * 0.9)
-			crys.position = Vector3(px, -0.10, -11.0)
-			prop_root.add_child(crys)
+			# North Frost Rim (z = -11.1)
+			var n_is_cottage: bool = (i == 1 or i == 5)
+			var nr_top: float = 1.36 if n_is_cottage else 0.96
+			var nr_bot: float = 1.56 if n_is_cottage else 1.16
+			_add_mesh(prop_root, _cyl(nr_top, nr_bot, 1.50, 10), ice_islet_mat, Vector3(px, -0.84, -11.1))
+			var n_obj: Node3D
+			if n_is_cottage:
+				n_obj = _create_village_cottage(roof_ice if i == 1 else roof_teal, 0.95)
+				n_obj.rotation.y = 0.14 if i == 1 else -0.14
+			elif i % 2 == 0:
+				n_obj = _create_frosted_pine_tree(0.92 + float(i % 3) * 0.10)
+			else:
+				n_obj = _create_ice_crystal_cluster(0.92 + float(i % 2) * 0.22, animated_props, float(i) * 0.9)
+			n_obj.position = Vector3(px, -0.10, -11.1)
+			prop_root.add_child(n_obj)
 
-			_add_mesh(prop_root, _cyl(0.92, 1.12, 1.50, 8), basalt_mat, Vector3(px, -0.84, 11.0))
-			var lamp: Node3D = _create_tavern_lantern_post(0.88)
-			lamp.position = Vector3(px, -0.10, 11.0)
-			prop_root.add_child(lamp)
+			# South Hot-Spring Maple Rim (z = +11.1)
+			var s_is_cottage: bool = (i == 2 or i == 6)
+			var sr_top: float = 1.36 if s_is_cottage else 0.96
+			var sr_bot: float = 1.56 if s_is_cottage else 1.16
+			_add_mesh(prop_root, _cyl(sr_top, sr_bot, 1.50, 10), basalt_mat, Vector3(px, -0.84, 11.1))
+			var s_obj: Node3D
+			if s_is_cottage:
+				s_obj = _create_village_cottage(roof_red if i == 2 else roof_amber, 0.95)
+				s_obj.rotation.y = 0.16 if i == 2 else -0.16
+			elif i % 2 == 0 or i == 1 or i == 5:
+				s_obj = _create_autumn_maple_tree(0.92 + float(i % 3) * 0.10)
+			else:
+				s_obj = _create_tavern_lantern_post(0.92)
+			s_obj.position = Vector3(px, -0.10, 11.1)
+			prop_root.add_child(s_obj)
 	else:
+		# Stage 3: 风车高原古村 — Spinning Village Windmills, plateau cottages, cacti & red-rock mesas
 		var mesa_mat: ShaderMaterial = _toon(COL_CANYON_MID)
-		var xs: Array[float] = [-20.4, -14.8, -9.0, -3.0, 3.0, 9.0, 14.8, 20.4]
+		var xs: Array[float] = [-20.2, -14.8, -9.0, -3.0, 3.0, 9.0, 14.8, 20.2]
 		for i: int in range(xs.size()):
 			var px: float = xs[i]
 			for s_idx: int in range(2):
-				var pz: float = -11.0 if s_idx == 0 else 11.0
-				_add_mesh(prop_root, _cyl(1.0, 1.25, 1.50, 7), mesa_mat, Vector3(px, -0.84, pz))
-				if (i + s_idx) % 2 == 0:
-					var cac: Node3D = _create_cactus(0.90 + float(i % 2) * 0.20)
+				var pz: float = -11.2 if s_idx == 0 else 11.2
+				var is_windmill: bool = (
+					(s_idx == 0 and (i == 1 or i == 3 or i == 6))
+					or (s_idx == 1 and (i == 2 or i == 5))
+				)
+				var is_cottage: bool = (
+					(s_idx == 0 and (i == 4))
+					or (s_idx == 1 and (i == 1 or i == 6))
+				)
+				var mr_top: float = 1.44 if (is_windmill or is_cottage) else 1.02
+				var mr_bot: float = 1.66 if (is_windmill or is_cottage) else 1.26
+				_add_mesh(prop_root, _cyl(mr_top, mr_bot, 1.50, 8), mesa_mat, Vector3(px, -0.84, pz))
+				if is_windmill:
+					var wm: Node3D = _create_windmill(animated_props, float(i) * 1.1 + float(s_idx) * 2.3)
+					wm.position = Vector3(px, -0.10, pz)
+					wm.rotation.y = 0.12 if px < 0.0 else -0.12
+					prop_root.add_child(wm)
+				elif is_cottage:
+					var cot: Node3D = _create_village_cottage(roof_amber if (i + s_idx) % 2 == 0 else roof_red, 0.96)
+					cot.position = Vector3(px, -0.10, pz)
+					cot.rotation.y = 0.14 if px < 0.0 else -0.14
+					prop_root.add_child(cot)
+				elif (i + s_idx) % 2 == 0:
+					var cac: Node3D = _create_cactus(0.92 + float(i % 2) * 0.18)
 					cac.position = Vector3(px, -0.10, pz)
 					prop_root.add_child(cac)
 				else:
-					var pillar: Node3D = _create_red_rock_pillar(0.84 + float(i % 2) * 0.18, float(i) * 0.7)
+					var pillar: Node3D = _create_red_rock_pillar(0.86 + float(i % 2) * 0.18, float(i) * 0.7)
 					pillar.position = Vector3(px, -0.10, pz)
 					prop_root.add_child(pillar)
 
@@ -730,31 +803,53 @@ static func build_roads(root: Node3D, stage: Dictionary) -> void:
 		road_root.add_child(gate)
 
 
-# === OCTAGONAL TURRET PADS & GREEN DASHED ROAD-BLOCK PADS ===
+# === VILLAGE COTTAGE BUILD PLOTS & GREEN DASHED ROAD-BLOCK PADS ===
 static func build_pads(root: Node3D, stage: Dictionary, animated_props: Array) -> void:
-	var stone_base_mat: ShaderMaterial = _toon(COL_STONE_LIGHT)
-	var stone_rim_mat: ShaderMaterial = _toon(COL_STONE_MID)
+	var hearth_top_mat: ShaderMaterial = _toon(Color(0.87, 0.82, 0.74))
+	var hearth_rim_mat: ShaderMaterial = _toon(Color(0.64, 0.56, 0.48))
+	var stake_mat: ShaderMaterial = _toon(COL_WOOD_MID)
+	var stake_cap_mat: ShaderMaterial = _toon(COL_WOOD_LIGHT)
+	var cord_mat: ShaderMaterial = _toon(COL_GOLD, { "emission": COL_GOLD_EMIT, "emission_strength": 0.28 })
 
-	# 1) Octagonal Turret Pads: pedestal top at y = 0.11, glowing gold ring at y = 0.14
-	var turret_pads: Array = get_any(stage, ["turret_pads", "turretPads"], [])
+	# 1) Animal Village House Foundations (turret_pads): warm stone hearth plinth (top y = 0.11),
+	#    4 wooden corner stakes, glowing golden blueprint ring (y = 0.138), tiny cyan center emblem (y = 0.145)
+	var turret_pads: Array = get_any(stage, ["turret_pads", "turretPads", "build_pads", "buildPads"], [])
+	var stake_corners: Array[Vector2] = [
+		Vector2(-0.62, -0.62),
+		Vector2(0.62, -0.62),
+		Vector2(-0.62, 0.62),
+		Vector2(0.62, 0.62),
+	]
 	for idx in range(turret_pads.size()):
 		var pv: Vector2 = pt_xz(turret_pads[idx])
 		var g: Node3D = Node3D.new()
 		g.position = Vector3(pv.x, 0.0, pv.y)
 		root.add_child(g)
 
-		_add_mesh(g, _cyl(0.76, 0.84, 0.08, 8), stone_rim_mat, Vector3(0.0, 0.04, 0.0), Vector3(0.0, PI / 8.0, 0.0), Vector3.ONE, false)
-		_add_mesh(g, _cyl(0.62, 0.66, 0.11, 8), stone_base_mat, Vector3(0.0, 0.055, 0.0), Vector3(0.0, PI / 8.0, 0.0), Vector3.ONE, false)
+		# Warm cobblestone hearth plinth (strict vertical layers above island y = 0.0)
+		_add_mesh(g, _cyl(0.80, 0.88, 0.07, 8), hearth_rim_mat, Vector3(0.0, 0.035, 0.0), Vector3(0.0, PI / 8.0, 0.0), Vector3.ONE, false)
+		_add_mesh(g, _cyl(0.66, 0.70, 0.11, 8), hearth_top_mat, Vector3(0.0, 0.055, 0.0), Vector3(0.0, PI / 8.0, 0.0), Vector3.ONE, false)
 
-		var ring_info: Dictionary = _make_ground_ring(g, 0.56, 0.70, Color(COL_GOLD.r, COL_GOLD.g, COL_GOLD.b, 0.88), 0.14)
-		var dot_mat: StandardMaterial3D = _make_fx_mat(Color(COL_CYAN.r, COL_CYAN.g, COL_CYAN.b, 0.85), true, true, false)
-		_add_mesh(g, _cyl(0.15, 0.15, 0.012, 16), dot_mat, Vector3(0.0, 0.145, 0.0), Vector3.ZERO, Vector3.ONE, false)
+		# 4 adorable wooden survey corner stakes around the octagon foundation
+		for sc: Vector2 in stake_corners:
+			_add_mesh(g, _cyl(0.052, 0.064, 0.28, 6), stake_mat, Vector3(sc.x, 0.14, sc.y), Vector3.ZERO, Vector3.ONE, false)
+			_add_mesh(g, _cone(0.066, 0.08, 6), stake_cap_mat, Vector3(sc.x, 0.32, sc.y), Vector3.ZERO, Vector3.ONE, false)
+			_add_mesh(g, _torus(0.048, 0.070, 8, 5), cord_mat, Vector3(sc.x, 0.22, sc.y), Vector3.ZERO, Vector3.ONE, false)
+
+		# Crisp glowing golden blueprint ring (strictly at y = 0.138, zero Z-fighting with plinth y = 0.11)
+		var ring_info: Dictionary = _make_ground_ring(g, 0.56, 0.70, Color(COL_GOLD.r, COL_GOLD.g, COL_GOLD.b, 0.92), 0.138)
+
+		# Tiny glowing cyan center emblem (y = 0.144 disc + y = 0.154 diamond crest)
+		var dot_mat: StandardMaterial3D = _make_fx_mat(Color(COL_CYAN.r, COL_CYAN.g, COL_CYAN.b, 0.88), true, true, false, 0.55)
+		var crest_mat: StandardMaterial3D = _make_fx_mat(Color(0.76, 0.97, 1.0, 0.96), true, true, false, 0.75)
+		_add_mesh(g, _cyl(0.16, 0.16, 0.012, 16), dot_mat, Vector3(0.0, 0.144, 0.0), Vector3.ZERO, Vector3.ONE, false)
+		_add_mesh(g, _box(0.11, 0.010, 0.11), crest_mat, Vector3(0.0, 0.154, 0.0), Vector3(0.0, PI * 0.25, 0.0), Vector3.ONE, false)
 
 		animated_props.append({
 			"type": "pad_pulse",
 			"node": ring_info["node"],
 			"mat": ring_info["mat"],
-			"base_alpha": 0.82,
+			"base_alpha": 0.86,
 			"phase": float(idx) * 0.65,
 		})
 
@@ -1115,4 +1210,172 @@ static func _create_royal_banner(animated_props: Array, phase: float) -> Node3D:
 	_add_mesh(flag_pivot, _box(0.78, 0.09, 0.06), gold_mat, Vector3(0.42, 0.0, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
 	animated_props.append({ "type": "banner", "node": flag_pivot, "phase": phase })
+	return g
+
+
+static func _create_village_cottage(roof_col: Color, scale_val: float = 1.0) -> Node3D:
+	# Cozy Animal Crossing-style miniature cottage with cream plaster walls, pitched tiled roof,
+	# chimney with smoke puffs, wooden front door, and warm glowing yellow windows!
+	var g: Node3D = Node3D.new()
+	var stone_mat: ShaderMaterial = _toon(COL_STONE_LIGHT)
+	var plaster_mat: ShaderMaterial = _toon(Color(0.98, 0.94, 0.84), { "outline": true, "outline_width": 0.014 })
+	var wood_dark: ShaderMaterial = _toon(COL_WOOD_DARK)
+	var wood_door: ShaderMaterial = _toon(COL_WOOD_LIGHT)
+	var roof_mat: ShaderMaterial = _toon(roof_col, {
+		"specular_strength": 0.35,
+		"specular_shininess": 36.0,
+		"outline": true,
+		"outline_width": 0.016,
+	})
+	var ridge_mat: ShaderMaterial = _toon(COL_GOLD)
+	var brick_mat: ShaderMaterial = _toon(Color(0.76, 0.36, 0.26))
+	var smoke_mat: ShaderMaterial = _toon(Color(0.97, 0.97, 1.0))
+	var glow_win_mat: ShaderMaterial = _toon(Color(1.0, 0.90, 0.44), {
+		"emission": Color(1.0, 0.82, 0.24),
+		"emission_strength": 0.88,
+	})
+
+	# Stone foundation plinth (top at y = 0.22)
+	_add_mesh(g, _box(1.56, 0.22, 1.38), stone_mat, Vector3(0.0, 0.11, 0.0))
+
+	# Warm cream plaster cottage walls (y = 0.22..1.18) + timber corner posts
+	_add_mesh(g, _box(1.42, 0.96, 1.24), plaster_mat, Vector3(0.0, 0.70, 0.0))
+	var corner_xs: Array[float] = [-0.69, 0.69]
+	var corner_zs: Array[float] = [-0.60, 0.60]
+	for cx: float in corner_xs:
+		for cz: float in corner_zs:
+			_add_mesh(g, _box(0.14, 0.98, 0.14), wood_dark, Vector3(cx, 0.71, cz))
+
+	# Recessed gable attic fill strictly inside pitched roof eaves
+	_add_mesh(g, _box(1.34, 0.30, 0.86), plaster_mat, Vector3(0.0, 1.33, 0.0))
+	_add_mesh(g, _box(1.32, 0.22, 0.42), plaster_mat, Vector3(0.0, 1.56, 0.0))
+
+	# Pitched colorful tiled roof + golden wood ridge beam
+	_add_mesh(g, _box(1.74, 0.14, 0.98), roof_mat, Vector3(0.0, 1.48, -0.38), Vector3(0.54, 0.0, 0.0))
+	_add_mesh(g, _box(1.74, 0.14, 0.98), roof_mat, Vector3(0.0, 1.48, 0.38), Vector3(-0.54, 0.0, 0.0))
+	_add_mesh(g, _box(1.80, 0.12, 0.14), ridge_mat, Vector3(0.0, 1.75, 0.0))
+
+	# Cute brick chimney + floating white smoke puffs
+	_add_mesh(g, _box(0.28, 0.72, 0.28), brick_mat, Vector3(0.48, 1.66, -0.22))
+	_add_mesh(g, _box(0.36, 0.10, 0.36), stone_mat, Vector3(0.48, 2.04, -0.22))
+	_add_mesh(g, _sphere(0.12, 8, 7), smoke_mat, Vector3(0.48, 2.26, -0.22), Vector3.ZERO, Vector3.ONE, false)
+	_add_mesh(g, _sphere(0.16, 8, 7), smoke_mat, Vector3(0.56, 2.48, -0.18), Vector3.ZERO, Vector3.ONE, false)
+	_add_mesh(g, _sphere(0.11, 8, 7), smoke_mat, Vector3(0.66, 2.70, -0.12), Vector3.ZERO, Vector3.ONE, false)
+
+	# Wooden front door + golden doorknob + stone welcome step (strictly proud of front wall z = +0.62)
+	_add_mesh(g, _box(0.42, 0.62, 0.06), wood_dark, Vector3(0.0, 0.53, 0.645))
+	_add_mesh(g, _box(0.32, 0.54, 0.05), wood_door, Vector3(0.0, 0.52, 0.675))
+	_add_mesh(g, _sphere(0.04, 8, 6), ridge_mat, Vector3(0.10, 0.52, 0.715), Vector3.ZERO, Vector3.ONE, false)
+	_add_mesh(g, _box(0.54, 0.10, 0.24), stone_mat, Vector3(0.0, 0.06, 0.78), Vector3.ZERO, Vector3.ONE, false)
+
+	# Warm glowing yellow windows (front pair + side pair)
+	var win_xs: Array[float] = [-0.44, 0.44]
+	for wx: float in win_xs:
+		_add_mesh(g, _box(0.30, 0.30, 0.05), wood_dark, Vector3(wx, 0.80, 0.64), Vector3.ZERO, Vector3.ONE, false)
+		_add_mesh(g, _box(0.22, 0.22, 0.04), glow_win_mat, Vector3(wx, 0.80, 0.66), Vector3.ZERO, Vector3.ONE, false)
+		_add_mesh(g, _box(0.24, 0.035, 0.03), wood_dark, Vector3(wx, 0.80, 0.68), Vector3.ZERO, Vector3.ONE, false)
+		_add_mesh(g, _box(0.035, 0.24, 0.03), wood_dark, Vector3(wx, 0.80, 0.68), Vector3.ZERO, Vector3.ONE, false)
+	var side_xs: Array[float] = [-0.72, 0.72]
+	for sx: float in side_xs:
+		var dir: float = signf(sx)
+		_add_mesh(g, _box(0.05, 0.30, 0.32), wood_dark, Vector3(sx, 0.80, 0.0), Vector3.ZERO, Vector3.ONE, false)
+		_add_mesh(g, _box(0.04, 0.22, 0.24), glow_win_mat, Vector3(sx + dir * 0.02, 0.80, 0.0), Vector3.ZERO, Vector3.ONE, false)
+
+	g.scale = Vector3.ONE * scale_val
+	return g
+
+
+static func _create_autumn_maple_tree(scale_val: float = 1.0) -> Node3D:
+	# Vibrant crimson, burnt-orange, and golden-amber autumn maple tree for Stage 2 South Hot-Spring side!
+	var g: Node3D = Node3D.new()
+	var trunk_mat: ShaderMaterial = _toon(COL_WOOD_DARK, { "outline": true, "outline_width": 0.014 })
+	var maple_deep: ShaderMaterial = _toon(Color(0.84, 0.20, 0.16), { "outline": true, "outline_width": 0.015 })
+	var maple_orange: ShaderMaterial = _toon(Color(0.95, 0.46, 0.16), { "outline": true, "outline_width": 0.015 })
+	var maple_gold: ShaderMaterial = _toon(Color(0.98, 0.74, 0.22), { "outline": true, "outline_width": 0.014 })
+	_add_mesh(g, _cyl(0.22, 0.30, 0.96, 12), trunk_mat, Vector3(0.0, 0.48, 0.0))
+	_add_mesh(g, _sphere(0.76, 16, 12), maple_deep, Vector3(0.0, 1.28, 0.0), Vector3.ZERO, Vector3(1.14, 0.86, 1.14))
+	_add_mesh(g, _sphere(0.56, 14, 10), maple_orange, Vector3(-0.46, 1.42, 0.22))
+	_add_mesh(g, _sphere(0.54, 14, 10), maple_orange, Vector3(0.46, 1.38, -0.18))
+	_add_mesh(g, _sphere(0.58, 16, 12), maple_gold, Vector3(0.04, 1.84, 0.08), Vector3.ZERO, Vector3(1.06, 0.90, 1.06))
+	g.scale = Vector3.ONE * scale_val
+	return g
+
+
+static func _create_frosted_pine_tree(scale_val: float = 1.0) -> Node3D:
+	# Crisp snow-dusted evergreen pine tree for Stage 2 North Frost side!
+	var g: Node3D = Node3D.new()
+	var trunk_mat: ShaderMaterial = _toon(COL_WOOD_DARK)
+	var pine_mat: ShaderMaterial = _toon(Color(0.18, 0.46, 0.45), { "outline": true, "outline_width": 0.014 })
+	var snow_mat: ShaderMaterial = _toon(COL_ICE_LIGHT, { "rim_color": Color(0.90, 0.98, 1.0), "rim_strength": 0.45 })
+	_add_mesh(g, _cyl(0.18, 0.26, 0.74, 10), trunk_mat, Vector3(0.0, 0.37, 0.0))
+	_add_mesh(g, _cone(0.84, 0.96, 10), pine_mat, Vector3(0.0, 1.06, 0.0))
+	_add_mesh(g, _cone(0.66, 0.84, 10), pine_mat, Vector3(0.0, 1.56, 0.0))
+	_add_mesh(g, _cone(0.48, 0.72, 10), snow_mat, Vector3(0.0, 2.02, 0.0))
+	_add_mesh(g, _torus(0.42, 0.62, 14, 6), snow_mat, Vector3(0.0, 1.24, 0.0), Vector3.ZERO, Vector3(1.0, 0.42, 1.0), false)
+	g.scale = Vector3.ONE * scale_val
+	return g
+
+
+static func _create_windmill(animated_props: Array, phase: float) -> Node3D:
+	# Charming tall stone-and-wood Spinning Village Windmill with 4 wooden cloth-sail blades!
+	var g: Node3D = Node3D.new()
+	var stone_mat: ShaderMaterial = _toon(Color(0.74, 0.68, 0.60), { "outline": true, "outline_width": 0.015 })
+	var plaster_mat: ShaderMaterial = _toon(Color(0.97, 0.93, 0.83), { "outline": true, "outline_width": 0.015 })
+	var wood_dark: ShaderMaterial = _toon(COL_WOOD_DARK)
+	var wood_light: ShaderMaterial = _toon(COL_WOOD_LIGHT)
+	var roof_mat: ShaderMaterial = _toon(COL_CRIMSON, { "outline": true, "outline_width": 0.016 })
+	var sail_mat: ShaderMaterial = _toon(Color(0.99, 0.96, 0.86))
+	var sail_trim: ShaderMaterial = _toon(Color(0.92, 0.62, 0.22))
+	var gold_mat: ShaderMaterial = _toon(COL_GOLD)
+	var win_mat: ShaderMaterial = _toon(Color(1.0, 0.90, 0.44), {
+		"emission": Color(1.0, 0.82, 0.24),
+		"emission_strength": 0.85,
+	})
+
+	# Tapered stone base + cream plaster upper tower + timber belt collar
+	_add_mesh(g, _cyl(0.68, 0.94, 1.34, 10), stone_mat, Vector3(0.0, 0.67, 0.0))
+	_add_mesh(g, _cyl(0.52, 0.70, 1.34, 10), plaster_mat, Vector3(0.0, 1.98, 0.0))
+	_add_mesh(g, _torus(0.58, 0.74, 14, 6), wood_dark, Vector3(0.0, 1.34, 0.0))
+
+	# Conical tiled windmill cap + golden finial
+	_add_mesh(g, _cone(0.76, 0.80, 10), roof_mat, Vector3(0.0, 3.04, 0.0))
+	_add_mesh(g, _sphere(0.11, 10, 8), gold_mat, Vector3(0.0, 3.48, 0.0))
+
+	# Cute front doorway + warm glowing tower window
+	_add_mesh(g, _box(0.42, 0.64, 0.14), wood_dark, Vector3(0.0, 0.34, 0.84))
+	_add_mesh(g, _box(0.32, 0.56, 0.08), wood_light, Vector3(0.0, 0.34, 0.89))
+	_add_mesh(g, _box(0.28, 0.28, 0.10), wood_dark, Vector3(0.0, 1.82, 0.62), Vector3.ZERO, Vector3.ONE, false)
+	_add_mesh(g, _box(0.20, 0.20, 0.06), win_mat, Vector3(0.0, 1.82, 0.66), Vector3.ZERO, Vector3.ONE, false)
+
+	# Rotor shaft housing protruding cleanly out the front
+	_add_mesh(g, _box(0.30, 0.30, 0.42), wood_dark, Vector3(0.0, 2.46, 0.54))
+
+	# Spinning 4-blade cloth-sail windmill rotor
+	var blades_pivot: Node3D = Node3D.new()
+	blades_pivot.position = Vector3(0.0, 2.46, 0.78)
+	blades_pivot.rotation.z = phase
+	g.add_child(blades_pivot)
+
+	_add_mesh(blades_pivot, _cyl(0.15, 0.18, 0.22, 10), wood_dark, Vector3.ZERO, Vector3(PI * 0.5, 0.0, 0.0))
+	_add_mesh(blades_pivot, _sphere(0.10, 10, 8), gold_mat, Vector3(0.0, 0.0, 0.12), Vector3.ZERO, Vector3.ONE, false)
+
+	for bi: int in range(4):
+		var arm: Node3D = Node3D.new()
+		arm.rotation.z = float(bi) * PI * 0.5
+		blades_pivot.add_child(arm)
+		# Wooden main spar + cross-battens
+		_add_mesh(arm, _box(0.09, 1.50, 0.06), wood_dark, Vector3(0.0, 0.78, 0.0))
+		_add_mesh(arm, _box(0.46, 0.05, 0.04), wood_light, Vector3(0.20, 0.52, -0.01), Vector3.ZERO, Vector3.ONE, false)
+		_add_mesh(arm, _box(0.46, 0.05, 0.04), wood_light, Vector3(0.20, 0.96, -0.01), Vector3.ZERO, Vector3.ONE, false)
+		_add_mesh(arm, _box(0.46, 0.05, 0.04), wood_light, Vector3(0.20, 1.38, -0.01), Vector3.ZERO, Vector3.ONE, false)
+		# Cream canvas sailcloth panel + warm amber border strip (offset cleanly in Z for zero Z-fighting)
+		_add_mesh(arm, _box(0.38, 1.06, 0.032), sail_mat, Vector3(0.22, 0.94, 0.03))
+		_add_mesh(arm, _box(0.06, 1.06, 0.038), sail_trim, Vector3(0.40, 0.94, 0.032), Vector3.ZERO, Vector3.ONE, false)
+
+	animated_props.append({
+		"type": "windmill_blades",
+		"node": blades_pivot,
+		"speed": 1.35,
+		"phase": phase,
+	})
 	return g

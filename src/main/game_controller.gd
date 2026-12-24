@@ -17,11 +17,13 @@ const NavigationSystemRef = preload("res://src/gameplay/navigation_system.gd")
 const CombatSystemRef = preload("res://src/gameplay/combat_system.gd")
 const TurretSystemRef = preload("res://src/gameplay/turret_system.gd")
 const CoopSystemRef = preload("res://src/gameplay/coop_system.gd")
+const CasinoSystemRef = preload("res://src/gameplay/casino_system.gd")
 const HeroSystemRef = preload("res://src/gameplay/hero_system.gd")
 const InteractionSystemRef = preload("res://src/gameplay/interaction_system.gd")
 const MenuScreensRef = preload("res://src/ui/menu_screens.gd")
 const HudOverlayRef = preload("res://src/ui/hud_overlay.gd")
 const ModalManagerRef = preload("res://src/ui/modal_manager.gd")
+const SlotMachineModalRef = preload("res://src/ui/slot_machine_modal.gd")
 
 
 # === PUBLIC MEMBERS ===
@@ -29,6 +31,8 @@ const ModalManagerRef = preload("res://src/ui/modal_manager.gd")
 var current_screen: String = "title" # "title" | "select" | "play"
 var selected_stage: int = 1
 var selected_deck: Array = ["frog", "dragon", "hedgehog", "turtle"]
+var p1_towers: Array = ["frog", "slime"]
+var p2_towers: Array = ["dragon", "hedgehog"]
 var is_two_player: bool = true
 var difficulty: String = "normal" # "chill" | "normal" | "chaos"
 var p1_hero_idx: int = 0
@@ -51,7 +55,9 @@ var _vfx: VfxManagerRef = null
 var _menus: MenuScreensRef = null
 var _hud: HudOverlayRef = null
 var _modals: ModalManagerRef = null
+var _slot_modal: SlotMachineModalRef = null
 var _focus_rings: Array[Node3D] = []
+var _focus_labels: Array[Label3D] = []
 
 
 # === ONREADY NODES ===
@@ -81,6 +87,7 @@ func _ready() -> void:
 	ctx.on_wave_banner = _on_gameplay_wave_banner
 	ctx.on_open_upgrade = _on_gameplay_open_upgrade
 	ctx.on_end_game = _on_gameplay_end_game
+	ctx.on_open_slot_machine = _on_gameplay_open_slot_machine
 
 	_setup_ui()
 	_setup_focus_rings()
@@ -101,11 +108,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	var dt: float = minf(delta, ConstantsRef.MAX_DELTA_SEC)
-	_ui_clock += dt
+	var raw_dt: float = minf(delta, ConstantsRef.MAX_DELTA_SEC)
+	var slot_open: bool = _slot_modal != null and _slot_modal.is_open()
+	if slot_open:
+		_slot_modal.update(raw_dt)
+	var sim_dt: float = raw_dt * ConstantsRef.SLOT_BULLET_TIME_SCALE if slot_open else raw_dt
+	_ui_clock += sim_dt
 	if current_screen == "play" and not ctx.state.is_empty():
-		step_match(dt)
-	sync_3d_scene(dt)
+		step_match(sim_dt)
+	sync_3d_scene(sim_dt)
 	_keys_just_pressed.clear()
 
 
@@ -120,6 +131,10 @@ func show_screen(scr: String) -> void:
 	_vfx.update_tether(false)
 	for fr: Node3D in _focus_rings:
 		fr.visible = false
+	for fl: Label3D in _focus_labels:
+		fl.visible = false
+	if _slot_modal != null:
+		_slot_modal.close()
 
 	if scr == "title":
 		ctx.state = {}
@@ -153,9 +168,13 @@ func load_diorama(stage_id: int) -> void:
 
 ## Pushes the current selection ViewModel into Stage Select UI.
 func refresh_select_view() -> void:
+	GameData.p1_towers = p1_towers.duplicate()
+	GameData.p2_towers = p2_towers.duplicate()
 	_menus.refresh_select({
 		"selected_stage": selected_stage,
 		"selected_deck": selected_deck,
+		"p1_towers": p1_towers,
+		"p2_towers": p2_towers,
 		"is_two_player": is_two_player,
 		"difficulty": difficulty,
 		"p1_hero_id": String(GameData.HERO_IDS[p1_hero_idx]),
@@ -200,12 +219,35 @@ func start_match() -> void:
 				"cook_boost": 1.0,
 			})
 
+	var start_gems: int = int(st.get("start_gems", 2))
+	var combined_deck: Array = []
+	if is_two_player:
+		for t_id: Variant in p1_towers:
+			if not combined_deck.has(String(t_id)):
+				combined_deck.append(String(t_id))
+		for t_id: Variant in p2_towers:
+			if not combined_deck.has(String(t_id)):
+				combined_deck.append(String(t_id))
+	else:
+		combined_deck = selected_deck.duplicate()
+	if combined_deck.is_empty():
+		combined_deck = ["frog", "dragon"]
+
 	ctx.state = {
 		"stage": st,
 		"stage_id": selected_stage,
 		"is_solo": not is_two_player,
-		"deck": selected_deck.duplicate(),
+		"deck": combined_deck,
+		"p1_towers": p1_towers.duplicate(),
+		"p2_towers": p2_towers.duplicate(),
 		"gold": start_gold,
+		"gems": start_gems,
+		"arcade_cd": 0.0,
+		"arcade_spin_timer": 0.0,
+		"slot_spin_timer": 0.0,
+		"frenzy_timer": 0.0,
+		"active_buffs": [],
+		"slot_buff_count": 0,
 		"enemy_hp_mult": diff_hp,
 		"phase": "playing",
 		"paused": false,
@@ -240,6 +282,8 @@ func start_match() -> void:
 			"throw_dist": 1.0,
 			"cost_mult": 1.0,
 			"gold_mult": 1.0,
+			"damage_mult": 1.0,
+			"haste_mult": 1.0,
 		},
 		"taken_perks": {},
 		"coop": {
@@ -293,11 +337,16 @@ func step_match(dt: float) -> void:
 		"zen_domain_timer",
 		"lever_left_timer",
 		"lever_right_timer",
+		"arcade_cd",
+		"arcade_spin_timer",
+		"slot_spin_timer",
+		"frenzy_timer",
 	]:
-		if float(st[tk]) > 0.0:
+		if float(st.get(tk, 0.0)) > 0.0:
 			st[tk] = maxf(0.0, float(st[tk]) - dt)
 
-	_dispatch_player_inputs(dt)
+	if _slot_modal == null or not _slot_modal.is_open():
+		_dispatch_player_inputs(dt)
 	CoopSystemRef.update_coop(ctx, dt)
 	InteractionSystemRef.update_world_items(ctx, dt)
 	TurretSystemRef.update_critters(ctx, dt)
@@ -389,6 +438,10 @@ func _setup_ui() -> void:
 	_modals = ModalManagerRef.new()
 	_modals.build(_ui_layer)
 
+	_slot_modal = SlotMachineModalRef.new()
+	_slot_modal.build(_ui_layer)
+	_slot_modal.reward_claimed.connect(_on_slot_reward_claimed)
+
 	# Menu Screen Signals
 	_menus.start_adventure_pressed.connect(func() -> void: SoundFX.play("click"); show_screen("select"))
 	_menus.hero_hall_pressed.connect(func() -> void: SoundFX.play("click"); open_hero_hall(String(GameData.HERO_IDS[p1_hero_idx])))
@@ -397,6 +450,7 @@ func _setup_ui() -> void:
 	_menus.back_to_title_pressed.connect(func() -> void: SoundFX.play("click"); show_screen("title"))
 	_menus.stage_selected.connect(_on_stage_selected)
 	_menus.deck_toggled.connect(_on_deck_toggled)
+	_menus.player_tower_toggled.connect(_on_player_tower_toggled)
 	_menus.mode_changed.connect(_on_mode_changed)
 	_menus.difficulty_changed.connect(_on_difficulty_changed)
 	_menus.hero_cycled.connect(_on_hero_cycled)
@@ -431,6 +485,11 @@ func _setup_focus_rings() -> void:
 		ring.visible = false
 		add_child(ring)
 		_focus_rings.append(ring)
+
+		var lbl: Label3D = ModelFactory.make_label3d("", col.lightened(0.28), Color(0.14, 0.08, 0.20), 0.0052)
+		lbl.visible = false
+		add_child(lbl)
+		_focus_labels.append(lbl)
 
 
 func _build_showcase() -> void:
@@ -467,37 +526,16 @@ func _spawn_initial_entities(st: Dictionary) -> void:
 		(float(isl1["min_z"]) + float(isl1["max_z"])) * 0.5
 	)
 
-	ctx.state["players"].append(HeroSystemRef.make_player(ctx, 1, String(GameData.HERO_IDS[p1_hero_idx]), p1_pos))
+	var p1: Dictionary = HeroSystemRef.make_player(ctx, 1, String(GameData.HERO_IDS[p1_hero_idx]), p1_pos)
+	p1["towers"] = p1_towers.duplicate() if is_two_player else selected_deck.duplicate()
+	ctx.state["players"].append(p1)
 	if is_two_player:
-		ctx.state["players"].append(HeroSystemRef.make_player(ctx, 2, String(GameData.HERO_IDS[p2_hero_idx]), p2_pos))
-
-	# 4-Rune Summoning Altar 3D Previews
-	var slots: Array = st["altar_slots"]
-	for i: int in range(mini(slots.size(), selected_deck.size())):
-		var kind: String = String(selected_deck[i])
-		var spos: Vector3 = slots[i]
-		var prev: Node3D = ModelFactory.create_critter_node(kind)
-		prev.scale = Vector3.ONE * 0.52
-		prev.position = Vector3(spos.x, 0.42, spos.z)
-		var bar: Node = prev.get_node_or_null("Bar")
-		if bar != null:
-			bar.visible = false
-		var tag: Node = prev.get_node_or_null("Tag")
-		if tag != null:
-			tag.visible = false
-		_altar_preview_root.add_child(prev)
-
-		var lbl: Label3D = ModelFactory.make_label3d("", Color(1.0, 0.96, 0.88), Color(0.14, 0.08, 0.20), 0.0052)
-		var ac_v: Vector3 = st.get("altar_center", spos)
-		var out_dir: Vector2 = Vector2(spos.x - ac_v.x, spos.z - ac_v.z)
-		if out_dir.length() > 0.05:
-			out_dir = out_dir.normalized() * 0.55
-		lbl.position = Vector3(spos.x + out_dir.x, 1.24, spos.z + out_dir.y)
-		_altar_preview_root.add_child(lbl)
-		ctx.state["altar_previews"].append({"kind": kind, "idx": i, "node": prev, "label": lbl})
+		var p2: Dictionary = HeroSystemRef.make_player(ctx, 2, String(GameData.HERO_IDS[p2_hero_idx]), p2_pos)
+		p2["towers"] = p2_towers.duplicate()
+		ctx.state["players"].append(p2)
 
 	# Starter critter on pad 0
-	var starter_kind: String = "frog" if selected_deck.has("frog") else String(selected_deck[0])
+	var starter_kind: String = String(p1["towers"][0]) if not (p1["towers"] as Array).is_empty() else "frog"
 	var first_pad: Dictionary = st["turret_pads"][0]
 	var fp: Vector3 = first_pad["pos"]
 	var starter: Dictionary = TurretSystemRef.make_critter(ctx, starter_kind, fp.x, fp.z, String(first_pad["id"]), 0)
@@ -514,6 +552,10 @@ func _spawn_initial_entities(st: Dictionary) -> void:
 
 func _handle_hotkey(kc: int) -> void:
 	if current_screen != "play" or ctx.state.is_empty():
+		return
+	if _slot_modal != null and _slot_modal.is_open():
+		if kc == KEY_SPACE or kc == KEY_ENTER or kc == KEY_KP_ENTER:
+			_slot_modal.try_confirm()
 		return
 	var phase: String = String(ctx.state.get("phase", ""))
 	if phase == "upgrade":
@@ -581,6 +623,10 @@ func _sync_diorama(dt: float) -> void:
 				break
 		dst = {
 			"gold": int(ctx.state["gold"]),
+			"gems": int(ctx.state.get("gems", 0)),
+			"arcade_cd": float(ctx.state.get("arcade_cd", 0.0)),
+			"arcade_spin_timer": float(ctx.state.get("arcade_spin_timer", 0.0)),
+			"slot_spin_timer": float(ctx.state.get("slot_spin_timer", 0.0)),
 			"bridges": ctx.state["bridges"],
 			"woks": ctx.state["woks"],
 			"levers": [
@@ -643,9 +689,11 @@ func _sync_play_scene(dt: float) -> void:
 
 		if p_idx < _focus_rings.size():
 			var fr: Node3D = _focus_rings[p_idx]
+			var fl: Label3D = _focus_labels[p_idx]
 			var focus: Dictionary = InteractionSystemRef.find_focus_target(st, p)
 			if focus.is_empty() or float(p["sleep_timer"]) > 0.0:
 				fr.visible = false
+				fl.visible = false
 			else:
 				var fpos: Vector3 = focus["pos"]
 				var frad: float = maxf(0.65, float(focus.get("radius", 1.0)))
@@ -655,8 +703,16 @@ func _sync_play_scene(dt: float) -> void:
 				fr.position = Vector3(fpos.x, fsurf + 0.05, fpos.z)
 				fr.scale = Vector3(frad * pulse, 1.0, frad * pulse)
 				fr.rotation.y = _ui_clock * 1.6
+				var ftxt: String = String(focus.get("label", ""))
+				if ftxt != "":
+					fl.text = ftxt
+					fl.position = Vector3(fpos.x, fsurf + 1.12, fpos.z)
+					fl.visible = true
+				else:
+					fl.visible = false
 	for rem_idx: int in range(players_arr.size(), _focus_rings.size()):
 		_focus_rings[rem_idx].visible = false
+		_focus_labels[rem_idx].visible = false
 
 	# Critter Turrets
 	var heavy_wait: Variant = st["coop"]["heavy_waiting"]
@@ -685,7 +741,7 @@ func _sync_play_scene(dt: float) -> void:
 		c["loaded"] = TurretSystemRef.is_critter_loaded(c)
 		if String(c["kind"]) == "dragon":
 			c["ammo"] = int(c["charges"])
-		c["needs_coop"] = (heavy_wait is Dictionary and (heavy_wait as Dictionary)["critter"] == c)
+		c["needs_coop"] = (heavy_wait is Dictionary and (heavy_wait as Dictionary).get("critter", null) == c)
 		ModelFactory.animate_critter(c["node"], c, dt, t, show_upg)
 
 	# Enemies & Bosses (with smooth bridge deck elevation!)
@@ -737,6 +793,20 @@ func _on_gameplay_open_upgrade(bonus_gold: int) -> void:
 	ctx.state["upgrade_choices"] = choices
 	var w_num: int = int(ctx.state["wave_index"]) + 1
 	_modals.open_upgrade_modal(w_num, bonus_gold, choices)
+
+
+func _on_gameplay_open_slot_machine(p: Dictionary, roll: Dictionary) -> void:
+	ctx.state["slot_spin_timer"] = 2.4
+	if _slot_modal != null:
+		_slot_modal.open_and_spin(roll, String(p.get("name", "英雄")))
+
+
+func _on_slot_reward_claimed(roll: Dictionary) -> void:
+	if ctx.state.is_empty():
+		return
+	CasinoSystemRef.apply_slot_reward(ctx, roll)
+	ctx.state["slot_buff_count"] = (ctx.state.get("active_buffs", []) as Array).size()
+	_hud.update_hud(ctx.state)
 
 
 func _on_gameplay_end_game(won: bool) -> void:
@@ -793,6 +863,22 @@ func _on_deck_toggled(cid: String) -> void:
 			selected_deck.erase(cid)
 	elif selected_deck.size() < ConstantsRef.MAX_DECK:
 		selected_deck.append(cid)
+	refresh_select_view()
+
+
+func _on_player_tower_toggled(player_num: int, cid: String) -> void:
+	SoundFX.play("click")
+	var own: Array = p1_towers if player_num == 1 else p2_towers
+	var other: Array = p2_towers if player_num == 1 else p1_towers
+	if own.has(cid):
+		if own.size() > 1:
+			own.erase(cid)
+	else:
+		if other.has(cid) and other.size() > 1:
+			other.erase(cid)
+		if own.size() >= ConstantsRef.MAX_PLAYER_TOWERS:
+			own.pop_front()
+		own.append(cid)
 	refresh_select_view()
 
 

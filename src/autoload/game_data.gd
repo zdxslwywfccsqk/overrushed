@@ -1,6 +1,6 @@
 extends Node
 ## Autoload singleton facade (`GameData`) aggregating core constants, static data catalogs,
-## hero progression, stage star persistence, and spatial terrain query helpers.
+## dual-economy casino definitions, hero progression, stage star persistence, and spatial queries.
 
 # === MODULE PRELOADS ===
 const Constants = preload("res://src/core/constants.gd")
@@ -10,6 +10,7 @@ const CritterCatalogRef = preload("res://src/data/critter_catalog.gd")
 const EnemyCatalogRef = preload("res://src/data/enemy_catalog.gd")
 const UpgradeCatalogRef = preload("res://src/data/upgrade_catalog.gd")
 const StageCatalogRef = preload("res://src/data/stage_catalog.gd")
+const CasinoCatalogRef = preload("res://src/data/casino_catalog.gd")
 
 # === PUBLIC CONSTANTS ===
 const MAX_HERO_LEVEL: int = Constants.MAX_HERO_LEVEL
@@ -17,6 +18,11 @@ const HERO_STARTER_POINTS: int = Constants.HERO_STARTER_POINTS
 const HERO_POINTS_PER_LEVEL: int = Constants.HERO_POINTS_PER_LEVEL
 const HERO_XP_THRESHOLDS: Array[int] = Constants.HERO_XP_THRESHOLDS
 const MAX_DECK: int = Constants.MAX_DECK
+const MAX_PLAYER_TOWERS: int = Constants.MAX_PLAYER_TOWERS
+const SLOT_MACHINE_COST_GEMS: int = Constants.SLOT_MACHINE_COST_GEMS
+const ARCADE_COST_GOLD: int = Constants.ARCADE_COST_GOLD
+const ARCADE_COOLDOWN_SEC: float = Constants.ARCADE_COOLDOWN_SEC
+const SLOT_BULLET_TIME_SCALE: float = Constants.SLOT_BULLET_TIME_SCALE
 
 const HERO_SAVE_PATH: String = Constants.HERO_SAVE_PATH
 const STARS_SAVE_PATH: String = Constants.STARS_SAVE_PATH
@@ -30,6 +36,8 @@ const CRITTER_CATALOG: Dictionary = CritterCatalogRef.CRITTERS
 const ENEMY_SPECS: Dictionary = EnemyCatalogRef.ENEMIES
 const UPGRADES: Array = UpgradeCatalogRef.UPGRADES
 const STAGES: Dictionary = StageCatalogRef.STAGES
+const SLOT_SYMBOLS: Array = CasinoCatalogRef.SLOT_SYMBOLS
+const ARCADE_OUTCOMES: Array = CasinoCatalogRef.ARCADE_OUTCOMES
 
 # === RUNTIME PERSISTENCE & SESSION STATE ===
 var hero_progress: Dictionary = {}
@@ -38,6 +46,8 @@ var best_stars: Dictionary = {}
 var selected_stage: int = Constants.DEFAULT_STAGE_ID
 var p1_hero: String = Constants.DEFAULT_P1_HERO
 var p2_hero: String = Constants.DEFAULT_P2_HERO
+var p1_towers: Array = Constants.DEFAULT_P1_TOWERS.duplicate()
+var p2_towers: Array = Constants.DEFAULT_P2_TOWERS.duplicate()
 var selected_deck: Array = Constants.DEFAULT_DECK.duplicate()
 var is_two_player: bool = true
 

@@ -1,6 +1,6 @@
 class_name GameConstants
 extends RefCounted
-## Central immutable tuning, progression, persistence, and co-op timing constants for OverRushed.
+## Central immutable tuning, progression, dual-economy, casino, and co-op constants for OverRushed v3.0.
 
 # === HERO PROGRESSION ===
 const MAX_HERO_LEVEL: int = 5
@@ -8,7 +8,14 @@ const HERO_STARTER_POINTS: int = 3
 const HERO_POINTS_PER_LEVEL: int = 2
 const HERO_XP_THRESHOLDS: Array[int] = [0, 120, 220, 360, 540]
 const MAX_DECK: int = 4
+const MAX_PLAYER_TOWERS: int = 2
 const MAX_STARS_PER_STAGE: int = 3
+
+# === DUAL-ECONOMY & CASINO TUNING ===
+const SLOT_MACHINE_COST_GEMS: int = 2
+const ARCADE_COST_GOLD: int = 50
+const ARCADE_COOLDOWN_SEC: float = 2.5
+const SLOT_BULLET_TIME_SCALE: float = 0.20
 
 # === SAVE FILE PATHS ===
 const HERO_SAVE_PATH: String = "user://overrushed_heroes.json"
@@ -38,4 +45,6 @@ const STAGE_IDS: Array = [1, 2, 3]
 const DEFAULT_STAGE_ID: int = 1
 const DEFAULT_P1_HERO: String = "koala"
 const DEFAULT_P2_HERO: String = "kangaroo"
+const DEFAULT_P1_TOWERS: Array = ["frog", "slime"]
+const DEFAULT_P2_TOWERS: Array = ["dragon", "hedgehog"]
 const DEFAULT_DECK: Array = ["frog", "dragon", "slime", "turtle"]

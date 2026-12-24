@@ -30,6 +30,9 @@ static func trigger_relay_catch(ctx: MatchContextRef, catcher: Dictionary, _raw_
 	ctx.spawn_shock_ring(cx, cz, 2.6, Color(0.30, 0.80, 1.0), 0.42)
 	ctx.add_floater(cx, cz, "🌟 双人接力合体弹!! (破盾2.6×)", Color(1.0, 0.85, 0.30), 18)
 
+	if int(coop["relay_count"]) % 2 == 0:
+		ctx.add_gems(1, cx, cz - 0.6, "接力连携!")
+
 	if float(state.get("time_freeze_timer", 0.0)) > 0.0:
 		ctx.spawn_ground_item("combo_core", cx + 0.7, cz)
 		ctx.add_floater(cx, cz - 0.6, "⏱️ 怀表双倍合体弹!", Color(0.88, 0.68, 1.0), 15)
@@ -164,6 +167,7 @@ static func try_ring_bell(ctx: MatchContextRef, _p: Dictionary, side: String, po
 		ctx.spawn_shock_ring(0.0, 0.0, 26.0, Color(1.0, 0.85, 0.30), 0.78)
 
 		var shield_mult: float = 1.0 if both else 0.5
+		var shattered_boss: bool = false
 		var enemies: Array = state.get("enemies", [])
 		for e_v in enemies:
 			var e: Dictionary = e_v
@@ -175,9 +179,12 @@ static func try_ring_bell(ctx: MatchContextRef, _p: Dictionary, side: String, po
 				)
 				if float(e["coop_shield_hp"]) <= 0.0:
 					e["vuln_timer"] = 6.5
+					shattered_boss = true
 
 		var reward: int = 50 if both else 25
 		state["gold"] = int(state.get("gold", 0)) + reward
+		if shattered_boss:
+			ctx.add_gems(1, 0.0, -1.0, "双钟破盾!")
 		ctx.add_floater(
 			0.0,
 			0.0,
@@ -207,7 +214,8 @@ static func try_dual_hero_combo(ctx: MatchContextRef, p: Dictionary) -> void:
 		SoundFX.play("dual_ultimate")
 		state["shake"] = 0.65
 		ctx.spawn_shock_ring(0.0, 0.0, 26.0, Color(1.0, 0.45, 0.72), 0.90)
-		ctx.add_floater(0.0, 0.0, "🌈 R+O 双雄同放招牌技 · 虹光天罚!! 全屏真伤 + 破盾 + 幼龙+1HP!", Color(1.0, 0.85, 0.32), 23)
+		ctx.add_floater(0.0, 0.0, "🌈 R+O 双雄同放招牌技 · 虹光天罚!! 全屏真伤 + 破盾 + 树屋+1HP!", Color(1.0, 0.85, 0.32), 23)
+		ctx.add_gems(1, 0.0, -1.0, "双雄虹光!")
 		state["base_hp"] = mini(int(state.get("max_base_hp", 10)), int(state.get("base_hp", 0)) + 1)
 
 		var min_x: float = CombatSystemRef.get_stage_min_x(state)
@@ -266,7 +274,7 @@ static func trigger_dragon_sneeze(ctx: MatchContextRef) -> void:
 	state["dragon_sneeze_timer"] = 1.8
 	state["shake"] = 0.65
 	SoundFX.play("sneeze")
-	ctx.add_floater(0.0, 0.0, "🔥 阿——嚏!! 古龙全屏龙息清场!!", Color(1.0, 0.85, 0.32), 24)
+	ctx.add_floater(0.0, 0.0, "🌳 古橡树净世金光!! 全屏石精重创清场!!", Color(1.0, 0.85, 0.32), 24)
 
 	var enemies: Array = state.get("enemies", [])
 	for e_v in enemies:
