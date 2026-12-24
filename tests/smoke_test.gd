@@ -11,6 +11,8 @@ func _init() -> void:
 func _run_suite() -> void:
 	# Wait one frame so project.godot Autoloads (GameData, SoundFX, ModelFactory) are mounted.
 	await process_frame
+	var gd: Node = root.get_node("GameData")
+	assert(gd != null, "GameData autoload must be mounted")
 
 	var combat_sys: GDScript = load("res://src/gameplay/combat_system.gd") as GDScript
 	var turret_sys: GDScript = load("res://src/gameplay/turret_system.gd") as GDScript
@@ -37,7 +39,7 @@ func _run_suite() -> void:
 	print("[TEST 2/6] All 3 Animal Village 2.5D dioramas built OK")
 
 	# Hero Hall modal across all 5 heroes
-	for hid_v: Variant in GameData.HERO_IDS:
+	for hid_v: Variant in gd.HERO_IDS:
 		ctrl.open_hero_hall(String(hid_v))
 		await process_frame
 	ctrl.close_hero_hall()
@@ -112,6 +114,83 @@ func _run_suite() -> void:
 			int(ctrl.ctx.state["slot_buff_count"]),
 		])
 
+	# Verify v3.3 tweaks: (1) unlimited towers, (2) Lv.5 max upgrade, (3) 20%->100% refill & block at 100%,
+	# (4) poacher tower theft escape = 0 HP loss & permanent tower loss, (5) 2x enemy wave counts
+	ctrl.selected_stage = 1
+	ctrl.is_two_player = true
+	ctrl.p1_towers = ["frog", "slime"]
+	ctrl.p2_towers = ["dragon", "hedgehog"]
+	ctrl.start_match()
+	await process_frame
+
+	# (5) Verify 2x wave counts & boss count == 1
+	var s1_w1_cnt: int = 0
+	for g_v: Variant in gd.get_stage(1)["waves"][0]["groups"]:
+		s1_w1_cnt += int((g_v as Dictionary)["count"])
+	assert(s1_w1_cnt == 24, "Stage 1 Wave 1 must have 24 enemies (2x of 12)")
+	var s1_boss_cnt: int = int(gd.get_stage(1)["waves"][4]["groups"][0]["count"])
+	assert(s1_boss_cnt == 1, "Boss count must remain 1")
+
+	# (1) Unlimited tower build: build 4 frog towers on 4 pads
+	ctrl.ctx.state["gold"] = 5000
+	var p1_t: Dictionary = ctrl.ctx.state["players"][0]
+	var pads_t: Array = ctrl.ctx.state["stage"]["turret_pads"]
+	for pi: int in range(2, 6):
+		var built_ok: bool = turret_sys.build_tower_at_pad(ctrl.ctx, p1_t, "frog", pads_t[pi])
+		assert(built_ok, "Unlimited tower build must allow >2 towers of same kind")
+	assert(turret_sys.count_critter(ctrl.ctx.state, "frog") >= 4, "Must allow 4+ frog towers")
+
+	# (2) Max tower upgrade Lv.5 across all 6 tower types
+	for ck_v: Variant in gd.CRITTER_IDS:
+		var cmeta: Dictionary = gd.get_critter(String(ck_v))
+		assert((cmeta["upgrade_costs"] as Array).size() == 4, "Each tower must have 4 upgrade steps (Lv.1->5)")
+	var test_frog: Dictionary = ctrl.ctx.state["critters"][0]
+	assert(int(test_frog["level"]) == 1, "Fresh tower starts at Lv.1")
+	for expected_lv: int in [2, 3, 4, 5]:
+		assert(turret_sys.get_upgrade_cost(ctrl.ctx.state, test_frog) > 0, "Must have positive upgrade cost before Lv.5")
+		turret_sys.upgrade_critter_level(test_frog)
+		assert(int(test_frog["level"]) == expected_lv, "Tower must reach Lv.%d" % expected_lv)
+	assert(turret_sys.get_upgrade_cost(ctrl.ctx.state, test_frog) == 0, "Lv.5 tower upgrade cost must be 0")
+	turret_sys.upgrade_critter_level(test_frog)
+	assert(int(test_frog["level"]) == 5, "Tower must cap at Lv.5")
+
+	# (3) Partial refill (20% -> 100%) allowed, full (100%) blocked
+	var max_a5: int = int(test_frog["max_ammo"])
+	test_frog["ammo"] = maxi(1, int(floor(float(max_a5) * 0.2)))
+	assert(not turret_sys.is_critter_full(test_frog, "raw_berry"), "20% ammo tower must not be full")
+	var fed_partial: bool = turret_sys.feed_critter(ctrl.ctx, test_frog, "raw_berry", p1_t)
+	assert(fed_partial and int(test_frog["ammo"]) == max_a5, "Feeding at 20% must top up to 100%")
+	assert(turret_sys.is_critter_full(test_frog, "raw_berry"), "100% ammo tower must report full")
+	var fed_full: bool = turret_sys.feed_critter(ctrl.ctx, test_frog, "raw_berry", p1_t)
+	assert(not fed_full, "Feeding a 100% full tower must be rejected")
+
+	# (4) Poacher tower theft escape: 0 treehouse HP lost, tower permanently gone
+	var victim_pad: Dictionary = pads_t[6]
+	var built_victim: bool = turret_sys.build_tower_at_pad(ctrl.ctx, p1_t, "slime", victim_pad)
+	assert(built_victim, "Victim tower must build on pad[6]")
+	var victim_c: Dictionary = ctrl.ctx.state["critters"][-1]
+	combat_sys.spawn_enemy(ctrl.ctx, {"kind": "poacher", "lane": "top"})
+	var poacher: Dictionary = ctrl.ctx.state["enemies"][-1]
+	poacher["x"] = float(victim_c["x"]) + 0.5
+	poacher["z"] = float(victim_c["z"])
+	var hp_before_theft: int = int(ctrl.ctx.state["base_hp"])
+	var critters_before_theft: int = ctrl.ctx.state["critters"].size()
+	# Step once so poacher steals victim_c
+	combat_sys.update_combat(ctrl.ctx, 0.05)
+	assert(poacher["carrying_critter"] == victim_c, "Poacher must steal adjacent placed tower")
+	assert(String(victim_c["stolen_by"]) == String(poacher["id"]), "Stolen tower must track thief id")
+	# Move poacher to final waypoint so it escapes with the stolen tower
+	var ppath: Array = poacher["path"]
+	var last_wp: Vector3 = ppath[ppath.size() - 1]
+	poacher["wp"] = ppath.size() - 1
+	poacher["x"] = last_wp.x
+	poacher["z"] = last_wp.z
+	combat_sys.update_combat(ctrl.ctx, 0.05)
+	assert(int(ctrl.ctx.state["base_hp"]) == hp_before_theft, "Stolen tower escape must NOT reduce base_hp")
+	assert(not ctrl.ctx.state["critters"].has(victim_c), "Stolen tower must NOT be returned on escape")
+	assert(ctrl.ctx.state["critters"].size() == critters_before_theft - 1, "Critter count must decrease by 1 permanently")
+	print("[TEST 5/7] v3.3 tweaks verified (unlimited towers, Lv.5, 20%->100% refill, theft=0 HP & no return, 2x enemies) OK")
+
 	# Verify seamless wave clear -> Gem bonus -> auto next wave (NO inter-wave upgrade modal!)
 	ctrl.ctx.state["enemies"].clear()
 	for idx: int in range(ctrl.ctx.state["spawned_flags"].size()):
@@ -123,13 +202,13 @@ func _run_suite() -> void:
 	for _w: int in range(105):
 		ctrl.step_match(0.05)
 	assert(int(ctrl.ctx.state["wave_index"]) == 1, "Next wave must auto-start after breather")
-	print("[TEST 5/6] Seamless wave clear -> Gem bonus -> auto next wave OK")
+	print("[TEST 6/7] Seamless wave clear -> Gem bonus -> auto next wave OK")
 
 	# Clean teardown
 	ctrl.show_screen("title")
 	ctrl.queue_free()
 	await process_frame
 	await process_frame
-	print("[TEST 6/6] Clean scene teardown OK")
-	print("[PASS] ALL OVERRUSHED v3.0 ANIMAL VILLAGE REGRESSION TESTS PASSED!")
+	print("[TEST 7/7] Clean scene teardown OK")
+	print("[PASS] ALL OVERRUSHED v3.3 ANIMAL VILLAGE REGRESSION TESTS PASSED!")
 	quit(0)

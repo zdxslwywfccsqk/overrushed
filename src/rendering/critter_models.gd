@@ -197,8 +197,8 @@ static func animate_critter(node: Node3D, c: Dictionary, dt: float, t: float, up
 	var lv: int = int(c.get("level", c.get("lv", 1)))
 	var id_phase: float = float(c.get("id", 0)) * 0.7
 
-	# Lv.1 / 2 / 3 scale & animated crowns
-	var lv_scale: float = 1.0 + clampi(lv - 1, 0, 2) * 0.10
+	# Lv.1 - Lv.5 progressive architectural scale & animated royal crowns
+	var lv_scale: float = 1.0 + clampi(lv - 1, 0, 4) * 0.08
 	var crown2: Node3D = body_grp.get_node_or_null("CrownLv2") as Node3D
 	var crown3: Node3D = body_grp.get_node_or_null("CrownLv3") as Node3D
 	if crown2 != null:
@@ -210,7 +210,10 @@ static func animate_critter(node: Node3D, c: Dictionary, dt: float, t: float, up
 	if crown3 != null:
 		crown3.visible = (lv >= 3)
 		if crown3.visible:
-			crown3.rotation.y = t * 1.05 + id_phase
+			var c_spin: float = 1.05 if lv == 3 else (1.42 if lv == 4 else 1.88)
+			var c_scale: float = 1.0 if lv == 3 else (1.16 if lv == 4 else 1.32)
+			crown3.rotation.y = t * c_spin + id_phase
+			crown3.scale = Vector3.ONE * c_scale
 			var base_y3: float = float(crown3.get_meta("base_y", crown3.position.y))
 			crown3.position.y = base_y3 + sin(t * 3.2 + id_phase) * 0.032
 

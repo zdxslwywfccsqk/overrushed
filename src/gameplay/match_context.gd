@@ -186,9 +186,10 @@ func rescue_critter_to_pad(c: Dictionary, near_p: Variant = null) -> void:
 	c["stolen_by"] = ""
 	c["carried_by"] = ""
 	var stage: Dictionary = state.get("stage", {})
-	var turret_pads: Array = stage.get("turret_pads", [])
+	var is_road: bool = String(c.get("kind", "")) == "turtle"
+	var target_pads: Array = stage.get("road_pads", []) if is_road else stage.get("turret_pads", [])
 	var critters: Array = state.get("critters", [])
-	for pad_v in turret_pads:
+	for pad_v in target_pads:
 		var pad: Dictionary = pad_v
 		var pad_id: String = String(pad.get("id", ""))
 		var occ: bool = false
@@ -202,7 +203,7 @@ func rescue_critter_to_pad(c: Dictionary, near_p: Variant = null) -> void:
 			c["x"] = pv.x
 			c["z"] = pv.z
 			c["pad_id"] = pad_id
-			add_floater(pv.x, pv.z, "✨ 魔兽抢回来了!", Color(0.50, 0.93, 0.60), 16)
+			add_floater(pv.x, pv.z, "✨ 防御塔夺回来了!", Color(0.50, 0.93, 0.60), 16)
 			return
 
 	var fx: float = float((near_p as Dictionary).get("x", 0.0)) if near_p is Dictionary else 0.0

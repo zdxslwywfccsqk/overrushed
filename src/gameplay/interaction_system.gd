@@ -440,7 +440,7 @@ static func _compute_focus_target(state: Dictionary, p: Dictionary) -> Dictionar
 				or float(c.get("frozen_timer", 0.0)) > 0.0:
 					continue
 				var ck: String = String(c.get("kind", ""))
-				if ck == "turtle" and not is_combo:
+				if ck == "turtle" and not is_combo and kind != "raw_berry":
 					continue
 				if not is_combo and ck == "dragon" and (
 					kind == "raw_berry" or bool(c.get("overheated", false)) or bool(c.get("on_fire", false))
@@ -448,7 +448,7 @@ static func _compute_focus_target(state: Dictionary, p: Dictionary) -> Dictionar
 					continue
 				if not is_combo and (ck == "frog" or ck == "greedfrog") and kind == "ice_water":
 					continue
-				if not is_combo and TurretSystemRef.is_critter_loaded(c):
+				if not is_combo and TurretSystemRef.is_critter_full(c, kind):
 					continue
 				var c2: Vector2 = Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))
 				if feed_origin.distance_to(c2) < 2.8 or p_pos.distance_to(c2) < 2.8:
@@ -461,9 +461,13 @@ static func _compute_focus_target(state: Dictionary, p: Dictionary) -> Dictionar
 							c2.y,
 							1.08,
 							(
-								"🌟 魔兽炮台: [%s]合体超载" % key_pick
+								"🌟 防御塔: [%s]合体超载" % key_pick
 								if is_combo
-								else "🍽 魔兽炮台: [%s]投喂装弹" % key_pick
+								else (
+									"🛡️ 橡木哨所: [%s]修满耐久" % key_pick
+									if ck == "turtle"
+									else "🍽 防御塔: [%s]补满弹药" % key_pick
+								)
 							)
 						)
 

@@ -10,6 +10,8 @@ extends RefCounted
 const MatchContextRef = preload("res://src/gameplay/match_context.gd")
 const CombatSystemRef = preload("res://src/gameplay/combat_system.gd")
 
+const MAX_TURRET_LEVEL: int = 5
+
 
 # === PUBLIC API ===
 
@@ -76,7 +78,7 @@ static func make_critter(
 	return c
 
 
-## Strict Binary Reload check: true while the critter still has ammo/charges remaining.
+## Returns true while the turret still has ammo/charges remaining to fire.
 static func is_critter_loaded(c: Dictionary) -> bool:
 	var k: String = String(c.get("kind", ""))
 	if k == "turtle":
@@ -84,6 +86,30 @@ static func is_critter_loaded(c: Dictionary) -> bool:
 	if k == "dragon":
 		return int(c.get("charges", 0)) > 0
 	return int(c.get("ammo", 0)) > 0
+
+
+## Returns true only when the turret is at 100% full ammo/charges (or full HP for barricade).
+## Towers below 100% can always be topped up to 100%; towers at 100% reject further normal refills.
+static func is_critter_full(c: Dictionary, feed_kind: String = "") -> bool:
+	var k: String = String(c.get("kind", ""))
+	var meta: Dictionary = GameData.get_critter(k)
+	var li: int = clampi(int(c.get("level", 1)) - 1, 0, MAX_TURRET_LEVEL - 1)
+	if k == "turtle":
+		return float(c.get("hp", 0.0)) >= float(c.get("max_hp", 1.0)) and not bool(c.get("grumpy", false))
+	if k == "dragon":
+		var raw_arr: Array = meta["raw_charges"]
+		var fried_arr: Array = meta["fried_charges"]
+		var cur_charges: int = int(c.get("charges", 0))
+		if feed_kind == "fried_chili":
+			var target_fried: int = int(fried_arr[clampi(li, 0, fried_arr.size() - 1)])
+			return String(c.get("charge_type", "")) == "fried_chili" and cur_charges >= target_fried
+		if feed_kind == "raw_chili":
+			var target_raw: int = int(raw_arr[clampi(li, 0, raw_arr.size() - 1)])
+			return cur_charges >= target_raw
+		return cur_charges >= maxi(1, int(c.get("max_ammo", 1)))
+	var max_arr: Array = meta["max_ammo"]
+	var target_max: int = int(max_arr[clampi(li, 0, max_arr.size() - 1)])
+	return int(c.get("ammo", 0)) >= target_max
 
 
 ## Counts how many critters of `kind` are currently deployed on the map.
@@ -97,27 +123,26 @@ static func count_critter(state: Dictionary, kind: String) -> int:
 	return cnt
 
 
-## Returns the gold cost to summon `kind`, or -1 when the per-type cap is reached.
+## Returns the gold cost to build `kind` (unlimited tower count — no cap).
 static func get_summon_cost(state: Dictionary, kind: String) -> int:
 	var meta: Dictionary = GameData.get_critter(kind)
 	var owned: int = count_critter(state, kind)
-	if owned >= int(meta.get("cap", 1)):
-		return -1
 	var mult: float = 1.0 if owned == 0 else 1.45
 	var mods: Dictionary = state.get("mods", {})
 	return int(round(float(meta.get("cost", 50)) * mult * float(mods.get("cost_mult", 1.0))))
 
 
-## Returns the in-place upgrade gold cost for critter `c`, or 0 if not eligible.
+## Returns the in-place upgrade gold cost for critter `c` (up to Lv.5), or 0 if not eligible.
 static func get_upgrade_cost(state: Dictionary, c: Dictionary) -> int:
 	var level: int = int(c.get("level", 1))
-	if level >= 3 or String(c.get("carried_by", "")) != "" \
+	if level >= MAX_TURRET_LEVEL or String(c.get("carried_by", "")) != "" \
 	or String(c.get("stolen_by", "")) != "" or String(c.get("pad_id", "")) == "":
 		return 0
 	var meta: Dictionary = GameData.get_critter(String(c.get("kind", "")))
 	var costs: Array = meta["upgrade_costs"]
 	var mods: Dictionary = state.get("mods", {})
-	return int(round(float(costs[level - 1]) * float(mods.get("cost_mult", 1.0))))
+	var idx: int = clampi(level - 1, 0, costs.size() - 1)
+	return int(round(float(costs[idx]) * float(mods.get("cost_mult", 1.0))))
 
 
 ## Builds a critter tower directly on an empty pad with half-loaded starter ammo.
@@ -159,15 +184,15 @@ static func build_tower_at_pad(ctx: MatchContextRef, p: Dictionary, kind: String
 	return true
 
 
-## Upgrades a critter by 1 level (up to Lv.3) and refills its ammo/charges/HP to the new tier.
+## Upgrades a critter by 1 level (up to Lv.5) and refills its ammo/charges/HP to the new tier.
 static func upgrade_critter_level(c: Dictionary) -> void:
 	var cur_lv: int = int(c.get("level", 1))
-	if cur_lv >= 3:
+	if cur_lv >= MAX_TURRET_LEVEL:
 		return
 	c["level"] = cur_lv + 1
 	var ck: String = String(c.get("kind", ""))
 	var meta: Dictionary = GameData.get_critter(ck)
-	var li: int = int(c["level"]) - 1
+	var li: int = clampi(int(c["level"]) - 1, 0, MAX_TURRET_LEVEL - 1)
 	c["on_fire"] = false
 	c["frozen_timer"] = 0.0
 	if ck == "dragon":
@@ -195,7 +220,7 @@ static func reload_all_critters(ctx: MatchContextRef, combo_powered: bool = fals
 		var c: Dictionary = c_v
 		var ck: String = String(c.get("kind", ""))
 		var meta: Dictionary = GameData.get_critter(ck)
-		var li: int = clampi(int(c.get("level", 1)) - 1, 0, 2)
+		var li: int = clampi(int(c.get("level", 1)) - 1, 0, MAX_TURRET_LEVEL - 1)
 		c["on_fire"] = false
 		c["frozen_timer"] = 0.0
 		if combo_powered:
@@ -222,22 +247,23 @@ static func reload_all_critters(ctx: MatchContextRef, combo_powered: bool = fals
 		)
 
 
-## Feeds an ingredient or Co-op Combo Core to critter `c` under strict Binary Reload rules.
+## Feeds an ingredient or Co-op Combo Core to critter `c`:
+## refills to 100% whenever below full, and rejects normal refills once already at 100%.
 static func feed_critter(ctx: MatchContextRef, c: Dictionary, kind: String, feeder: Variant = null) -> bool:
 	var state: Dictionary = ctx.state
 	var is_combo: bool = (kind == "combo_core")
 	var cx: float = float(c.get("x", 0.0))
 	var cz: float = float(c.get("z", 0.0))
 
-	if not is_combo and is_critter_loaded(c):
+	if not is_combo and is_critter_full(c, kind):
 		if feeder is Dictionary:
 			SoundFX.play("alert")
-			ctx.add_floater(cx, cz, "已装弹! 等打空再补", Color(1.0, 0.85, 0.35), 14)
+			ctx.add_floater(cx, cz, "弹药已满! 无需再填", Color(1.0, 0.85, 0.35), 14)
 		return false
 
 	var ck: String = String(c.get("kind", ""))
 	var meta: Dictionary = GameData.get_critter(ck)
-	var li: int = int(c.get("level", 1)) - 1
+	var li: int = clampi(int(c.get("level", 1)) - 1, 0, MAX_TURRET_LEVEL - 1)
 	if feeder is Dictionary:
 		ctx.award_xp(feeder as Dictionary, 10 if is_combo else 4)
 
@@ -310,6 +336,12 @@ static func feed_critter(ctx: MatchContextRef, c: Dictionary, kind: String, feed
 			SoundFX.play("chomp")
 			ctx.add_floater(cx, cz, "🧪 强酸满装(%d)" % int(c["ammo"]), Color(0.66, 0.85, 0.12), 15)
 		return true
+	elif ck == "turtle":
+		c["hp"] = float(c.get("max_hp", 280.0))
+		c["grumpy"] = false
+		SoundFX.play("bell")
+		ctx.add_floater(cx, cz, "🛡️ 哨所耐久修满!", Color(0.50, 0.93, 0.60), 15)
+		return true
 	else:
 		var max_ammos: Array = meta["max_ammo"]
 		c["ammo"] = int(max_ammos[li])
@@ -322,7 +354,7 @@ static func feed_critter(ctx: MatchContextRef, c: Dictionary, kind: String, feed
 
 
 ## Attempts to feed the nearest eligible critter within `radius` of (x, z).
-## Returns: 0 = no target, 1 = fed successfully, 2 = near an already-loaded critter.
+## Returns: 0 = no target, 1 = fed successfully, 2 = near an already-full critter.
 static func try_feed_nearby(
 	ctx: MatchContextRef,
 	x: float,
@@ -345,7 +377,7 @@ static func try_feed_nearby(
 		or float(c.get("frozen_timer", 0.0)) > 0.0:
 			continue
 		var ck: String = String(c.get("kind", ""))
-		if ck == "turtle" and not is_combo:
+		if ck == "turtle" and not is_combo and kind != "raw_berry":
 			continue
 		if not is_combo and ck == "dragon" and (
 			kind == "raw_berry" or bool(c.get("overheated", false)) or bool(c.get("on_fire", false))
@@ -355,7 +387,7 @@ static func try_feed_nearby(
 			continue
 
 		var d: float = origin.distance_to(Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0))))
-		if is_combo or not is_critter_loaded(c):
+		if is_combo or not is_critter_full(c, kind):
 			if d < best_ed:
 				best_ed = d
 				best_e = c
@@ -367,7 +399,7 @@ static func try_feed_nearby(
 		return 1 if feed_critter(ctx, best_e, kind, feeder) else 0
 	if not near_l.is_empty() and feeder != null:
 		SoundFX.play("alert")
-		ctx.add_floater(float(near_l.get("x", 0.0)), float(near_l.get("z", 0.0)), "已装弹! 等打空再补", Color(1.0, 0.85, 0.35), 14)
+		ctx.add_floater(float(near_l.get("x", 0.0)), float(near_l.get("z", 0.0)), "弹药已满! 无需再填", Color(1.0, 0.85, 0.35), 14)
 		return 2
 	return 0
 
@@ -425,7 +457,7 @@ static func update_critters(ctx: MatchContextRef, dt: float) -> void:
 			c["cooldown"] = float(c["cooldown"]) - dt * haste
 
 		var meta: Dictionary = GameData.get_critter(ck)
-		var li: int = int(c.get("level", 1)) - 1
+		var li: int = clampi(int(c.get("level", 1)) - 1, 0, MAX_TURRET_LEVEL - 1)
 		var dmult: float = global_dmg_mult * (1.0 + aim_charge * 0.85) * (1.45 if bool(c.get("combo_powered", false)) else 1.0)
 
 		if ck == "turtle":

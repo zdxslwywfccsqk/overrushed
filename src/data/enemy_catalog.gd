@@ -102,7 +102,7 @@ const ENEMIES: Dictionary = {
 		"charge_mult": 1.0,
 		"color": Color(0.42, 0.36, 0.56, 1.0),
 		"accent": Color(0.94, 0.32, 0.36, 1.0),
-		"desc": "身带强磁的疾行石精，会吸走地上食材或屋舍塔弹粮，击碎后返还丰厚金币。",
+		"desc": "身带强磁的疾行石精，路过防御塔时会直接吸走扛跑！跑脱不扣树屋血但防御塔会永久丢失，快按 E/J 拦截！",
 	},
 	"balloon": {
 		"id": "balloon",

@@ -392,6 +392,7 @@ static func _update_enemies(ctx: MatchContextRef, dt: float) -> void:
 
 		if float(e.get("stun_timer", 0.0)) > 0.0:
 			e["stun_timer"] = float(e["stun_timer"]) - dt
+			_sync_carried_critter(e)
 			alive_en.append(e)
 			continue
 
@@ -402,6 +403,7 @@ static func _update_enemies(ctx: MatchContextRef, dt: float) -> void:
 
 		if not bool(e.get("is_boss", false)) and not bool(e.get("flying", false)):
 			if _is_blocked_by_tree_or_turtle(ctx, e, fmult, dt):
+				_sync_carried_critter(e)
 				alive_en.append(e)
 				continue
 
@@ -417,19 +419,32 @@ static func _update_enemies(ctx: MatchContextRef, dt: float) -> void:
 			wp_idx += 1
 			e["wp"] = wp_idx
 			if wp_idx >= path.size():
-				var dmg_base: int = int(e.get("dmg_base", 1))
+				var stolen_v: Variant = e.get("carrying_critter", null)
 				var stage_d: Dictionary = state.get("stage", {})
 				var fallback_pos: Vector3 = e.get("home_pos", path[path.size() - 1]) as Vector3
 				var bd_raw: Variant = stage_d.get("baby_dragon_pos", fallback_pos)
 				var bd_pos: Vector3 = bd_raw as Vector3 if bd_raw is Vector3 else fallback_pos
-				if dmg_base > 0:
-					state["base_hp"] = maxi(0, int(state.get("base_hp", 0)) - dmg_base)
-					state["dragon_hurt_timer"] = 0.8
-					state["shake"] = 0.35
+				if stolen_v is Dictionary:
+					# Tower stolen & escaped: ZERO treehouse HP loss, and tower is permanently lost (not returned)!
+					var stolen_c: Dictionary = stolen_v as Dictionary
+					var critters_arr: Array = state.get("critters", [])
+					critters_arr.erase(stolen_c)
+					var sc_node: Variant = stolen_c.get("node", null)
+					if is_instance_valid(sc_node):
+						(sc_node as Node).queue_free()
+					e["carrying_critter"] = null
 					SoundFX.play("alert")
-					ctx.add_floater(bd_pos.x, bd_pos.z, "🌳 树屋受损! -%d" % dmg_base, Color(1.0, 0.30, 0.42), 19)
+					ctx.add_floater(ex, ez, "🧲 防御塔被磁石石精偷走了!", Color(1.0, 0.52, 0.72), 18)
 				else:
-					ctx.add_floater(bd_pos.x, bd_pos.z, "💎 送财小石精溜走了!", Color(0.45, 0.92, 1.0), 17)
+					var dmg_base: int = int(e.get("dmg_base", 1))
+					if dmg_base > 0:
+						state["base_hp"] = maxi(0, int(state.get("base_hp", 0)) - dmg_base)
+						state["dragon_hurt_timer"] = 0.8
+						state["shake"] = 0.35
+						SoundFX.play("alert")
+						ctx.add_floater(bd_pos.x, bd_pos.z, "🌳 树屋受损! -%d" % dmg_base, Color(1.0, 0.30, 0.42), 19)
+					else:
+						ctx.add_floater(bd_pos.x, bd_pos.z, "💎 送财小石精溜走了!", Color(0.45, 0.92, 1.0), 17)
 				var node_v: Variant = e.get("node", null)
 				if is_instance_valid(node_v):
 					(node_v as Node).queue_free()
@@ -437,9 +452,11 @@ static func _update_enemies(ctx: MatchContextRef, dt: float) -> void:
 		else:
 			e["dx"] = dx / dist
 			e["dz"] = dz / dist
-			var spd: float = float(e.get("speed", 2.0)) * smult * dt
+			var carry_mult: float = 0.92 if e.get("carrying_critter", null) is Dictionary else 1.0
+			var spd: float = float(e.get("speed", 2.0)) * smult * carry_mult * dt
 			e["x"] = ex + float(e["dx"]) * spd
 			e["z"] = ez + float(e["dz"]) * spd
+		_sync_carried_critter(e)
 		alive_en.append(e)
 
 	state["enemies"] = alive_en
@@ -558,6 +575,46 @@ static func _update_enemy_abilities(ctx: MatchContextRef, e: Dictionary, dt: flo
 				ctx.add_floater(wx, wz, "🔥 纵火兵点火了! 快浇冰水!", Color(1.0, 0.30, 0.42), 16)
 				break
 
+	# Magnet Stone Imp (poacher) steals a nearby placed tower and hauls it off the map
+	if kind == "poacher" and e.get("carrying_critter", null) == null and not bool(e.get("ability_done", false)) and in_arena:
+		var critters: Array = state.get("critters", [])
+		var best_c: Dictionary = {}
+		var best_d: float = 3.8
+		var e_pos: Vector2 = Vector2(ex, ez)
+		for c_v in critters:
+			var c: Dictionary = c_v
+			if String(c.get("pad_id", "")) == "" or String(c.get("carried_by", "")) != "" \
+			or String(c.get("stolen_by", "")) != "":
+				continue
+			var d: float = e_pos.distance_to(Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0))))
+			if d < best_d:
+				best_d = d
+				best_c = c
+		if not best_c.is_empty():
+			best_c["stolen_by"] = String(e.get("id", ""))
+			best_c["pad_id"] = ""
+			best_c["aim_charge"] = 0.0
+			best_c["x"] = ex
+			best_c["z"] = ez
+			var coop_d: Dictionary = state.get("coop", {})
+			var hw_v: Variant = coop_d.get("heavy_waiting", null)
+			if hw_v is Dictionary and (hw_v as Dictionary).get("critter", null) == best_c:
+				coop_d["heavy_waiting"] = null
+			e["carrying_critter"] = best_c
+			e["fleeing"] = true
+			e["ability_done"] = true
+			SoundFX.play("alert")
+			ctx.spawn_particles(ex, ez, Color(0.94, 0.32, 0.62), 12)
+			ctx.add_floater(ex, ez, "🧲 磁石石精偷走了防御塔! 快拦下!", Color(1.0, 0.48, 0.68), 18)
+
+
+static func _sync_carried_critter(e: Dictionary) -> void:
+	var carried_v: Variant = e.get("carrying_critter", null)
+	if carried_v is Dictionary:
+		var c: Dictionary = carried_v as Dictionary
+		c["x"] = float(e.get("x", 0.0))
+		c["z"] = float(e.get("z", 0.0))
+
 
 static func _is_blocked_by_tree_or_turtle(ctx: MatchContextRef, e: Dictionary, fmult: float, dt: float) -> bool:
 	var state: Dictionary = ctx.state
@@ -582,7 +639,8 @@ static func _is_blocked_by_tree_or_turtle(ctx: MatchContextRef, e: Dictionary, f
 				c["hp"] = float(c.get("hp", 0.0)) - hit_dmg
 				var turtle_meta: Dictionary = GameData.get_critter("turtle")
 				var thorns_arr: Array = turtle_meta["thorns"]
-				var th: float = float(thorns_arr[int(c.get("level", 1)) - 1])
+				var th_idx: int = clampi(int(c.get("level", 1)) - 1, 0, thorns_arr.size() - 1)
+				var th: float = float(thorns_arr[th_idx])
 				if th > 0.0:
 					e["hp"] = float(e["hp"]) - th
 				if float(c["hp"]) <= 0.0:

@@ -242,7 +242,7 @@ static func _upgrade_random_critters(ctx: MatchContextRef, count: int) -> int:
 	var candidates: Array = []
 	for c_v in critters:
 		var c: Dictionary = c_v
-		if int(c.get("level", 1)) < 3 and String(c.get("pad_id", "")) != "" \
+		if int(c.get("level", 1)) < 5 and String(c.get("pad_id", "")) != "" \
 		and String(c.get("carried_by", "")) == "" and String(c.get("stolen_by", "")) == "":
 			candidates.append(c)
 	candidates.shuffle()
