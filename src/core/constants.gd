@@ -12,7 +12,7 @@ const MAX_PLAYER_TOWERS: int = 2
 const MAX_STARS_PER_STAGE: int = 3
 
 # === DUAL-ECONOMY & CASINO TUNING ===
-const SLOT_MACHINE_COST_GEMS: int = 2
+const SLOT_MACHINE_COST_GEMS: int = 10
 const ARCADE_COST_GOLD: int = 50
 const ARCADE_COOLDOWN_SEC: float = 2.5
 const SLOT_BULLET_TIME_SCALE: float = 0.20

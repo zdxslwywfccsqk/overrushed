@@ -30,6 +30,7 @@ const BTN_WAIT_BG: Color = Color(0.32, 0.22, 0.34, 0.90)
 const TIER_JACKPOT_COL: Color = Color(1.0, 0.88, 0.26, 1.0)
 const TIER_PAIR_COL: Color = Color(0.42, 0.92, 1.0, 1.0)
 const TIER_SINGLE_COL: Color = Color(0.54, 0.96, 0.68, 1.0)
+const TIER_MISS_COL: Color = Color(0.86, 0.72, 0.78, 1.0)
 
 
 # === VIEW REFERENCES ===
@@ -227,7 +228,9 @@ func update(unscaled_dt: float) -> void:
 			_finished = true
 			_show_final_result()
 			var tier: String = _get_roll_tier()
-			if tier == "jackpot":
+			if tier == "miss":
+				SoundFX.play("alert")
+			elif tier == "jackpot":
 				SoundFX.play("win")
 			else:
 				SoundFX.play("levelup")
@@ -345,16 +348,26 @@ func _show_final_result() -> void:
 	var title_sz: int = 20
 	var banner_border: Color = TIER_SINGLE_COL
 
-	if tier == "jackpot":
+	if tier == "miss":
+		title_text = "💨 谢谢惠顾！"
+		title_col = TIER_MISS_COL
+		title_sz = 22
+		banner_border = TIER_MISS_COL
+		_btn_confirm.text = "😅 下次一定中大奖！(Space/Enter)"
+	elif tier == "jackpot":
 		title_text = "🌟 777 超级三连大奖!!"
 		title_col = TIER_JACKPOT_COL
 		title_sz = 23
 		banner_border = UiThemeRef.GOLD_BRIGHT
+		_btn_confirm.text = "✨ 收下超级大奖，继续守村！(Space/Enter)"
 	elif tier == "pair":
-		title_text = "✨ 双星联动增益!"
+		title_text = "✨ 实打实场上大奖到手!"
 		title_col = TIER_PAIR_COL
 		title_sz = 21
 		banner_border = TIER_PAIR_COL
+		_btn_confirm.text = "✨ 收下增益，继续守村！(Space/Enter)"
+	else:
+		_btn_confirm.text = "✨ 收下增益，继续守村！(Space/Enter)"
 
 	_lbl_result_title.text = title_text
 	_lbl_result_title.add_theme_font_size_override("font_size", title_sz)
@@ -458,7 +471,7 @@ func _symbol_at_index(index: int) -> Dictionary:
 
 func _get_roll_tier() -> String:
 	var tier: String = String(_current_roll.get("tier", ""))
-	if tier in ["jackpot", "pair", "single"]:
+	if tier in ["jackpot", "pair", "single", "miss"]:
 		return tier
 	if _target_symbols.size() == 3:
 		var id0: String = String(_target_symbols[0].get("id", ""))

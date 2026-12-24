@@ -76,18 +76,19 @@ func _run_suite() -> void:
 
 		# Direct build P1's 2nd tower on pad[1] & P2's 1st tower on pad[2]
 		ctrl.ctx.state["gold"] = 500
-		ctrl.ctx.state["gems"] = 6
+		ctrl.ctx.state["gems"] = 9
+		assert(not casino_sys.try_start_slot_spin(ctrl.ctx, p1, Vector3.ZERO), "Slot Machine must require 10 gems")
+		ctrl.ctx.state["gems"] = 12
 		var b1: bool = turret_sys.build_tower_at_pad(ctrl.ctx, p1, String(p1["towers"][1]), pads[1])
 		var b2: bool = turret_sys.build_tower_at_pad(ctrl.ctx, p2, String(p2["towers"][0]), pads[2])
 		assert(b1 and b2, "Direct build on village house plots must succeed")
 
-		# Trigger Gem Slot Machine (3-reel bullet-time) & claim reward
+		# Trigger 10-Gem Slot Machine (3-reel bullet-time) & claim reward
 		var spun: bool = casino_sys.try_start_slot_spin(ctrl.ctx, p1, Vector3.ZERO)
-		assert(spun, "Gem Slot Machine spin must succeed with >= 2 gems")
+		assert(spun and int(ctrl.ctx.state["gems"]) == 2, "Gem Slot Machine spin must cost exactly 10 gems")
 		for _s: int in range(36):
 			ctrl._slot_modal.update(0.06)
 		ctrl._slot_modal.try_confirm()
-		assert(int(ctrl.ctx.state["slot_buff_count"]) >= 1, "Slot reward must register active buff")
 
 		# Trigger Lucky Arcade House (50G random mystery)
 		var arc: bool = casino_sys.play_lucky_arcade(ctrl.ctx, p2, Vector3.ZERO)
@@ -98,7 +99,7 @@ func _run_suite() -> void:
 		combat_sys.spawn_enemy(ctrl.ctx, {"kind": boss_kind, "lane": "top"})
 		combat_sys.spawn_enemy(ctrl.ctx, {"kind": "gem_pebble", "lane": "bot"})
 		var boss: Dictionary = ctrl.ctx.state["enemies"][-2]
-		assert(float(boss["max_hp"]) >= 21000.0, "Boss HP must be 10x tanky (>= 21000)")
+		assert(float(boss["max_hp"]) >= 210000.0, "Boss HP must be 10x tanky (>= 210000)")
 		boss["coop_shield_hp"] = boss["coop_shield_max"]
 
 		var relay_item: String = coop_sys.trigger_relay_catch(ctrl.ctx, p2, "fried_chili")
@@ -122,21 +123,30 @@ func _run_suite() -> void:
 			int(boss["max_hp"]),
 		])
 
-	# Verify Wave Strength Gradient & Reduced Bounties
+	# Verify Wave Strength Gradient, 4x Non-Boss HP, 10x Boss HP, -20% Bounties, and 3 Sub-Waves per Wave
 	assert(absf(combat_sys.get_wave_hp_multiplier(0, 1) - 1.0) < 0.001, "Stage 1 Wave 1 must stay exact 1.0x")
 	assert(combat_sys.get_wave_hp_multiplier(4, 1) > 3.0, "Wave 5 enemies must scale > 3x HP")
 	assert(combat_sys.get_wave_hp_multiplier(9, 5) > 10.0, "Late stage Wave 10 must scale > 10x HP")
-	assert(int(gd.get_enemy("grunt")["gold"]) <= 10, "Grunt kill bounty must be tightened (<= 10G)")
-	assert(float(gd.get_enemy("boss")["hp"]) >= 21000.0 and float(gd.get_enemy("boss_frost")["hp"]) >= 28500.0 and float(gd.get_enemy("boss_paladin")["hp"]) >= 38000.0, "All 3 bosses must be 10x HP")
+	assert(int(gd.get_enemy("grunt")["gold"]) == 7 and int(gd.get_enemy("boss")["gold"]) == 80, "Enemy bounties must be -20%")
+	assert(float(gd.get_enemy("grunt")["hp"]) == 580.0 and float(gd.get_enemy("knight")["hp"]) == 1440.0, "Non-boss HP must be 4x baseline")
+	assert(float(gd.get_enemy("boss")["hp"]) == 210000.0 and float(gd.get_enemy("boss_frost")["hp"]) == 285000.0 and float(gd.get_enemy("boss_paladin")["hp"]) == 380000.0, "All 3 bosses must be 10x baseline")
 
-	# Verify v3.3 tweaks: (1) unlimited towers, (2) Lv.5 max upgrade, (3) 20%->100% refill & block at 100%,
-	# (4) poacher tower theft escape = 0 HP loss & permanent tower loss, (5) 2x enemy wave counts
+	# Verify 3 sub-waves per wave (Stage 1 Wave 1 = 24 * 3 = 72 spawns) + new 10-gem tangible slot rewards!
 	ctrl.selected_stage = 1
 	ctrl.is_two_player = true
 	ctrl.p1_towers = ["frog", "hedgehog"]
 	ctrl.p2_towers = ["dragon", "greedfrog"]
 	ctrl.start_match()
 	await process_frame
+	assert(ctrl.ctx.state["wave_spawns"].size() == 72, "Each wave must spawn 3 sub-waves (24 * 3 = 72 in Stage 1 Wave 1)")
+
+	# Explicitly test 10-gem Slot rewards: miss & damage (+30%)
+	var buffs_0: int = ctrl.ctx.state["active_buffs"].size()
+	casino_sys.apply_slot_reward(ctrl.ctx, {"symbol_id": "miss", "tier": "miss", "station_pos": Vector3.ZERO})
+	assert(ctrl.ctx.state["active_buffs"].size() == buffs_0, "Miss (Thanks for Playing) must grant 0 buffs")
+	var dmg_before: float = float(ctrl.ctx.state["mods"]["damage_mult"])
+	casino_sys.apply_slot_reward(ctrl.ctx, {"symbol_id": "damage", "tier": "pair", "station_pos": Vector3.ZERO})
+	assert(absf(float(ctrl.ctx.state["mods"]["damage_mult"]) - (dmg_before + 0.30)) < 0.001, "Damage slot reward must grant +30% ATK")
 
 	# (5) Verify 2x wave counts & boss count == 1
 	var s1_w1_cnt: int = 0
@@ -243,6 +253,19 @@ func _run_suite() -> void:
 	assert(int(luck_b["arcade_discount"]) >= 10 and float(luck_b["slot_luck"]) > 0.05, "Lucky Treasury must grant arcade discount & slot luck")
 	ctrl._workshop_modal.handle_hotkey(KEY_G)
 	assert(not ctrl._workshop_modal.is_open(), "Workshop modal must close on G")
+
+	# Explicitly test 10-gem Slot build_towers (+2 Lv.2) & upgrade_towers (+2 levels on field)
+	var cnt_before_b: int = ctrl.ctx.state["critters"].size()
+	casino_sys.apply_slot_reward(ctrl.ctx, {"symbol_id": "build_towers", "tier": "pair", "station_pos": Vector3.ZERO})
+	assert(ctrl.ctx.state["critters"].size() == cnt_before_b + 2, "Build Towers slot reward must build 2 free towers on empty pads")
+	var lv_sum_before: int = 0
+	for c_v: Variant in ctrl.ctx.state["critters"]:
+		lv_sum_before += int((c_v as Dictionary)["level"])
+	casino_sys.apply_slot_reward(ctrl.ctx, {"symbol_id": "upgrade_towers", "tier": "pair", "station_pos": Vector3.ZERO})
+	var lv_sum_after: int = 0
+	for c_v: Variant in ctrl.ctx.state["critters"]:
+		lv_sum_after += int((c_v as Dictionary)["level"])
+	assert(lv_sum_after == lv_sum_before + 2, "Upgrade Towers slot reward must level up 2 towers on field")
 
 	# Render all 10 3D branch evolutions without errors
 	for cid_v: Variant in gd.CRITTER_IDS:

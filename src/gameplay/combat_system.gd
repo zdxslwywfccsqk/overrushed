@@ -44,6 +44,8 @@ const MAP_MIN_X: float = -29.5
 const MAP_MAX_X: float = 29.5
 const MAP_MIN_Z: float = -17.0
 const MAP_MAX_Z: float = 17.0
+const SUBWAVE_COUNT: int = 3
+const SUBWAVE_INTERVAL_SEC: float = 10.0
 
 
 # === PUBLIC API ===
@@ -78,16 +80,21 @@ static func start_wave(ctx: MatchContextRef, wave_idx: int) -> void:
 		var dly: float = float(grp.get("delay", 0.0))
 		var lane_spec: String = String(grp.get("lane", "top"))
 		var kind: String = String(grp.get("type", "grunt"))
-		for i in range(cnt):
-			var ln: String = lane_spec
-			if ln == "both":
-				ln = "top" if i % 2 == 0 else "bot"
-			elif ln == "all":
-				var lane_idx: int = i % 3
-				ln = "top" if lane_idx == 0 else ("mid" if lane_idx == 1 else "bot")
-			list.append({"t": dly + float(i) * iv, "lane": ln, "kind": kind})
+		var edef: Dictionary = GameData.get_enemy(kind)
+		var passes: int = 1 if bool(edef.get("is_boss", false)) else SUBWAVE_COUNT
+		for sub_i in range(passes):
+			var sub_offset: float = float(sub_i) * SUBWAVE_INTERVAL_SEC
+			for i in range(cnt):
+				var ln: String = lane_spec
+				if ln == "both":
+					ln = "top" if i % 2 == 0 else "bot"
+				elif ln == "all":
+					var lane_idx: int = i % 3
+					ln = "top" if lane_idx == 0 else ("mid" if lane_idx == 1 else "bot")
+				list.append({"t": sub_offset + dly + float(i) * iv, "lane": ln, "kind": kind})
 
 	state["wave_spawns"] = list
+	state["subwave_announced"] = 1
 	var flags: Array = []
 	flags.resize(list.size())
 	flags.fill(false)
@@ -96,7 +103,7 @@ static func start_wave(ctx: MatchContextRef, wave_idx: int) -> void:
 	var grad: float = get_wave_hp_multiplier(wave_idx, sid)
 	var grad_tag: String = " · 石精强度 ×%.2f" % grad if (wave_idx > 0 or sid > 1) else ""
 	ctx.show_wave_banner(
-		"第 %d / %d 波 · %s%s" % [wave_idx + 1, waves.size(), String(w.get("title", "")), grad_tag],
+		"第 %d / %d 波 · %s（3 轮连袭%s）" % [wave_idx + 1, waves.size(), String(w.get("title", "")), grad_tag],
 		String(w.get("banner", ""))
 	)
 
@@ -457,6 +464,19 @@ static func _update_wave_spawns(ctx: MatchContextRef, dt: float) -> void:
 	var state: Dictionary = ctx.state
 	state["wave_timer"] = float(state.get("wave_timer", 0.0)) + dt
 	var wave_timer: float = float(state["wave_timer"])
+	var announced: int = int(state.get("subwave_announced", 1))
+	if announced < SUBWAVE_COUNT and wave_timer >= float(announced) * SUBWAVE_INTERVAL_SEC:
+		announced += 1
+		state["subwave_announced"] = announced
+		var w_num: int = int(state.get("wave_index", 0)) + 1
+		SoundFX.play("alert")
+		ctx.add_floater(
+			0.0,
+			-6.0,
+			"🌊 第 %d 波 · 第 %d / %d 轮石精潮来袭!" % [w_num, announced, SUBWAVE_COUNT],
+			Color(1.0, 0.84, 0.30),
+			19
+		)
 	var wspawns: Array = state.get("wave_spawns", [])
 	var sflags: Array = state.get("spawned_flags", [])
 	for i in range(wspawns.size()):
