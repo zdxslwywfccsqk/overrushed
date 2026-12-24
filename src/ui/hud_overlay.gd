@@ -1,0 +1,407 @@
+class_name HudOverlay
+extends RefCounted
+## In-match HUD overlay and screen-space 3D floating combat text manager.
+##
+## Owns `floaters_container` and `play_root` Controls under the UI CanvasLayer.
+## Updates purely from read-only match state Dictionaries and emits button signals.
+
+
+# === PRELOADS ===
+const UiThemeRef = preload("res://src/ui/ui_theme.gd")
+
+
+# === SIGNALS ===
+signal mute_toggled
+signal hero_hall_pressed
+signal pause_pressed
+signal exit_to_select_pressed
+
+
+# === CONSTANTS ===
+const FLOATER_RISE_SPEED: float = 1.45
+const FLOATER_START_Y: float = 1.85
+const FLOATER_LIFETIME: float = 1.35
+
+
+# === VIEW REFERENCES ===
+var floaters_container: Control = null
+var play_root: Control = null
+
+var _lbl_gold: Label = null
+var _lbl_wave: Label = null
+var _lbl_hp: Label = null
+var _lbl_coop: Label = null
+var _lbl_ult: Label = null
+var _lbl_kills: Label = null
+var _btn_mute_play: Button = null
+
+var _panel_wave_banner: PanelContainer = null
+var _lbl_wb_title: Label = null
+var _lbl_wb_sub: Label = null
+var _panel_coop_alert: PanelContainer = null
+var _lbl_coop_alert: Label = null
+
+var _p1_card: Dictionary = {}
+var _p2_card: Dictionary = {}
+var _floaters: Array[Dictionary] = []
+
+
+# === PUBLIC API ===
+## Constructs the floaters layer and the in-match HUD hierarchy under `parent_layer`.
+func build(parent_layer: CanvasLayer) -> void:
+	floaters_container = Control.new()
+	floaters_container.name = "FloatersLayer"
+	floaters_container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	floaters_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent_layer.add_child(floaters_container)
+
+	play_root = Control.new()
+	play_root.name = "PlayHud"
+	play_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	play_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent_layer.add_child(play_root)
+
+	var margin: MarginContainer = MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_bottom", 10)
+	play_root.add_child(margin)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(vbox)
+
+	_build_top_bar(vbox)
+	_build_wave_banner(vbox)
+	_build_coop_alert(vbox)
+
+	var mid_spacer: Control = Control.new()
+	mid_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_child(mid_spacer)
+
+	_build_bottom_dock(vbox)
+
+
+## Shows or hides the in-match HUD overlay.
+func set_visible(vis: bool) -> void:
+	if play_root != null:
+		play_root.visible = vis
+
+
+## Updates the mute button label in the HUD top bar.
+func set_mute_label(muted: bool) -> void:
+	if _btn_mute_play != null:
+		_btn_mute_play.text = "🔇 静音" if muted else "🔊 音效"
+
+
+## Displays the centered wave announcement banner with title and subtitle.
+func show_wave_banner(title: String, subtitle: String) -> void:
+	if _panel_wave_banner == null:
+		return
+	_lbl_wb_title.text = title
+	_lbl_wb_sub.text = subtitle
+	_panel_wave_banner.visible = true
+
+
+## Hides the wave announcement banner.
+func hide_wave_banner() -> void:
+	if _panel_wave_banner != null:
+		_panel_wave_banner.visible = false
+
+
+## Spawns a screen-space floating combat text anchored to world coordinates `(x, z)`.
+func add_floater(
+	x: float,
+	z: float,
+	text: String,
+	col: Color = Color(1.0, 0.96, 0.88),
+	font_sz: int = 16
+) -> void:
+	if floaters_container == null:
+		return
+	var lbl: Label = Label.new()
+	lbl.text = text
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_size_override("font_size", font_sz)
+	lbl.add_theme_color_override("font_color", col)
+	lbl.add_theme_color_override("font_outline_color", UiThemeRef.INK_DARK)
+	lbl.add_theme_constant_override("outline_size", 5)
+	floaters_container.add_child(lbl)
+	_floaters.append({
+		"x": x,
+		"y": FLOATER_START_Y,
+		"z": z,
+		"label": lbl,
+		"life": FLOATER_LIFETIME,
+		"max_life": FLOATER_LIFETIME,
+	})
+
+
+## Removes and frees all active floating combat labels.
+func clear_floaters() -> void:
+	_floaters.clear()
+	UiThemeRef.clear_children(floaters_container)
+
+
+## Advances floating combat texts and projects their 3D world positions through `camera`.
+func update_floaters(camera: Camera3D, dt: float) -> void:
+	if camera == null or _floaters.is_empty():
+		return
+	var alive: Array[Dictionary] = []
+	for fl: Dictionary in _floaters:
+		var life: float = float(fl["life"]) - dt
+		var y_pos: float = float(fl["y"]) + FLOATER_RISE_SPEED * dt
+		fl["life"] = life
+		fl["y"] = y_pos
+		var lbl: Label = fl["label"]
+		if life <= 0.0:
+			if is_instance_valid(lbl):
+				lbl.queue_free()
+			continue
+		if not is_instance_valid(lbl):
+			continue
+		var world_pos: Vector3 = Vector3(float(fl["x"]), y_pos, float(fl["z"]))
+		if camera.is_position_behind(world_pos):
+			lbl.visible = false
+		else:
+			lbl.visible = true
+			var screen_pos: Vector2 = camera.unproject_position(world_pos)
+			lbl.position = screen_pos - lbl.size * 0.5
+			lbl.modulate.a = minf(1.0, (life / float(fl["max_life"])) * 1.5)
+		alive.append(fl)
+	_floaters = alive
+
+
+## Refreshes top-bar stats, urgent co-op alerts, and P1/P2 hero cards from match state.
+func update_hud(state: Dictionary) -> void:
+	if play_root == null or state.is_empty():
+		return
+
+	var stage: Dictionary = state.get("stage", {})
+	var waves: Array = stage.get("waves", [])
+	var coop: Dictionary = state.get("coop", {})
+
+	_lbl_gold.text = "🪙 %dG" % int(state.get("gold", 0))
+	_lbl_wave.text = "🌊 %d / %d" % [int(state.get("wave_index", 0)) + 1, waves.size()]
+	_lbl_hp.text = "❤️ %d / %d" % [int(state.get("base_hp", 0)), int(state.get("max_base_hp", 10))]
+	_lbl_coop.text = "🤝 默契 %d" % int(coop.get("synergy_score", 0))
+	var pct: int = int(state.get("ult_energy", 0))
+	_lbl_ult.text = "🤧 100% 拉双杆!" if pct >= 100 else "🤧 %d%%" % pct
+	_lbl_kills.text = "🏆 %d" % int(state.get("kills", 0))
+
+	_update_coop_alert(state, coop)
+	_update_hero_cards(state.get("players", []))
+
+
+# === PRIVATE BUILDERS ===
+func _build_top_bar(parent: VBoxContainer) -> void:
+	var top: HBoxContainer = HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+
+	_lbl_gold = _add_hud_chip(top, "🪙 185G", UiThemeRef.GOLD_CHIP_BG, UiThemeRef.GOLD_TEXT)
+	_lbl_wave = _add_hud_chip(top, "🌊 1/5", UiThemeRef.PANEL_DARK, UiThemeRef.CREAM_LIGHT)
+	_lbl_hp = _add_hud_chip(top, "❤️ 10/10", UiThemeRef.PANEL_DARK, UiThemeRef.CREAM_LIGHT)
+	_lbl_coop = _add_hud_chip(top, "🤝 默契 0", UiThemeRef.COOP_CHIP_BG, UiThemeRef.COOP_CHIP_FG)
+	_lbl_ult = _add_hud_chip(top, "🤧 0%", UiThemeRef.PANEL_DARK, UiThemeRef.CREAM_LIGHT)
+	_lbl_kills = _add_hud_chip(top, "🏆 0", UiThemeRef.PANEL_DARK, UiThemeRef.CREAM_LIGHT)
+
+	var spacer: Control = Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(spacer)
+
+	var btn_hero: Button = UiThemeRef.make_btn("⭐ 加点", UiThemeRef.GOLD, UiThemeRef.INK_DARK, 13)
+	btn_hero.pressed.connect(func() -> void: hero_hall_pressed.emit())
+
+	_btn_mute_play = UiThemeRef.make_btn("🔊 音效", UiThemeRef.BTN_DARK, UiThemeRef.CREAM_LIGHT, 13)
+	_btn_mute_play.pressed.connect(func() -> void: mute_toggled.emit())
+
+	var btn_pause: Button = UiThemeRef.make_btn("⏸ 暂停", UiThemeRef.BTN_DARK, UiThemeRef.CREAM_LIGHT, 13)
+	btn_pause.pressed.connect(func() -> void: pause_pressed.emit())
+
+	var btn_select: Button = UiThemeRef.make_btn("🗺️ 选关", UiThemeRef.BTN_DARK, UiThemeRef.CREAM_LIGHT, 13)
+	btn_select.pressed.connect(func() -> void: exit_to_select_pressed.emit())
+
+	top.add_child(btn_hero)
+	top.add_child(_btn_mute_play)
+	top.add_child(btn_pause)
+	top.add_child(btn_select)
+	parent.add_child(top)
+
+
+func _build_wave_banner(parent: VBoxContainer) -> void:
+	_panel_wave_banner = PanelContainer.new()
+	_panel_wave_banner.visible = false
+	_panel_wave_banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_panel_wave_banner.add_theme_stylebox_override(
+		"panel",
+		UiThemeRef.make_style(Color(1.0, 0.96, 0.88, 0.95), UiThemeRef.INK_DARK, 18, 3, 24, 8)
+	)
+	var wb_vbox: VBoxContainer = VBoxContainer.new()
+
+	_lbl_wb_title = Label.new()
+	_lbl_wb_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_wb_title.add_theme_font_size_override("font_size", 18)
+	_lbl_wb_title.add_theme_color_override("font_color", UiThemeRef.CRIMSON_BANNER_TEXT)
+
+	_lbl_wb_sub = Label.new()
+	_lbl_wb_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_wb_sub.add_theme_font_size_override("font_size", 13)
+	_lbl_wb_sub.add_theme_color_override("font_color", UiThemeRef.TEXT_MUTED)
+
+	wb_vbox.add_child(_lbl_wb_title)
+	wb_vbox.add_child(_lbl_wb_sub)
+	_panel_wave_banner.add_child(wb_vbox)
+	parent.add_child(_panel_wave_banner)
+
+
+func _build_coop_alert(parent: VBoxContainer) -> void:
+	var alert_pill: Dictionary = UiThemeRef.make_pill("", UiThemeRef.INK_DARK, UiThemeRef.GOLD_ALERT, 14)
+	_panel_coop_alert = alert_pill["panel"]
+	_panel_coop_alert.visible = false
+	_panel_coop_alert.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_panel_coop_alert.add_theme_stylebox_override(
+		"panel",
+		UiThemeRef.make_style(UiThemeRef.GOLD_ALERT, UiThemeRef.INK_DARK, 20, 3, 18, 6)
+	)
+	_lbl_coop_alert = alert_pill["label"]
+	parent.add_child(_panel_coop_alert)
+
+
+func _build_bottom_dock(parent: VBoxContainer) -> void:
+	var bot: HBoxContainer = HBoxContainer.new()
+	bot.alignment = BoxContainer.ALIGNMENT_CENTER
+	bot.add_theme_constant_override("separation", 12)
+
+	_p1_card = _build_hero_hud_card(bot, UiThemeRef.P1_CYAN)
+
+	var ctrl_pill: Dictionary = UiThemeRef.make_pill(
+		"P1: WASD走 F抱/喂 G扔 E互动/敲钟/蓄力 Q/R技   |   P2: 方向键 K抱/喂 L扔 J互动/敲钟/蓄力 U/O技",
+		UiThemeRef.TEXT_LIGHT,
+		UiThemeRef.CTRL_BAR_BG,
+		12
+	)
+	var ctrl_panel: PanelContainer = ctrl_pill["panel"]
+	ctrl_panel.add_theme_stylebox_override(
+		"panel",
+		UiThemeRef.make_style(UiThemeRef.CTRL_BAR_BG, UiThemeRef.CTRL_BAR_BORDER, 18, 2, 14, 6)
+	)
+	bot.add_child(ctrl_panel)
+
+	_p2_card = _build_hero_hud_card(bot, UiThemeRef.P2_PINK)
+	parent.add_child(bot)
+
+
+func _add_hud_chip(parent: HBoxContainer, text: String, bg: Color, fg: Color) -> Label:
+	var pill: Dictionary = UiThemeRef.make_pill(text, fg, bg, 13)
+	var panel: PanelContainer = pill["panel"]
+	panel.add_theme_stylebox_override(
+		"panel",
+		UiThemeRef.make_style(bg, UiThemeRef.INK_DARK, 13, 3, 11, 5)
+	)
+	parent.add_child(panel)
+	return pill["label"]
+
+
+func _build_hero_hud_card(parent: HBoxContainer, border_col: Color) -> Dictionary:
+	var panel: PanelContainer = PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		UiThemeRef.make_style(UiThemeRef.PANEL_DARK_STRONG, border_col, 15, 3, 12, 6)
+	)
+	var vbox: VBoxContainer = VBoxContainer.new()
+
+	var name_lbl: Label = Label.new()
+	name_lbl.add_theme_font_size_override("font_size", 13)
+	name_lbl.add_theme_color_override("font_color", UiThemeRef.GOLD_BRIGHT)
+
+	var sub_lbl: Label = Label.new()
+	sub_lbl.add_theme_font_size_override("font_size", 11)
+	sub_lbl.add_theme_color_override("font_color", UiThemeRef.TEXT_SOFT_LIGHT)
+
+	vbox.add_child(name_lbl)
+	vbox.add_child(sub_lbl)
+	panel.add_child(vbox)
+	parent.add_child(panel)
+	return {
+		"panel": panel,
+		"name": name_lbl,
+		"sub": sub_lbl,
+	}
+
+
+# === PRIVATE UPDATERS ===
+func _update_coop_alert(state: Dictionary, coop: Dictionary) -> void:
+	var boss_shielded: bool = false
+	var enemies: Array = state.get("enemies", [])
+	for raw_enemy: Variant in enemies:
+		var enemy: Dictionary = raw_enemy
+		if bool(enemy.get("is_boss", false)) and float(enemy.get("coop_shield_hp", 0.0)) > 0.0:
+			boss_shielded = true
+			break
+
+	var alert: String = ""
+	var bell_left: float = float(coop.get("bell_left_timer", 0.0))
+	var bell_right: float = float(coop.get("bell_right_timer", 0.0))
+	if bell_left > 0.0 and bell_right <= 0.0:
+		alert = "🔔 左侧共鸣钟已响 (%.1fs)！队友快敲右侧钟楼破盾！" % bell_left
+	elif bell_right > 0.0 and bell_left <= 0.0:
+		alert = "🔔 右侧共鸣钟已响 (%.1fs)！队友快敲左侧钟楼破盾！" % bell_right
+	elif coop.get("heavy_waiting", null) is Dictionary:
+		alert = "🤝 队友正在等合抬重炮！快跑过去按 F / K 一起抬！"
+	elif boss_shielded:
+		alert = "🛡️ Boss 开启双人共鸣护盾！同步敲两侧钟楼，或接力抛投合成🌟合体弹破盾！"
+
+	_panel_coop_alert.visible = (alert != "")
+	_lbl_coop_alert.text = alert
+
+
+func _update_hero_cards(players: Array) -> void:
+	for idx: int in range(2):
+		var card: Dictionary = _p1_card if idx == 0 else _p2_card
+		var panel: PanelContainer = card["panel"]
+		if idx >= players.size():
+			panel.visible = false
+			continue
+		panel.visible = true
+
+		var player: Dictionary = players[idx]
+		var hero_id: String = String(player.get("hero_id", "koala"))
+		var meta: Dictionary = GameData.get_hero(hero_id)
+		var progress: Dictionary = GameData.get_hero_progress(hero_id)
+
+		var key_sk1: String = "Q" if idx == 0 else "U"
+		var key_ult: String = "R" if idx == 0 else "O"
+		var points: int = int(progress.get("points", 0))
+		var pts_tag: String = "(+%d点)" % points if points > 0 else ""
+
+		var name_lbl: Label = card["name"]
+		name_lbl.text = "%s %s Lv.%d %s" % [
+			String(meta["emoji"]),
+			String(player.get("name", "")),
+			int(progress.get("level", 1)),
+			pts_tag,
+		]
+
+		var sk1_cd: float = float(player.get("sk1_cd", 0.0))
+		var sk_txt: String = "%s就绪" % key_sk1 if sk1_cd <= 0.0 else "%s %ds" % [key_sk1, ceili(sk1_cd)]
+
+		var skills: Array = meta.get("skills", [])
+		var ult_lv: int = GameData.get_skill_lv(hero_id, String(skills[4]["id"])) if skills.size() > 4 else 0
+		var ult_cd: float = float(player.get("ult_cd", 0.0))
+		var ult_txt: String = "%s未点" % key_ult if ult_lv <= 0 else (
+			"%s就绪" % key_ult if ult_cd <= 0.0 else "%s %ds" % [key_ult, ceili(ult_cd)]
+		)
+
+		var holding: Variant = player.get("holding", null)
+		var status_txt: String = String(meta["role"])
+		if holding is Dictionary and String(holding.get("kind", "")) == "combo_core":
+			status_txt = "🌟手持合体弹!"
+		elif float(player.get("sleep_timer", 0.0)) > 0.0:
+			status_txt = "💤熟睡中!"
+
+		var sub_lbl: Label = card["sub"]
+		sub_lbl.text = "[%s]  [%s]  ·  %s" % [sk_txt, ult_txt, status_txt]

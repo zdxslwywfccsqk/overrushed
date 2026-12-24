@@ -1,6 +1,6 @@
 [gd_scene load_steps=4 format=3]
 
-[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://src/main/game_controller.gd" id="1_controller"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_1"]
 sky_top_color = Color(0.26, 0.62, 0.92, 1)
@@ -30,7 +30,7 @@ ssao_radius = 1.1
 ssao_intensity = 1.25
 
 [node name="Main" type="Node3D"]
-script = ExtResource("1_main")
+script = ExtResource("1_controller")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Env_1")

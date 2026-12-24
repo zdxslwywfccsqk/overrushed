@@ -1,9 +1,22 @@
+// =============================================================================
+// OverRushed — Nintendo Toybox Cel/Toon Spatial Shader (Godot 4.4)
+// =============================================================================
+// Crisp stepped clay shading, warm Fresnel rim glow, royal-indigo shadow tint,
+// and razor-sharp procedural world-space surface patterns (ZERO Z-fighting!).
+//
+// Pattern modes:
+//   0 = solid
+//   1 = grass_tiles   (lush Nintendo meadow checkered tiles + clover dots)
+//   2 = ice_flags     (crisp frost flagstones with diamond glints)
+//   3 = wood_planks   (warm honey-oak tavern planks)
+//   4 = canyon_stone  (terracotta sandstone canyon tiles)
+//   5 = cobble_road   (chunky cobblestone road)
+//   6 = water_waves   (flowing turquoise cartoon water ripples)
+//   7 = lava_veins    (deep volcanic obsidian crust + glowing molten veins)
+// =============================================================================
+
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_toon, specular_toon;
-
-// OverRushed v1.0 — Nintendo Toybox Cel/Toon Spatial Shader
-// Crisp stepped clay shading, warm Fresnel rim glow, royal-indigo shadow tint,
-// and razor-sharp procedural world-space surface patterns (ZERO Z-fighting!)
 
 uniform vec4 albedo_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform vec4 secondary_color : source_color = vec4(0.85, 0.85, 0.85, 1.0);
@@ -14,7 +27,6 @@ uniform float rim_power : hint_range(1.0, 8.0) = 3.2;
 uniform vec4 emission_color : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_strength : hint_range(0.0, 3.0) = 0.0;
 
-// Pattern modes: 0=solid, 1=grass_tiles, 2=ice_flags, 3=wood_planks, 4=canyon_stone, 5=cobble_road, 6=water_waves, 7=lava_veins
 uniform int pattern_mode = 0;
 uniform float pattern_scale = 0.5;
 uniform float flow_speed = 0.0;

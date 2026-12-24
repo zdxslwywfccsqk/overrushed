@@ -1,0 +1,590 @@
+class_name CombatSystem
+extends RefCounted
+## Wave scheduling, enemy spawning/AI, Boss co-op shields & abilities,
+## homing/AoE projectiles, damage resolution, trees, and win/loss progression.
+## Layer: Gameplay (Level 1 — depends only on MatchContext).
+
+
+# === DEPENDENCIES ===
+
+const MatchContextRef = preload("res://src/gameplay/match_context.gd")
+
+
+# === CONSTANTS ===
+
+const PROJECTILE_COLORS: Dictionary = {
+	"seed": Color(0.50, 0.93, 0.60),
+	"spicy_seed": Color(1.0, 0.62, 0.16),
+	"rainbow_seed": Color(1.0, 0.42, 0.56),
+	"raw_fire": Color(1.0, 0.48, 0.30),
+	"super_fire": Color(1.0, 0.28, 0.18),
+	"combo_fire": Color(1.0, 0.85, 0.30),
+	"frost_blob": Color(0.28, 0.80, 0.92),
+	"acid_blob": Color(0.68, 0.85, 0.12),
+	"dual_blob": Color(0.75, 0.52, 0.98),
+	"gold_cannon": Color(1.0, 0.82, 0.28),
+	"carrot": Color(1.0, 0.52, 0.12),
+	"glove": Color(0.92, 0.24, 0.28),
+	"venom_dart": Color(0.18, 0.86, 0.76),
+	"venom_bomb": Color(0.12, 0.76, 0.68),
+}
+
+
+# === PUBLIC API ===
+
+## Initializes wave spawn timeline and triggers the wave banner announcement.
+static func start_wave(ctx: MatchContextRef, wave_idx: int) -> void:
+	var state: Dictionary = ctx.state
+	state["wave_index"] = wave_idx
+	state["wave_timer"] = 0.0
+
+	var stage: Dictionary = state.get("stage", {})
+	var waves: Array = stage.get("waves", [])
+	var w: Dictionary = waves[wave_idx]
+	var list: Array = []
+	var groups: Array = w.get("groups", [])
+	for grp_v in groups:
+		var grp: Dictionary = grp_v
+		var cnt: int = int(grp.get("count", 0))
+		var iv: float = float(grp.get("interval", 1.0))
+		var dly: float = float(grp.get("delay", 0.0))
+		var lane_spec: String = String(grp.get("lane", "top"))
+		var kind: String = String(grp.get("type", "grunt"))
+		for i in range(cnt):
+			var ln: String = lane_spec
+			if ln == "both":
+				ln = "top" if i % 2 == 0 else "bot"
+			list.append({"t": dly + float(i) * iv, "lane": ln, "kind": kind})
+
+	state["wave_spawns"] = list
+	var flags: Array = []
+	flags.resize(list.size())
+	flags.fill(false)
+	state["spawned_flags"] = flags
+	ctx.show_wave_banner(
+		"第 %d / %d 波 · %s" % [wave_idx + 1, waves.size(), String(w.get("title", ""))],
+		String(w.get("banner", ""))
+	)
+
+
+## Spawns an enemy from a wave spec entry and attaches its 3D rig to entities_root.
+static func spawn_enemy(ctx: MatchContextRef, spec: Dictionary) -> void:
+	var state: Dictionary = ctx.state
+	var stage: Dictionary = state.get("stage", {})
+	var lane: String = String(spec.get("lane", "top"))
+	var path: Array = stage["path_top"] if lane == "top" else stage["path_bot"]
+	var kind: String = String(spec.get("kind", "grunt"))
+	var def: Dictionary = GameData.get_enemy(kind)
+	var hp: float = round(float(def.get("hp", 75.0)) * float(state.get("enemy_hp_mult", 1.0)))
+
+	var node: Node3D = ModelFactory.create_enemy_node(kind)
+	var p0: Vector3 = path[0]
+	node.position = Vector3(p0.x, 0.0, p0.z)
+	if is_instance_valid(ctx.entities_root):
+		ctx.entities_root.add_child(node)
+
+	var is_boss: bool = bool(def.get("is_boss", false))
+	var enemies: Array = state.get("enemies", [])
+	enemies.append({
+		"id": "en_%d" % ctx.alloc_id(),
+		"kind": kind,
+		"lane": lane,
+		"path": path,
+		"wp": 1,
+		"x": p0.x,
+		"z": p0.z,
+		"dx": 1.0,
+		"dz": 0.0,
+		"hp": hp,
+		"max_hp": hp,
+		"speed": float(def.get("speed", 2.0)),
+		"armor": float(def.get("armor", 0.0)),
+		"dmg_base": int(def.get("damage", 1)),
+		"gold": int(def.get("gold", 10)),
+		"xp": int(def.get("xp", 8)),
+		"flying": bool(def.get("flying", false)),
+		"is_boss": is_boss,
+		"coop_shield_hp": 0.0,
+		"coop_shield_max": float(def.get("coop_shield_max", 0.0)),
+		"shield_cd": 5.5 if is_boss else 999.0,
+		"frost_cd": 6.5,
+		"snip_done": false,
+		"vuln_timer": 0.0,
+		"stun_timer": 0.0,
+		"slow_timer": 0.0,
+		"slow_amt": 0.0,
+		"acid_timer": 0.0,
+		"bounty_mark": false,
+		"attack_cd": 0.0,
+		"ability_done": false,
+		"carrying_critter": null,
+		"fleeing": false,
+		"hit_flash": 0.0,
+		"node": node,
+	})
+
+
+## Spawns a homing or AoE projectile targeting `target` with optional combat modifiers.
+static func spawn_projectile(
+	ctx: MatchContextRef,
+	kind: String,
+	x: float,
+	z: float,
+	target: Dictionary,
+	dmg: float,
+	opts: Dictionary = {}
+) -> void:
+	var c: Color = PROJECTILE_COLORS.get(kind, Color(1.0, 0.85, 0.35))
+	var aoe: float = float(opts.get("aoe", 0.0))
+
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var sm: SphereMesh = SphereMesh.new()
+	sm.radius = 0.32 if aoe >= 2.2 else 0.19
+	sm.height = sm.radius * 2.0
+	mi.mesh = sm
+	mi.material_override = ModelFactory.make_toon_mat(c, {"emission": c, "emission_strength": 0.55})
+	mi.position = Vector3(x, 0.95, z)
+	if is_instance_valid(ctx.vfx_root):
+		ctx.vfx_root.add_child(mi)
+
+	var projectiles: Array = ctx.state.get("projectiles", [])
+	projectiles.append({
+		"kind": kind,
+		"x": x,
+		"z": z,
+		"tx": float(target.get("x", x)),
+		"tz": float(target.get("z", z)),
+		"target": target,
+		"speed": float(opts.get("speed", 15.0)),
+		"dmg": dmg,
+		"aoe": aoe,
+		"armor_bypass": float(opts.get("armor_bypass", 0.0)),
+		"slow": float(opts.get("slow", 0.0)),
+		"apply_acid": bool(opts.get("apply_acid", false)),
+		"status_dur": float(opts.get("status_dur", 4.0)),
+		"knockback": float(opts.get("knockback", 0.0)),
+		"bounty_mark": bool(opts.get("bounty_mark", false)),
+		"is_combo_ammo": bool(opts.get("is_combo_ammo", false)),
+		"is_hero_skill": bool(opts.get("is_hero_skill", false)),
+		"node": mi,
+	})
+
+
+## Applies damage to an enemy, routing through Boss co-op shields, vulnerability crits, and armor.
+static func apply_damage(ctx: MatchContextRef, e: Dictionary, raw_dmg: float, opts: Dictionary = {}) -> void:
+	if float(e.get("hp", 0.0)) <= 0.0:
+		return
+
+	var state: Dictionary = ctx.state
+	if bool(e.get("is_boss", false)) and float(e.get("coop_shield_hp", 0.0)) > 0.0:
+		var mult: float = 2.6 if bool(opts.get("is_combo_ammo", false)) else (
+			1.4 if bool(opts.get("is_hero_skill", false)) else 0.12
+		)
+		e["coop_shield_hp"] = maxf(0.0, float(e["coop_shield_hp"]) - raw_dmg * mult)
+		e["hit_flash"] = 0.14
+		if float(e["coop_shield_hp"]) <= 0.0:
+			e["vuln_timer"] = 6.5
+			e["stun_timer"] = maxf(float(e.get("stun_timer", 0.0)), 3.5)
+			state["gold"] = int(state.get("gold", 0)) + 60
+			state["shake"] = 0.45
+			SoundFX.play("coop_bell_sync")
+			var ex: float = float(e.get("x", 0.0))
+			var ez: float = float(e.get("z", 0.0))
+			ctx.spawn_particles(ex, ez, Color(1.0, 0.85, 0.30), 22)
+			ctx.add_floater(ex, ez, "💥 Boss 护盾碎裂!! 暴击易伤 6.5s +60G!", Color(1.0, 0.85, 0.30), 20)
+		return
+
+	var crit: float = 2.2 if float(e.get("vuln_timer", 0.0)) > 0.0 else 1.0
+	var eff_armor: float = 0.0 if float(e.get("acid_timer", 0.0)) > 0.0 else (
+		float(e.get("armor", 0.0)) * (1.0 - float(opts.get("armor_bypass", 0.0)))
+	)
+	var dmg: float = maxf(3.0, round(raw_dmg * crit * (1.0 - eff_armor)))
+	e["hp"] = float(e["hp"]) - dmg
+	e["hit_flash"] = 0.12
+
+
+## Returns the highest-priority threat on the battlefield (poacher with critter > Boss > furthest right).
+static func find_most_dangerous_enemy(state: Dictionary) -> Dictionary:
+	var best: Dictionary = {}
+	var best_sc: float = -1e9
+	var enemies: Array = state.get("enemies", [])
+	for e_v in enemies:
+		var e: Dictionary = e_v
+		var sc: float = (5000.0 if e.get("carrying_critter", null) != null else 0.0) \
+			+ (800.0 if bool(e.get("is_boss", false)) else 0.0) \
+			+ float(e.get("x", 0.0)) * 20.0
+		if sc > best_sc:
+			best_sc = sc
+			best = e
+	return best
+
+
+## Returns the highest-priority enemy within `rng` world units of (x, z).
+static func find_enemy_in_range(state: Dictionary, x: float, z: float, rng: float) -> Dictionary:
+	var best: Dictionary = {}
+	var best_sc: float = -1e9
+	var origin: Vector2 = Vector2(x, z)
+	var enemies: Array = state.get("enemies", [])
+	for e_v in enemies:
+		var e: Dictionary = e_v
+		var ex: float = float(e.get("x", 0.0))
+		var ez: float = float(e.get("z", 0.0))
+		if origin.distance_to(Vector2(ex, ez)) <= rng:
+			var sc: float = 99999.0 if e.get("carrying_critter", null) != null else ex
+			if sc > best_sc:
+				best_sc = sc
+				best = e
+	return best
+
+
+## Advances wave spawns, eucalyptus trees, enemy AI/Boss abilities, projectiles, and win/loss checks.
+static func update_combat(ctx: MatchContextRef, dt: float) -> void:
+	var state: Dictionary = ctx.state
+	_update_wave_spawns(ctx, dt)
+	_update_trees(state, dt)
+	_update_enemies(ctx, dt)
+	_update_projectiles(ctx, dt)
+	_check_wave_and_end_state(ctx)
+
+
+# === PRIVATE HELPERS ===
+
+static func _update_wave_spawns(ctx: MatchContextRef, dt: float) -> void:
+	var state: Dictionary = ctx.state
+	state["wave_timer"] = float(state.get("wave_timer", 0.0)) + dt
+	var wave_timer: float = float(state["wave_timer"])
+	var wspawns: Array = state.get("wave_spawns", [])
+	var sflags: Array = state.get("spawned_flags", [])
+	for i in range(wspawns.size()):
+		if not bool(sflags[i]):
+			var spec: Dictionary = wspawns[i]
+			if wave_timer >= float(spec.get("t", 0.0)):
+				sflags[i] = true
+				spawn_enemy(ctx, spec)
+
+
+static func _update_trees(state: Dictionary, dt: float) -> void:
+	var keep_trees: Array = []
+	var trees: Array = state.get("trees", [])
+	for tr_v in trees:
+		var tr: Dictionary = tr_v
+		tr["life"] = float(tr.get("life", 0.0)) - dt
+		if float(tr["life"]) <= 0.0:
+			var node_v: Variant = tr.get("node", null)
+			if is_instance_valid(node_v):
+				(node_v as Node).queue_free()
+		else:
+			keep_trees.append(tr)
+	state["trees"] = keep_trees
+
+
+static func _update_enemies(ctx: MatchContextRef, dt: float) -> void:
+	var state: Dictionary = ctx.state
+	var alive_en: Array = []
+	var enemies: Array = state.get("enemies", [])
+	var zen_timer: float = float(state.get("zen_domain_timer", 0.0))
+	var zen_dps: float = float(state.get("zen_domain_dps", 0.0))
+	var freeze_timer: float = float(state.get("time_freeze_timer", 0.0))
+	var mods: Dictionary = state.get("mods", {})
+	var gold_mult: float = float(mods.get("gold_mult", 1.0))
+
+	for e_v in enemies:
+		var e: Dictionary = e_v
+		e["hit_flash"] = maxf(0.0, float(e.get("hit_flash", 0.0)) - dt)
+		e["slow_timer"] = maxf(0.0, float(e.get("slow_timer", 0.0)) - dt)
+		e["vuln_timer"] = maxf(0.0, float(e.get("vuln_timer", 0.0)) - dt)
+		if float(e.get("acid_timer", 0.0)) > 0.0:
+			e["acid_timer"] = maxf(0.0, float(e["acid_timer"]) - dt)
+			e["hp"] = float(e["hp"]) - 12.0 * dt
+		if zen_timer > 0.0 and zen_dps > 0.0:
+			e["hp"] = float(e["hp"]) - zen_dps * dt
+
+		if float(e.get("hp", 0.0)) <= 0.0:
+			_handle_enemy_death(ctx, e, gold_mult)
+			continue
+
+		if float(e.get("stun_timer", 0.0)) > 0.0:
+			e["stun_timer"] = float(e["stun_timer"]) - dt
+			alive_en.append(e)
+			continue
+
+		_update_enemy_abilities(ctx, e, dt)
+
+		var fmult: float = (0.22 if freeze_timer > 0.0 else 1.0) * (0.55 if zen_timer > 0.0 else 1.0)
+		var smult: float = (1.0 - float(e.get("slow_amt", 0.0)) if float(e.get("slow_timer", 0.0)) > 0.0 else 1.0) * fmult
+
+		if not bool(e.get("is_boss", false)) and not bool(e.get("flying", false)):
+			if _is_blocked_by_tree_or_turtle(ctx, e, fmult, dt):
+				alive_en.append(e)
+				continue
+
+		var path: Array = e["path"]
+		var wp_idx: int = int(e.get("wp", 1))
+		var wp: Vector3 = path[wp_idx]
+		var ex: float = float(e.get("x", 0.0))
+		var ez: float = float(e.get("z", 0.0))
+		var dx: float = wp.x - ex
+		var dz: float = wp.z - ez
+		var dist: float = sqrt(dx * dx + dz * dz)
+		if dist < 0.35:
+			wp_idx += 1
+			e["wp"] = wp_idx
+			if wp_idx >= path.size():
+				var dmg_base: int = int(e.get("dmg_base", 1))
+				state["base_hp"] = maxi(0, int(state.get("base_hp", 0)) - dmg_base)
+				state["dragon_hurt_timer"] = 0.8
+				state["shake"] = 0.35
+				SoundFX.play("alert")
+				ctx.add_floater(13.0, 0.0, "吵醒幼龙! -%d" % dmg_base, Color(1.0, 0.30, 0.42), 19)
+				var node_v: Variant = e.get("node", null)
+				if is_instance_valid(node_v):
+					(node_v as Node).queue_free()
+				continue
+		else:
+			e["dx"] = dx / dist
+			e["dz"] = dz / dist
+			var spd: float = float(e.get("speed", 2.0)) * smult * dt
+			e["x"] = ex + float(e["dx"]) * spd
+			e["z"] = ez + float(e["dz"]) * spd
+		alive_en.append(e)
+
+	state["enemies"] = alive_en
+
+
+static func _handle_enemy_death(ctx: MatchContextRef, e: Dictionary, gold_mult: float) -> void:
+	var state: Dictionary = ctx.state
+	var is_boss: bool = bool(e.get("is_boss", false))
+	state["kills"] = int(state.get("kills", 0)) + 1
+	var gained: int = int(round(
+		float(e.get("gold", 0)) * gold_mult * (1.5 if bool(e.get("bounty_mark", false)) else 1.0)
+	))
+	state["gold"] = int(state.get("gold", 0)) + gained
+	state["ult_energy"] = minf(100.0, float(state.get("ult_energy", 0.0)) + (30.0 if is_boss else 12.0))
+	SoundFX.play("coin")
+
+	var ex: float = float(e.get("x", 0.0))
+	var ez: float = float(e.get("z", 0.0))
+	ctx.add_floater(ex, ez, "+%dG" % gained, Color(1.0, 0.85, 0.35), 14)
+	ctx.spawn_particles(
+		ex,
+		ez,
+		Color(1.0, 0.85, 0.35) if is_boss else Color(1.0, 0.42, 0.56),
+		20 if is_boss else 8
+	)
+
+	var xp_amt: int = int(e.get("xp", 0))
+	var players: Array = state.get("players", [])
+	for pl_v in players:
+		var pl: Dictionary = pl_v
+		ctx.award_xp(pl, xp_amt)
+
+	var carried_v: Variant = e.get("carrying_critter", null)
+	if carried_v is Dictionary:
+		ctx.rescue_critter_to_pad(carried_v as Dictionary, null)
+		e["carrying_critter"] = null
+
+	var node_v: Variant = e.get("node", null)
+	if is_instance_valid(node_v):
+		(node_v as Node).queue_free()
+
+
+static func _update_enemy_abilities(ctx: MatchContextRef, e: Dictionary, dt: float) -> void:
+	var state: Dictionary = ctx.state
+	var ex: float = float(e.get("x", 0.0))
+	var ez: float = float(e.get("z", 0.0))
+	var kind: String = String(e.get("kind", ""))
+
+	# Boss periodic co-op resonance shield
+	if bool(e.get("is_boss", false)) and float(e.get("coop_shield_hp", 0.0)) <= 0.0 \
+	and float(e.get("vuln_timer", 0.0)) <= 0.0 and ex > -10.0:
+		e["shield_cd"] = float(e.get("shield_cd", 5.5)) - dt
+		if float(e["shield_cd"]) <= 0.0:
+			e["shield_cd"] = 13.5
+			e["coop_shield_hp"] = float(e.get("coop_shield_max", 0.0))
+			SoundFX.play("bell")
+			ctx.spawn_shock_ring(ex, ez, 4.5, Color(0.30, 0.80, 1.0), 0.55)
+			ctx.add_floater(ex, ez, "🛡️ Boss 开启双人共鸣护盾! 快敲双钟或用🌟合体弹破盾!", Color(1.0, 0.85, 0.32), 19)
+
+	# Stage 1 Boss bridge snip
+	if kind == "boss" and not bool(e.get("snip_done", false)) and ex >= -1.0:
+		e["snip_done"] = true
+		var bridges: Array = state.get("bridges", [])
+		for b_v in bridges:
+			var b: Dictionary = b_v
+			if not bool(b.get("broken", false)):
+				b["broken"] = true
+				b["repair"] = 0.0
+				state["shake"] = 0.5
+				SoundFX.play("boom_big")
+				var bx: float = (float(b.get("min_x", 0.0)) + float(b.get("max_x", 0.0))) * 0.5
+				var bz: float = (float(b.get("min_z", 0.0)) + float(b.get("max_z", 0.0))) * 0.5
+				ctx.add_floater(bx, bz, "✂️ Boss 剪断木桥!!", Color(1.0, 0.30, 0.42), 19)
+				break
+
+	# Stage 2 Boss frost freeze
+	if kind == "boss_frost" and ex >= -8.0:
+		e["frost_cd"] = float(e.get("frost_cd", 6.5)) - dt
+		if float(e["frost_cd"]) <= 0.0:
+			e["frost_cd"] = 9.5
+			var critters: Array = state.get("critters", [])
+			for c_v in critters:
+				var c: Dictionary = c_v
+				if String(c.get("pad_id", "")) != "" and float(c.get("frozen_timer", 0.0)) <= 0.0:
+					c["frozen_timer"] = 5.0
+					SoundFX.play("splash")
+					ctx.add_floater(float(c.get("x", 0.0)), float(c.get("z", 0.0)), "❄️ 被冰封! 按E/J砸冰!", Color(0.56, 0.88, 0.96), 16)
+					break
+
+	# Arsonist wok ignition
+	if kind == "arson" and not bool(e.get("ability_done", false)) and ex >= -8.0 and ex <= 8.0:
+		var woks: Array = state.get("woks", [])
+		for w_v in woks:
+			var w: Dictionary = w_v
+			var wx: float = float(w.get("x", 0.0))
+			var wz: float = float(w.get("z", 0.0))
+			if not bool(w.get("on_fire", false)) and Vector2(ex, ez).distance_to(Vector2(wx, wz)) < 7.0:
+				e["ability_done"] = true
+				w["on_fire"] = true
+				SoundFX.play("alert")
+				ctx.add_floater(wx, wz, "🔥 纵火兵点火了! 快浇冰水!", Color(1.0, 0.30, 0.42), 16)
+				break
+
+
+static func _is_blocked_by_tree_or_turtle(ctx: MatchContextRef, e: Dictionary, fmult: float, dt: float) -> bool:
+	var state: Dictionary = ctx.state
+	var e_pos: Vector2 = Vector2(float(e.get("x", 0.0)), float(e.get("z", 0.0)))
+
+	var trees: Array = state.get("trees", [])
+	for tr_v in trees:
+		var tr: Dictionary = tr_v
+		if e_pos.distance_to(Vector2(float(tr.get("x", 0.0)), float(tr.get("z", 0.0)))) < 1.8:
+			return true
+
+	var critters: Array = state.get("critters", [])
+	for c_v in critters:
+		var c: Dictionary = c_v
+		if String(c.get("kind", "")) == "turtle" and String(c.get("pad_id", "")) != "" \
+		and not bool(c.get("grumpy", false)) and float(c.get("frozen_timer", 0.0)) <= 0.0 \
+		and e_pos.distance_to(Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))) < 1.6:
+			e["attack_cd"] = float(e.get("attack_cd", 0.0)) - dt * fmult
+			if float(e["attack_cd"]) <= 0.0:
+				e["attack_cd"] = 0.85
+				var hit_dmg: float = 18.0 if String(e.get("kind", "")) == "knight" else 11.0
+				c["hp"] = float(c.get("hp", 0.0)) - hit_dmg
+				var turtle_meta: Dictionary = GameData.get_critter("turtle")
+				var thorns_arr: Array = turtle_meta["thorns"]
+				var th: float = float(thorns_arr[int(c.get("level", 1)) - 1])
+				if th > 0.0:
+					e["hp"] = float(e["hp"]) - th
+				if float(c["hp"]) <= 0.0:
+					c["hp"] = 0.0
+					c["grumpy"] = true
+					SoundFX.play("alert")
+					ctx.add_floater(float(c.get("x", 0.0)), float(c.get("z", 0.0)), "🐢 胖石龟罢工! 按E/J敲铃!", Color(1.0, 0.56, 0.68), 16)
+			return true
+
+	return false
+
+
+static func _update_projectiles(ctx: MatchContextRef, dt: float) -> void:
+	var state: Dictionary = ctx.state
+	var keep_pr: Array = []
+	var projectiles: Array = state.get("projectiles", [])
+	var enemies: Array = state.get("enemies", [])
+
+	for pr_v in projectiles:
+		var pr: Dictionary = pr_v
+		var target_v: Variant = pr.get("target", null)
+		if target_v is Dictionary and float((target_v as Dictionary).get("hp", 0.0)) > 0.0:
+			var t_dict: Dictionary = target_v
+			pr["tx"] = float(t_dict.get("x", pr["tx"]))
+			pr["tz"] = float(t_dict.get("z", pr["tz"]))
+
+		var px: float = float(pr.get("x", 0.0))
+		var pz: float = float(pr.get("z", 0.0))
+		var tx: float = float(pr.get("tx", 0.0))
+		var tz: float = float(pr.get("tz", 0.0))
+		var dx: float = tx - px
+		var dz: float = tz - pz
+		var d: float = sqrt(dx * dx + dz * dz)
+		var spd: float = float(pr.get("speed", 15.0))
+
+		if d <= spd * dt + 0.45:
+			var aoe: float = float(pr.get("aoe", 0.0))
+			if aoe > 0.0:
+				var pkind: String = String(pr.get("kind", ""))
+				SoundFX.play("boom_big" if pkind in ["super_fire", "combo_fire", "gold_cannon"] else "boom")
+				ctx.spawn_particles(tx, tz, Color(1.0, 0.62, 0.22), 10)
+				ctx.spawn_shock_ring(
+					tx,
+					tz,
+					aoe,
+					Color(1.0, 0.82, 0.28) if bool(pr.get("is_combo_ammo", false)) else Color(1.0, 0.48, 0.30),
+					0.3
+				)
+				var impact: Vector2 = Vector2(tx, tz)
+				for e_v in enemies:
+					var e: Dictionary = e_v
+					if impact.distance_to(Vector2(float(e.get("x", 0.0)), float(e.get("z", 0.0)))) <= aoe:
+						apply_damage(ctx, e, float(pr.get("dmg", 0.0)), pr)
+						if float(pr.get("knockback", 0.0)) > 0.0:
+							e["x"] = maxf(-16.0, float(e.get("x", 0.0)) - float(pr["knockback"]))
+						if float(pr.get("slow", 0.0)) > 0.0:
+							e["slow_timer"] = maxf(float(e.get("slow_timer", 0.0)), float(pr.get("status_dur", 4.0)))
+							e["slow_amt"] = maxf(float(e.get("slow_amt", 0.0)), float(pr["slow"]))
+						if bool(pr.get("apply_acid", false)):
+							e["acid_timer"] = maxf(float(e.get("acid_timer", 0.0)), float(pr.get("status_dur", 4.0)))
+			elif target_v is Dictionary and float((target_v as Dictionary).get("hp", 0.0)) > 0.0:
+				var t_hit: Dictionary = target_v
+				apply_damage(ctx, t_hit, float(pr.get("dmg", 0.0)), pr)
+				if bool(pr.get("bounty_mark", false)):
+					t_hit["bounty_mark"] = true
+				if bool(pr.get("apply_acid", false)):
+					t_hit["acid_timer"] = maxf(float(t_hit.get("acid_timer", 0.0)), float(pr.get("status_dur", 4.0)))
+				ctx.spawn_particles(tx, tz, Color(0.50, 0.93, 0.60), 4)
+
+			var node_v: Variant = pr.get("node", null)
+			if is_instance_valid(node_v):
+				(node_v as Node).queue_free()
+		else:
+			var nx: float = px + (dx / d) * spd * dt
+			var nz: float = pz + (dz / d) * spd * dt
+			pr["x"] = nx
+			pr["z"] = nz
+			var node_v: Variant = pr.get("node", null)
+			if is_instance_valid(node_v):
+				(node_v as Node3D).position = Vector3(nx, 0.95, nz)
+			keep_pr.append(pr)
+
+	state["projectiles"] = keep_pr
+
+
+static func _check_wave_and_end_state(ctx: MatchContextRef) -> void:
+	var state: Dictionary = ctx.state
+	if int(state.get("base_hp", 0)) <= 0:
+		ctx.end_game(false)
+		return
+
+	var all_spawned: bool = true
+	var sflags: Array = state.get("spawned_flags", [])
+	for fl_v in sflags:
+		if not bool(fl_v):
+			all_spawned = false
+			break
+
+	var enemies: Array = state.get("enemies", [])
+	if all_spawned and enemies.is_empty():
+		var stage: Dictionary = state.get("stage", {})
+		var waves: Array = stage.get("waves", [])
+		var widx: int = int(state.get("wave_index", 0))
+		var w: Dictionary = waves[widx]
+		var bonus: int = int(w.get("reward_gold", 0))
+		state["gold"] = int(state.get("gold", 0)) + bonus
+		var players: Array = state.get("players", [])
+		for pl_v in players:
+			var pl: Dictionary = pl_v
+			ctx.award_xp(pl, 35)
+		if widx >= waves.size() - 1:
+			ctx.end_game(true)
+		else:
+			ctx.open_upgrade(bonus)

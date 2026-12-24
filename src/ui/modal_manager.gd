@@ -1,0 +1,476 @@
+class_name ModalManager
+extends RefCounted
+## Modal overlay controller managing Hero Hall, Co-op Guide, Wave Upgrades, Pause, and Match End.
+##
+## Owns all 5 modal Control trees attached to the UI CanvasLayer. Emits signals for every
+## player action and never mutates simulation state or hero progression directly.
+
+
+# === PRELOADS ===
+const UiThemeRef = preload("res://src/ui/ui_theme.gd")
+
+
+# === SIGNALS ===
+signal hero_hall_closed
+signal hero_tab_selected(hero_id: String)
+signal skill_upgrade_requested(hero_id: String, skill_id: String)
+signal skill_reset_requested(hero_id: String)
+signal coop_guide_closed
+signal upgrade_chosen(idx: int)
+signal resume_requested
+signal restart_requested
+signal exit_to_select_requested
+signal next_stage_requested
+
+
+# === CONSTANTS ===
+const COOP_GUIDE_TEXT: String = (
+	"1. 🌟 抛接合体弹：P1 按 G 扔出任意食材/炒椒/冰水 → P2 空中接住（或落地 1.8 秒内捡起）"
+	+ "立刻共鸣变为 🌟 双人合体超能弹，喂塔触发超载并对 Boss 护盾造成 2.6× 破盾伤害！\n\n"
+	+ "2. 🔥 双人合抬重炮 & 瞄准超载：双人炎龙巨炮与吞金巨炮蛙单人抱不动，需两人同时靠近按 F/K "
+	+ "触发 3D 金色连线合抬；就位后 1 人按住 E/J 瞄准蓄力 + 队友喂弹触发 3× 爆发！\n\n"
+	+ "3. 🔔 双钟同步破盾：Boss 开启双人共鸣护盾时，两人必须在 2.8 秒内同时敲响地图两侧黄金钟楼，"
+	+ "瞬间粉碎护盾并触发 6.5 秒 2.2× 易伤眩晕！\n\n"
+	+ "4. 🌈 双雄合击必杀：两人 2.6 秒内同时放主动技（Q+U）引爆全屏虹光天罚！"
+	+ "拍醒粉毛衣考拉触发双人天雷；袋鼠按 F 抱起队友按 G 弹射过河！"
+)
+
+
+# === VIEW REFERENCES ===
+var modal_heroes: Control = null
+var modal_coop: Control = null
+var modal_upgrade: Control = null
+var modal_pause: Control = null
+var modal_end: Control = null
+
+var _active_hall_hero: String = "koala"
+var _hall_tabs: HBoxContainer = null
+var _lbl_hall_info: Label = null
+var _hall_skill_list: VBoxContainer = null
+
+var _lbl_upg_title: Label = null
+var _lbl_upg_hint: Label = null
+var _upgrade_grid: HBoxContainer = null
+
+var _lbl_end_title: Label = null
+var _lbl_end_stars: Label = null
+var _lbl_end_desc: Label = null
+var _btn_end_next: Button = null
+
+
+# === PUBLIC API ===
+## Constructs all 5 modal overlays under `parent_layer` (initially hidden).
+func build(parent_layer: CanvasLayer) -> void:
+	_build_hero_hall_modal(parent_layer)
+	_build_coop_guide_modal(parent_layer)
+	_build_upgrade_modal(parent_layer)
+	_build_pause_modal(parent_layer)
+	_build_end_modal(parent_layer)
+
+
+## Returns true when the Hero Hall skill-tree modal is currently visible.
+func is_hero_hall_open() -> bool:
+	return modal_heroes != null and modal_heroes.visible
+
+
+## Opens the Hero Hall modal focused on `hero_id`.
+func open_hero_hall(hero_id: String) -> void:
+	if modal_heroes == null:
+		return
+	refresh_hero_hall(hero_id)
+	modal_heroes.visible = true
+
+
+## Closes the Hero Hall modal without re-emitting `hero_hall_closed`.
+func close_hero_hall() -> void:
+	if modal_heroes != null:
+		modal_heroes.visible = false
+
+
+## Rebuilds the Hero Hall tabs, hero summary, and 5-skill upgrade rows for `hero_id`.
+func refresh_hero_hall(hero_id: String) -> void:
+	if modal_heroes == null:
+		return
+	_active_hall_hero = hero_id
+
+	UiThemeRef.clear_children(_hall_tabs)
+	for raw_hid: Variant in GameData.HERO_IDS:
+		var hid: String = String(raw_hid)
+		var meta_tab: Dictionary = GameData.get_hero(hid)
+		var pr_tab: Dictionary = GameData.get_hero_progress(hid)
+		var bg_tab: Color = UiThemeRef.GOLD if hid == _active_hall_hero else UiThemeRef.CREAM_LIGHT
+		var btn_tab: Button = UiThemeRef.make_btn(
+			"%s %s Lv.%d (%d点)" % [
+				String(meta_tab["emoji"]),
+				String(meta_tab["short"]),
+				int(pr_tab["level"]),
+				int(pr_tab["points"]),
+			],
+			bg_tab,
+			UiThemeRef.INK_DARK,
+			13
+		)
+		btn_tab.pressed.connect(func() -> void:
+			refresh_hero_hall(hid)
+			hero_tab_selected.emit(hid)
+		)
+		_hall_tabs.add_child(btn_tab)
+
+	var meta: Dictionary = GameData.get_hero(_active_hall_hero)
+	var pr: Dictionary = GameData.get_hero_progress(_active_hall_hero)
+	var avail_pts: int = int(pr["points"])
+	_lbl_hall_info.text = "%s · %s | Lv.%d / 5 | 可用技能点：%d 点\n核心被动：%s\n%s" % [
+		String(meta["name"]),
+		String(meta["role"]),
+		int(pr["level"]),
+		avail_pts,
+		String(meta["passive_desc"]),
+		String(meta["coop_desc"]),
+	]
+
+	UiThemeRef.clear_children(_hall_skill_list)
+	var skills: Array = meta["skills"]
+	for raw_sk: Variant in skills:
+		var sk: Dictionary = raw_sk
+		var sid: String = String(sk["id"])
+		var cur_lv: int = GameData.get_skill_lv(_active_hall_hero, sid)
+		var max_lv: int = int(sk["max_lv"])
+
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+
+		var lbl: Label = Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.add_theme_font_size_override("font_size", 13)
+		lbl.add_theme_color_override("font_color", UiThemeRef.TEXT_SKILL)
+		lbl.text = "%s %s [Lv.%d/%d] — %s" % [
+			String(sk["icon"]),
+			String(sk["name"]),
+			cur_lv,
+			max_lv,
+			String(sk["desc"]),
+		]
+		row.add_child(lbl)
+
+		var can_upgrade: bool = cur_lv < max_lv and avail_pts > 0
+		var btn_add: Button = UiThemeRef.make_btn(
+			"MAX" if cur_lv >= max_lv else "+ 加点",
+			UiThemeRef.GOLD if can_upgrade else UiThemeRef.DISABLED_BG,
+			UiThemeRef.INK_DARK,
+			13
+		)
+		btn_add.disabled = not can_upgrade
+		var hero_cap: String = _active_hall_hero
+		btn_add.pressed.connect(func() -> void: skill_upgrade_requested.emit(hero_cap, sid))
+		row.add_child(btn_add)
+		_hall_skill_list.add_child(row)
+
+
+## Shows or hides the Co-op Guide modal.
+func set_coop_guide_visible(vis: bool) -> void:
+	if modal_coop != null:
+		modal_coop.visible = vis
+
+
+## Opens the inter-wave upgrade picker with wave number, bonus gold, and choice cards.
+func open_upgrade_modal(
+	wave_num: int,
+	bonus_gold: int,
+	choices: Array,
+	next_wave_hint: String = ""
+) -> void:
+	if modal_upgrade == null:
+		return
+	if wave_num > 0:
+		_lbl_upg_title.text = "✨ 第 %d 波守住！（奖金 +%dG）选一项强化" % [wave_num, bonus_gold]
+	else:
+		_lbl_upg_title.text = "✨ 波次守住！（奖金 +%dG）选一项强化" % bonus_gold
+
+	if next_wave_hint != "":
+		_lbl_upg_hint.text = next_wave_hint
+	else:
+		_lbl_upg_hint.text = "即将进入第 %d 波 — 按数字键 1 / 2 / 3 或点击卡片选择强化" % (wave_num + 1)
+
+	UiThemeRef.clear_children(_upgrade_grid)
+	for i: int in range(choices.size()):
+		var pk: Dictionary = choices[i]
+		var btn: Button = UiThemeRef.make_btn(
+			"[%d] %s\n%s" % [i + 1, String(pk.get("title", "")), String(pk.get("desc", ""))],
+			UiThemeRef.CREAM_LIGHT,
+			UiThemeRef.INK_DARK,
+			14
+		)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var choice_idx: int = i
+		btn.pressed.connect(func() -> void: upgrade_chosen.emit(choice_idx))
+		_upgrade_grid.add_child(btn)
+
+	modal_upgrade.visible = true
+
+
+## Closes the inter-wave upgrade modal.
+func close_upgrade_modal() -> void:
+	if modal_upgrade != null:
+		modal_upgrade.visible = false
+
+
+## Shows or hides the Pause modal.
+func set_pause_visible(vis: bool) -> void:
+	if modal_pause != null:
+		modal_pause.visible = vis
+
+
+## Populates and displays the Victory / Defeat modal from a ViewModel Dictionary.
+func show_end_modal(won: bool, vm: Dictionary) -> void:
+	if modal_end == null:
+		return
+
+	var coop: Dictionary = vm.get("coop", {})
+	if won:
+		var stage_name: String = String(vm.get("stage_name", vm.get("stage_short_name", "工坊")))
+		var stars: int = clampi(int(vm.get("stars", 3)), 0, 3)
+		var kills: int = int(vm.get("kills", 0))
+		var synergy: int = int(vm.get("synergy_score", coop.get("synergy_score", 0)))
+		var relays: int = int(vm.get("relay_count", coop.get("relay_count", 0)))
+		var sync_breaks: int = int(vm.get("sync_breaks", coop.get("sync_breaks", 0)))
+		var dual_ults: int = int(vm.get("dual_ults", coop.get("dual_ults", 0)))
+		var has_next: bool = bool(vm.get("has_next_stage", int(vm.get("selected_stage", 3)) < 3))
+
+		_lbl_end_title.text = String(vm.get("title", "🎉 %s 守卫成功！" % stage_name))
+		_lbl_end_stars.text = "★".repeat(stars) + "☆".repeat(3 - stars)
+		_lbl_end_desc.text = String(vm.get(
+			"desc",
+			"击退 %d 敌人 | 🤝 默契总分 %d · 合体弹 %d 次 · 双钟破盾 %d 次 · 双雄合击 %d 次" % [
+				kills,
+				synergy,
+				relays,
+				sync_breaks,
+				dual_ults,
+			]
+		))
+		_btn_end_next.visible = has_next
+	else:
+		var wave_num: int = int(vm.get("wave_num", int(vm.get("wave_index", 0)) + 1))
+		_lbl_end_title.text = String(vm.get("title", "😵 工坊沦陷！古龙幼崽被吵醒了"))
+		_lbl_end_stars.text = "☆☆☆"
+		_lbl_end_desc.text = String(vm.get(
+			"desc",
+			"坚持到第 %d 波 · 提示：多抛接制作🌟合体弹，Boss 举盾时同步敲响左右钟楼！" % wave_num
+		))
+		_btn_end_next.visible = false
+
+	modal_end.visible = true
+
+
+## Hides all 5 modal overlays immediately.
+func hide_all_modals() -> void:
+	for modal: Control in [modal_heroes, modal_coop, modal_upgrade, modal_pause, modal_end]:
+		if modal != null:
+			modal.visible = false
+
+
+# === PRIVATE MODAL BUILDERS ===
+func _build_hero_hall_modal(parent_layer: CanvasLayer) -> void:
+	var shell: Dictionary = _make_modal_shell(
+		parent_layer,
+		"HeroHallModal",
+		"🦸 五大 3D 动物英雄 · KR 5 格技能树",
+		Vector2(880.0, 580.0)
+	)
+	modal_heroes = shell["root"]
+	var body: VBoxContainer = shell["body"]
+
+	_hall_tabs = HBoxContainer.new()
+	_hall_tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	_hall_tabs.add_theme_constant_override("separation", 6)
+	body.add_child(_hall_tabs)
+
+	_lbl_hall_info = Label.new()
+	_lbl_hall_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_hall_info.add_theme_font_size_override("font_size", 13)
+	_lbl_hall_info.add_theme_color_override("font_color", UiThemeRef.TEXT_MUTED)
+	body.add_child(_lbl_hall_info)
+
+	_hall_skill_list = VBoxContainer.new()
+	_hall_skill_list.add_theme_constant_override("separation", 6)
+	body.add_child(_hall_skill_list)
+
+	var actions: HBoxContainer = HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 12)
+
+	var btn_reset: Button = UiThemeRef.make_btn("🔄 免费洗点", UiThemeRef.CREAM_BTN, UiThemeRef.INK_DARK, 15)
+	btn_reset.pressed.connect(func() -> void: skill_reset_requested.emit(_active_hall_hero))
+
+	var btn_ok: Button = UiThemeRef.make_btn("✅ 完成加点", UiThemeRef.CRIMSON, Color.WHITE, 15)
+	btn_ok.pressed.connect(func() -> void:
+		modal_heroes.visible = false
+		hero_hall_closed.emit()
+	)
+
+	actions.add_child(btn_reset)
+	actions.add_child(btn_ok)
+	body.add_child(actions)
+
+
+func _build_coop_guide_modal(parent_layer: CanvasLayer) -> void:
+	var shell: Dictionary = _make_modal_shell(
+		parent_layer,
+		"CoopGuideModal",
+		"🤝 双人同场动态分工 · 4 大必看机制",
+		Vector2(720.0, 440.0)
+	)
+	modal_coop = shell["root"]
+	var body: VBoxContainer = shell["body"]
+
+	var lbl_text: Label = Label.new()
+	lbl_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_text.add_theme_font_size_override("font_size", 14)
+	lbl_text.add_theme_color_override("font_color", UiThemeRef.TEXT_BODY)
+	lbl_text.text = COOP_GUIDE_TEXT
+	body.add_child(lbl_text)
+
+	var btn_ok: Button = UiThemeRef.make_btn("懂了，找搭档开干！", UiThemeRef.CRIMSON, Color.WHITE, 16)
+	btn_ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn_ok.pressed.connect(func() -> void:
+		modal_coop.visible = false
+		coop_guide_closed.emit()
+	)
+	body.add_child(btn_ok)
+
+
+func _build_upgrade_modal(parent_layer: CanvasLayer) -> void:
+	var shell: Dictionary = _make_modal_shell(
+		parent_layer,
+		"UpgradeModal",
+		"✨ 波次守住！选择一项双人强化",
+		Vector2(780.0, 320.0)
+	)
+	modal_upgrade = shell["root"]
+	_lbl_upg_title = shell["title_lbl"]
+	var body: VBoxContainer = shell["body"]
+
+	_lbl_upg_hint = Label.new()
+	_lbl_upg_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_upg_hint.add_theme_font_size_override("font_size", 13)
+	_lbl_upg_hint.add_theme_color_override("font_color", UiThemeRef.TEXT_MUTED)
+	body.add_child(_lbl_upg_hint)
+
+	_upgrade_grid = HBoxContainer.new()
+	_upgrade_grid.add_theme_constant_override("separation", 12)
+	body.add_child(_upgrade_grid)
+
+
+func _build_pause_modal(parent_layer: CanvasLayer) -> void:
+	var shell: Dictionary = _make_modal_shell(
+		parent_layer,
+		"PauseModal",
+		"⏸ 工坊暂歇",
+		Vector2(460.0, 220.0)
+	)
+	modal_pause = shell["root"]
+	var body: VBoxContainer = shell["body"]
+
+	var actions: HBoxContainer = HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 10)
+
+	var btn_resume: Button = UiThemeRef.make_btn("▶ 继续", UiThemeRef.CRIMSON, Color.WHITE, 15)
+	btn_resume.pressed.connect(func() -> void: resume_requested.emit())
+
+	var btn_restart: Button = UiThemeRef.make_btn("🔄 重开", UiThemeRef.CREAM_BTN, UiThemeRef.INK_DARK, 15)
+	btn_restart.pressed.connect(func() -> void: restart_requested.emit())
+
+	var btn_select: Button = UiThemeRef.make_btn("🗺️ 选关", UiThemeRef.CREAM_BTN, UiThemeRef.INK_DARK, 15)
+	btn_select.pressed.connect(func() -> void: exit_to_select_requested.emit())
+
+	actions.add_child(btn_resume)
+	actions.add_child(btn_restart)
+	actions.add_child(btn_select)
+	body.add_child(actions)
+
+
+func _build_end_modal(parent_layer: CanvasLayer) -> void:
+	var shell: Dictionary = _make_modal_shell(
+		parent_layer,
+		"EndModal",
+		"🎉 守卫成功！",
+		Vector2(560.0, 300.0)
+	)
+	modal_end = shell["root"]
+	_lbl_end_title = shell["title_lbl"]
+	var body: VBoxContainer = shell["body"]
+
+	_lbl_end_stars = Label.new()
+	_lbl_end_stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_end_stars.add_theme_font_size_override("font_size", 40)
+	_lbl_end_stars.add_theme_color_override("font_color", UiThemeRef.GOLD_STAR)
+	body.add_child(_lbl_end_stars)
+
+	_lbl_end_desc = Label.new()
+	_lbl_end_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_end_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_end_desc.add_theme_color_override("font_color", UiThemeRef.TEXT_BODY)
+	body.add_child(_lbl_end_desc)
+
+	var actions: HBoxContainer = HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 10)
+
+	_btn_end_next = UiThemeRef.make_btn("➡️ 下一关", UiThemeRef.CRIMSON, Color.WHITE, 15)
+	_btn_end_next.pressed.connect(func() -> void: next_stage_requested.emit())
+
+	var btn_replay: Button = UiThemeRef.make_btn("🔄 再来一局", UiThemeRef.CREAM_BTN, UiThemeRef.INK_DARK, 15)
+	btn_replay.pressed.connect(func() -> void: restart_requested.emit())
+
+	var btn_select: Button = UiThemeRef.make_btn("🗺️ 选关", UiThemeRef.CREAM_BTN, UiThemeRef.INK_DARK, 15)
+	btn_select.pressed.connect(func() -> void: exit_to_select_requested.emit())
+
+	actions.add_child(_btn_end_next)
+	actions.add_child(btn_replay)
+	actions.add_child(btn_select)
+	body.add_child(actions)
+
+
+func _make_modal_shell(
+	parent_layer: CanvasLayer,
+	node_name: String,
+	title_text: String,
+	min_sz: Vector2
+) -> Dictionary:
+	var bg: ColorRect = ColorRect.new()
+	bg.name = node_name
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = UiThemeRef.BACKDROP_DIM
+	bg.visible = false
+	parent_layer.add_child(bg)
+
+	var center: CenterContainer = CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.add_child(center)
+
+	var panel: PanelContainer = PanelContainer.new()
+	panel.custom_minimum_size = min_sz
+	panel.add_theme_stylebox_override(
+		"panel",
+		UiThemeRef.make_style(UiThemeRef.CREAM_BG, UiThemeRef.INK_DARK, 22, 4, 22, 18)
+	)
+	center.add_child(panel)
+
+	var body: VBoxContainer = VBoxContainer.new()
+	body.add_theme_constant_override("separation", 10)
+	panel.add_child(body)
+
+	var title_lbl: Label = Label.new()
+	title_lbl.text = title_text
+	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_lbl.add_theme_font_size_override("font_size", 22)
+	title_lbl.add_theme_color_override("font_color", UiThemeRef.CRIMSON_TEXT)
+	body.add_child(title_lbl)
+
+	return {
+		"root": bg,
+		"body": body,
+		"title_lbl": title_lbl,
+	}

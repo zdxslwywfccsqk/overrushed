@@ -56,22 +56,32 @@
 
 ---
 
-## 项目目录结构
+## 项目目录结构（一线工作室分层架构）
+
+详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 与 [docs/STYLE_GUIDE.md](docs/STYLE_GUIDE.md)。
 
 ```text
 overrushed/
 ├── project.godot                     # Godot 4.4 项目配置与 Autoload 注册
+├── .editorconfig                     # 统一代码缩进（Tab）、UTF-8 与换行规范
 ├── 启动游戏_OverRushed_Godot4.bat     # 一键启动游戏
 ├── 打开编辑器_Godot4.bat              # 一键在 Godot 4 编辑器中打开
-├── scenes/
-│   └── main.tscn                     # 主场景（ACES 灯光、SSAO、俯视 2.5D 摄像机、CanvasLayer）
-├── shaders/
-│   ├── nintendo_toon.gdshader        # 任天堂三段卡通光影 + 7 种世界空间程序纹理
-│   └── ink_outline.gdshader          # 深梅紫法线外扩漫画描边
-└── scripts/
-    ├── game_data.gd                  # Autoload: 英雄/魔兽/敌人/关卡配置与 user:// 持久化存档
-    ├── sound_fx.gd                   # Autoload: 27 组 16-bit PCM 程序化任天堂音效
-    ├── model_factory.gd              # Autoload: 5 英雄 + 6 魔兽 + 9 敌人/Boss + 道具 3D 建模与动画
-    ├── stage_builder.gd              # 3 关立体 2.5D 沙盘、动态断桥、双人共鸣钟、幼龙巢穴
-    └── main.gd                       # 主游戏循环、双人强协作逻辑、HUD 与弹窗 UI
+├── docs/
+│   ├── ARCHITECTURE.md               # 单向分层架构与依赖规范
+│   ├── STYLE_GUIDE.md                # Godot 4 GDScript 官方编码规范
+│   └── GDD.md                        # 游戏设计纲领
+├── src/
+│   ├── autoload/                     # 薄层全局单例门面 (GameData / ModelFactory / SoundFX)
+│   ├── core/                         # 常量、平衡参数与 JSON 存档仓库
+│   ├── data/                         # 纯声明式静态配置表 (英雄/魔兽/敌人/强化/关卡)
+│   ├── rendering/                    # 任天堂 Toon/描边着色器、材质库与 3D 模型模块
+│   ├── audio/                        # 16-bit PCM 音频合成原语与 27 组音效配方库
+│   ├── world/                        # 3 关立体 2.5D 沙盘地形、交互建筑与 VFX 管理器
+│   ├── gameplay/                     # 7 个无环玩法系统 (导航/战斗/炮台/双人协作/英雄/交互)
+│   ├── ui/                           # 纯信号驱动表现层 (主题/封面选关/HUD/弹窗)
+│   └── main/                         # 顶层组合根 (main.tscn + game_controller.gd)
+├── tests/
+│   └── smoke_test.gd                 # 自动化无头回归测试（5 组全流程用例）
+└── tools/
+    └── verify_godot.ps1              # 一键编译 + 回归测试 + Vulkan 渲染校验脚本
 ```
