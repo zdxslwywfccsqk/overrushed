@@ -27,6 +27,17 @@ const PROJECTILE_COLORS: Dictionary = {
 	"glove": Color(0.92, 0.24, 0.28),
 	"venom_dart": Color(0.18, 0.86, 0.76),
 	"venom_bomb": Color(0.12, 0.76, 0.68),
+	"koala_bolt": Color(1.0, 0.76, 0.62),
+	"rabbit_card": Color(1.0, 0.86, 0.24),
+	"plat_dart": Color(0.14, 0.94, 0.90),
+	"kang_wave": Color(1.0, 0.28, 0.22),
+}
+
+const PROJECTILE_RADII: Dictionary = {
+	"koala_bolt": 0.22,
+	"rabbit_card": 0.23,
+	"plat_dart": 0.18,
+	"kang_wave": 0.28,
 }
 
 
@@ -139,10 +150,17 @@ static func spawn_projectile(
 
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	var sm: SphereMesh = SphereMesh.new()
-	sm.radius = 0.32 if aoe >= 2.2 else 0.19
+	var default_radius: float = 0.32 if aoe >= 2.2 else 0.19
+	sm.radius = float(PROJECTILE_RADII.get(kind, default_radius))
 	sm.height = sm.radius * 2.0
 	mi.mesh = sm
-	mi.material_override = ModelFactory.make_toon_mat(c, {"emission": c, "emission_strength": 0.55})
+	mi.material_override = ModelFactory.make_toon_mat(c, {"emission": c, "emission_strength": 0.65})
+	if kind == "rabbit_card":
+		mi.scale = Vector3(1.15, 0.38, 1.35)
+	elif kind == "plat_dart":
+		mi.scale = Vector3(1.45, 0.72, 0.72)
+	elif kind == "kang_wave":
+		mi.scale = Vector3(1.25, 0.85, 1.25)
 	mi.position = Vector3(x, 0.95, z)
 	if is_instance_valid(ctx.vfx_root):
 		ctx.vfx_root.add_child(mi)
@@ -163,11 +181,29 @@ static func spawn_projectile(
 		"apply_acid": bool(opts.get("apply_acid", false)),
 		"status_dur": float(opts.get("status_dur", 4.0)),
 		"knockback": float(opts.get("knockback", 0.0)),
+		"stun_dur": float(opts.get("stun_dur", 0.0)),
+		"impact_ring": float(opts.get("impact_ring", 0.0)),
+		"impact_color": opts.get("impact_color", c),
 		"bounty_mark": bool(opts.get("bounty_mark", false)),
 		"is_combo_ammo": bool(opts.get("is_combo_ammo", false)),
 		"is_hero_skill": bool(opts.get("is_hero_skill", false)),
 		"node": mi,
 	})
+
+
+## Computes the dynamic minimum X bound for enemy knockback across standard and expanded stages.
+static func get_stage_min_x(state: Dictionary) -> float:
+	var min_x: float = -20.0
+	var stage: Dictionary = state.get("stage", {})
+	var spawns: Array = stage.get("spawns", [])
+	for sp_v in spawns:
+		if sp_v is Vector3:
+			min_x = minf(min_x, (sp_v as Vector3).x - 1.0)
+	var islands: Array = stage.get("islands", [])
+	for isl_v in islands:
+		var isl: Dictionary = isl_v
+		min_x = minf(min_x, float(isl.get("min_x", -20.0)) - 2.0)
+	return min_x
 
 
 ## Applies damage to an enemy, routing through Boss co-op shields, vulnerability crits, and armor.
@@ -335,7 +371,9 @@ static func _update_enemies(ctx: MatchContextRef, dt: float) -> void:
 				state["dragon_hurt_timer"] = 0.8
 				state["shake"] = 0.35
 				SoundFX.play("alert")
-				ctx.add_floater(13.0, 0.0, "吵醒幼龙! -%d" % dmg_base, Color(1.0, 0.30, 0.42), 19)
+				var stage_d: Dictionary = state.get("stage", {})
+				var bd_pos: Vector3 = stage_d.get("baby_dragon_pos", Vector3(14.2, 0.0, 0.0))
+				ctx.add_floater(bd_pos.x, bd_pos.z, "吵醒幼龙! -%d" % dmg_base, Color(1.0, 0.30, 0.42), 19)
 				var node_v: Variant = e.get("node", null)
 				if is_instance_valid(node_v):
 					(node_v as Node).queue_free()
@@ -396,7 +434,7 @@ static func _update_enemy_abilities(ctx: MatchContextRef, e: Dictionary, dt: flo
 
 	# Boss periodic co-op resonance shield
 	if bool(e.get("is_boss", false)) and float(e.get("coop_shield_hp", 0.0)) <= 0.0 \
-	and float(e.get("vuln_timer", 0.0)) <= 0.0 and ex > -10.0:
+	and float(e.get("vuln_timer", 0.0)) <= 0.0 and ex > -14.0:
 		e["shield_cd"] = float(e.get("shield_cd", 5.5)) - dt
 		if float(e["shield_cd"]) <= 0.0:
 			e["shield_cd"] = 13.5
@@ -436,7 +474,7 @@ static func _update_enemy_abilities(ctx: MatchContextRef, e: Dictionary, dt: flo
 					break
 
 	# Arsonist wok ignition
-	if kind == "arson" and not bool(e.get("ability_done", false)) and ex >= -8.0 and ex <= 8.0:
+	if kind == "arson" and not bool(e.get("ability_done", false)) and ex >= -12.0 and ex <= 12.0:
 		var woks: Array = state.get("woks", [])
 		for w_v in woks:
 			var w: Dictionary = w_v
@@ -523,12 +561,15 @@ static func _update_projectiles(ctx: MatchContextRef, dt: float) -> void:
 					0.3
 				)
 				var impact: Vector2 = Vector2(tx, tz)
+				var min_x: float = get_stage_min_x(state)
 				for e_v in enemies:
 					var e: Dictionary = e_v
 					if impact.distance_to(Vector2(float(e.get("x", 0.0)), float(e.get("z", 0.0)))) <= aoe:
 						apply_damage(ctx, e, float(pr.get("dmg", 0.0)), pr)
 						if float(pr.get("knockback", 0.0)) > 0.0:
-							e["x"] = maxf(-16.0, float(e.get("x", 0.0)) - float(pr["knockback"]))
+							e["x"] = maxf(min_x, float(e.get("x", 0.0)) - float(pr["knockback"]))
+						if float(pr.get("stun_dur", 0.0)) > 0.0:
+							e["stun_timer"] = maxf(float(e.get("stun_timer", 0.0)), float(pr["stun_dur"]))
 						if float(pr.get("slow", 0.0)) > 0.0:
 							e["slow_timer"] = maxf(float(e.get("slow_timer", 0.0)), float(pr.get("status_dur", 4.0)))
 							e["slow_amt"] = maxf(float(e.get("slow_amt", 0.0)), float(pr["slow"]))
@@ -537,11 +578,18 @@ static func _update_projectiles(ctx: MatchContextRef, dt: float) -> void:
 			elif target_v is Dictionary and float((target_v as Dictionary).get("hp", 0.0)) > 0.0:
 				var t_hit: Dictionary = target_v
 				apply_damage(ctx, t_hit, float(pr.get("dmg", 0.0)), pr)
+				if float(pr.get("knockback", 0.0)) > 0.0:
+					t_hit["x"] = maxf(get_stage_min_x(state), float(t_hit.get("x", 0.0)) - float(pr["knockback"]))
+				if float(pr.get("stun_dur", 0.0)) > 0.0:
+					t_hit["stun_timer"] = maxf(float(t_hit.get("stun_timer", 0.0)), float(pr["stun_dur"]))
 				if bool(pr.get("bounty_mark", false)):
 					t_hit["bounty_mark"] = true
 				if bool(pr.get("apply_acid", false)):
 					t_hit["acid_timer"] = maxf(float(t_hit.get("acid_timer", 0.0)), float(pr.get("status_dur", 4.0)))
-				ctx.spawn_particles(tx, tz, Color(0.50, 0.93, 0.60), 4)
+				var imp_col: Color = pr.get("impact_color", Color(0.50, 0.93, 0.60))
+				ctx.spawn_particles(tx, tz, imp_col, 5)
+				if float(pr.get("impact_ring", 0.0)) > 0.0:
+					ctx.spawn_shock_ring(tx, tz, float(pr["impact_ring"]), imp_col, 0.28)
 
 			var node_v: Variant = pr.get("node", null)
 			if is_instance_valid(node_v):

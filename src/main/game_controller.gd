@@ -9,9 +9,11 @@ extends Node3D
 # === DEPENDENCIES ===
 
 const ConstantsRef = preload("res://src/core/constants.gd")
+const MaterialLibraryRef = preload("res://src/rendering/material_library.gd")
 const StageBuilderRef = preload("res://src/world/stage_builder.gd")
 const VfxManagerRef = preload("res://src/world/vfx_manager.gd")
 const MatchContextRef = preload("res://src/gameplay/match_context.gd")
+const NavigationSystemRef = preload("res://src/gameplay/navigation_system.gd")
 const CombatSystemRef = preload("res://src/gameplay/combat_system.gd")
 const TurretSystemRef = preload("res://src/gameplay/turret_system.gd")
 const CoopSystemRef = preload("res://src/gameplay/coop_system.gd")
@@ -49,6 +51,7 @@ var _vfx: VfxManagerRef = null
 var _menus: MenuScreensRef = null
 var _hud: HudOverlayRef = null
 var _modals: ModalManagerRef = null
+var _focus_rings: Array[Node3D] = []
 
 
 # === ONREADY NODES ===
@@ -80,6 +83,7 @@ func _ready() -> void:
 	ctx.on_end_game = _on_gameplay_end_game
 
 	_setup_ui()
+	_setup_focus_rings()
 	show_screen("title")
 
 
@@ -114,6 +118,8 @@ func show_screen(scr: String) -> void:
 	_hud.set_visible(scr == "play")
 	_showcase_root.visible = (scr == "title")
 	_vfx.update_tether(false)
+	for fr: Node3D in _focus_rings:
+		fr.visible = false
 
 	if scr == "title":
 		ctx.state = {}
@@ -306,9 +312,9 @@ func sync_3d_scene(dt: float) -> void:
 
 	if current_screen == "title":
 		_camera.position = Vector3(
-			sin(_ui_clock * 0.25) * 4.2,
-			22.0,
-			21.5 + cos(_ui_clock * 0.25) * 1.8
+			sin(_ui_clock * 0.25) * 4.6,
+			28.5,
+			27.0 + cos(_ui_clock * 0.25) * 1.8
 		)
 		_camera.look_at(Vector3(0.0, 0.2, 0.2), Vector3.UP)
 		for sh_v: Variant in _showcase_heroes:
@@ -327,8 +333,8 @@ func sync_3d_scene(dt: float) -> void:
 				"hop_arc": 0.0,
 			}, dt, _ui_clock)
 	elif current_screen == "select":
-		_camera.position = Vector3(2.4 + sin(_ui_clock * 0.3) * 1.2, 24.5, 22.0)
-		_camera.look_at(Vector3(2.0, -0.3, 0.5), Vector3.UP)
+		_camera.position = Vector3(2.8 + sin(_ui_clock * 0.3) * 1.4, 31.0, 28.0)
+		_camera.look_at(Vector3(2.4, -0.3, 0.4), Vector3.UP)
 	elif current_screen == "play" and not ctx.state.is_empty():
 		_sync_play_scene(dt)
 
@@ -415,20 +421,33 @@ func _setup_ui() -> void:
 	_modals.next_stage_requested.connect(_on_next_stage)
 
 
+func _setup_focus_rings() -> void:
+	var ring_cols: Array[Color] = [
+		Color(0.32, 0.94, 1.0, 0.88),
+		Color(1.0, 0.62, 0.84, 0.88),
+	]
+	for col: Color in ring_cols:
+		var ring: Node3D = MaterialLibraryRef.make_ground_ring(1.0, 0.14, col, 1.15)
+		ring.visible = false
+		add_child(ring)
+		_focus_rings.append(ring)
+
+
 func _build_showcase() -> void:
 	_clear_children(_showcase_root)
 	_showcase_heroes.clear()
 	var poses: Array[Vector3] = [
-		Vector3(-9.5, 0.0, -1.6),
-		Vector3(-6.2, 0.0, 1.5),
-		Vector3(-3.6, 0.0, -0.4),
-		Vector3(5.2, 0.0, -1.4),
-		Vector3(8.4, 0.0, 1.4),
+		Vector3(-12.2, 0.0, -2.0),
+		Vector3(-8.0, 0.0, 2.0),
+		Vector3(-4.6, 0.0, -0.5),
+		Vector3(6.8, 0.0, -1.8),
+		Vector3(10.8, 0.0, 1.8),
 	]
 	for i: int in range(GameData.HERO_IDS.size()):
 		var hid: String = String(GameData.HERO_IDS[i])
 		var node: Node3D = ModelFactory.create_hero_node(hid, 1 if i % 2 == 0 else 2)
 		node.position = poses[i]
+		node.scale = Vector3.ONE * 1.18
 		_showcase_root.add_child(node)
 		_showcase_heroes.append({"node": node, "hero_id": hid, "phase": float(i) * 1.3})
 
@@ -526,8 +545,8 @@ func _dispatch_player_inputs(dt: float) -> void:
 			InteractionSystemRef.do_throw(ctx, p1)
 		if _keys_just_pressed.get(KEY_E, false):
 			InteractionSystemRef.do_interact(ctx, p1)
-		if _keys_just_pressed.get(KEY_Q, false):
-			HeroSystemRef.do_hero_active(ctx, p1)
+		if _keys_down.get(KEY_Q, false):
+			HeroSystemRef.do_hero_basic(ctx, p1)
 		if _keys_just_pressed.get(KEY_R, false):
 			HeroSystemRef.do_hero_ult(ctx, p1)
 
@@ -543,8 +562,8 @@ func _dispatch_player_inputs(dt: float) -> void:
 			InteractionSystemRef.do_throw(ctx, p2)
 		if _keys_just_pressed.get(KEY_J, false) or _keys_just_pressed.get(KEY_KP_3, false):
 			InteractionSystemRef.do_interact(ctx, p2)
-		if _keys_just_pressed.get(KEY_U, false) or _keys_just_pressed.get(KEY_KP_0, false):
-			HeroSystemRef.do_hero_active(ctx, p2)
+		if _keys_down.get(KEY_U, false) or _keys_down.get(KEY_KP_0, false):
+			HeroSystemRef.do_hero_basic(ctx, p2)
 		if _keys_just_pressed.get(KEY_O, false) or _keys_just_pressed.get(KEY_KP_PERIOD, false):
 			HeroSystemRef.do_hero_ult(ctx, p2)
 
@@ -603,12 +622,16 @@ func _sync_play_scene(dt: float) -> void:
 			else "%s %dG" % [String(meta["short"]), cost]
 		)
 
-	# Heroes
+	# Heroes (with smooth bridge ramp elevation & glowing 3D interaction focus rings!)
 	var max_aw: float = 16.0 + float(GameData.get_skill_lv("koala", "caffeine")) * 4.0
-	for p_v: Variant in st["players"]:
-		var p: Dictionary = p_v as Dictionary
+	var players_arr: Array = st["players"]
+	for p_idx: int in range(players_arr.size()):
+		var p: Dictionary = players_arr[p_idx] as Dictionary
 		var p_node: Node3D = p["node"] as Node3D
-		p_node.position = Vector3(float(p["x"]), 0.0, float(p["z"]))
+		var px: float = float(p["x"])
+		var pz: float = float(p["z"])
+		var py: float = NavigationSystemRef.get_surface_y(st, px, pz, p)
+		p_node.position = Vector3(px, py, pz)
 		p_node.scale = Vector3.ONE * 1.18
 		p["sleeping"] = float(p["sleep_timer"]) > 0.0
 		p["drowsy"] = clampf(float(p["awake_timer"]) / maxf(1.0, max_aw), 0.0, 1.0) if String(p["hero_id"]) == "koala" else 0.0
@@ -618,20 +641,40 @@ func _sync_play_scene(dt: float) -> void:
 		p["coop_carry"] = (p["holding"] is Dictionary and String((p["holding"] as Dictionary).get("type", "")) == "heavy_coop")
 		ModelFactory.animate_hero(p["node"], p, dt, t)
 
+		if p_idx < _focus_rings.size():
+			var fr: Node3D = _focus_rings[p_idx]
+			var focus: Dictionary = InteractionSystemRef.find_focus_target(st, p)
+			if focus.is_empty() or float(p["sleep_timer"]) > 0.0:
+				fr.visible = false
+			else:
+				var fpos: Vector3 = focus["pos"]
+				var frad: float = maxf(0.65, float(focus.get("radius", 1.0)))
+				var fsurf: float = NavigationSystemRef.get_surface_y(st, fpos.x, fpos.z)
+				var pulse: float = 1.0 + sin(_ui_clock * 7.5 + float(p_idx)) * 0.08
+				fr.visible = true
+				fr.position = Vector3(fpos.x, fsurf + 0.05, fpos.z)
+				fr.scale = Vector3(frad * pulse, 1.0, frad * pulse)
+				fr.rotation.y = _ui_clock * 1.6
+	for rem_idx: int in range(players_arr.size(), _focus_rings.size()):
+		_focus_rings[rem_idx].visible = false
+
 	# Critter Turrets
 	var heavy_wait: Variant = st["coop"]["heavy_waiting"]
 	for c_v: Variant in st["critters"]:
 		var c: Dictionary = c_v as Dictionary
-		var yoff: float = 0.95 if String(c["carried_by"]) != "" else (1.35 if String(c["stolen_by"]) != "" else 0.0)
+		var cx: float = float(c["x"])
+		var cz: float = float(c["z"])
+		var csurf: float = NavigationSystemRef.get_surface_y(st, cx, cz)
+		var yoff: float = (0.95 + csurf) if String(c["carried_by"]) != "" else ((1.35 + csurf) if String(c["stolen_by"]) != "" else csurf)
 		var c_node: Node3D = c["node"] as Node3D
-		c_node.position = Vector3(float(c["x"]), yoff, float(c["z"]))
+		c_node.position = Vector3(cx, yoff, cz)
 		c_node.scale = Vector3.ONE * 1.14
 		var ucost: int = TurretSystemRef.get_upgrade_cost(st, c)
 		var show_upg: int = 0
 		if ucost > 0 and int(st["gold"]) >= ucost:
 			for pl_v: Variant in st["players"]:
 				var pl: Dictionary = pl_v as Dictionary
-				if Vector2(float(pl["x"]), float(pl["z"])).distance_to(Vector2(float(c["x"]), float(c["z"]))) < 2.6:
+				if Vector2(float(pl["x"]), float(pl["z"])).distance_to(Vector2(cx, cz)) < 2.6:
 					show_upg = ucost
 					break
 		c["frozen"] = float(c["frozen_timer"]) > 0.0
@@ -645,10 +688,13 @@ func _sync_play_scene(dt: float) -> void:
 		c["needs_coop"] = (heavy_wait is Dictionary and (heavy_wait as Dictionary)["critter"] == c)
 		ModelFactory.animate_critter(c["node"], c, dt, t, show_upg)
 
-	# Enemies & Bosses
+	# Enemies & Bosses (with smooth bridge deck elevation!)
 	for e_v: Variant in st["enemies"]:
 		var e: Dictionary = e_v as Dictionary
-		(e["node"] as Node3D).position = Vector3(float(e["x"]), 0.0, float(e["z"]))
+		var ex: float = float(e["x"])
+		var ez: float = float(e["z"])
+		var ey: float = NavigationSystemRef.get_surface_y(st, ex, ez)
+		(e["node"] as Node3D).position = Vector3(ex, ey, ez)
 		e["fx"] = float(e["dx"])
 		e["fz"] = float(e["dz"])
 		e["stun_t"] = float(e["stun_timer"])

@@ -40,16 +40,8 @@ static func is_walkable(state: Dictionary, x: float, z: float, player: Dictionar
 	var bridges: Array = state.get("bridges", [])
 	for b_v in bridges:
 		var b: Dictionary = b_v
-		if bool(b.get("broken", false)):
-			continue
-		if String(b.get("dir", "h")) == "v":
-			if x >= float(b.get("min_x", 0.0)) + 0.12 and x <= float(b.get("max_x", 0.0)) - 0.12 \
-			and z >= float(b.get("min_z", 0.0)) - 0.5 and z <= float(b.get("max_z", 0.0)) + 0.5:
-				return true
-		else:
-			if x >= float(b.get("min_x", 0.0)) - 0.5 and x <= float(b.get("max_x", 0.0)) + 0.5 \
-			and z >= float(b.get("min_z", 0.0)) + 0.12 and z <= float(b.get("max_z", 0.0)) - 0.12:
-				return true
+		if _is_on_intact_bridge(b, x, z):
+			return true
 
 	if not player.is_empty():
 		var hero_id: String = String(player.get("hero_id", ""))
@@ -66,6 +58,34 @@ static func is_walkable(state: Dictionary, x: float, z: float, player: Dictionar
 					return true
 
 	return false
+
+
+## Returns the grounded world Y elevation at (x, z) for smooth bridge ramps, swimming, or island turf.
+static func get_surface_y(state: Dictionary, x: float, z: float, player: Dictionary = {}) -> float:
+	var bridges: Array = state.get("bridges", [])
+	var ramp_len: float = 0.75
+	var deck_height: float = 0.10
+	for b_v in bridges:
+		var b: Dictionary = b_v
+		if not _is_on_intact_bridge(b, x, z):
+			continue
+		if String(b.get("dir", "h")) == "v":
+			var start_z: float = float(b.get("min_z", 0.0)) - 0.35
+			var end_z: float = float(b.get("max_z", 0.0)) + 0.35
+			var d_end: float = minf(z - start_z, end_z - z)
+			return deck_height * smoothstep(0.0, ramp_len, d_end)
+		else:
+			var start_x: float = float(b.get("min_x", 0.0)) - 0.35
+			var end_x: float = float(b.get("max_x", 0.0)) + 0.35
+			var d_end: float = minf(x - start_x, end_x - x)
+			return deck_height * smoothstep(0.0, ramp_len, d_end)
+
+	if not player.is_empty():
+		var is_swimming: bool = bool(player.get("swimming", false)) or String(player.get("hero_id", "")) == "platypus"
+		if is_swimming and is_in_chasm(state, x, z):
+			return -0.22
+
+	return 0.0
 
 
 ## Projects (x, z) onto the nearest walkable island rectangle with inset margin `pad`.
@@ -86,3 +106,15 @@ static func clamp_to_nearest_island(state: Dictionary, x: float, z: float, pad: 
 			best_d = d
 			best = Vector2(cx, cz)
 	return best
+
+
+# === PRIVATE HELPERS ===
+
+static func _is_on_intact_bridge(b: Dictionary, x: float, z: float) -> bool:
+	if bool(b.get("broken", false)):
+		return false
+	if String(b.get("dir", "h")) == "v":
+		return x >= float(b.get("min_x", 0.0)) + 0.32 and x <= float(b.get("max_x", 0.0)) - 0.32 \
+		and z >= float(b.get("min_z", 0.0)) - 0.35 and z <= float(b.get("max_z", 0.0)) + 0.35
+	return x >= float(b.get("min_x", 0.0)) - 0.35 and x <= float(b.get("max_x", 0.0)) + 0.35 \
+	and z >= float(b.get("min_z", 0.0)) + 0.32 and z <= float(b.get("max_z", 0.0)) - 0.32

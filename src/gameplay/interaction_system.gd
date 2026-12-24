@@ -174,61 +174,92 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 	var stations: Array = stage.get("stations", [])
 
 	# 2. Ring Twin Co-op Bell Tower
+	var best_bell: Dictionary = {}
+	var best_bell_sc: float = 1e9
 	for st_v in stations:
 		var st_def: Dictionary = st_v
 		if String(st_def.get("type", "")) == "bell":
 			var sp: Vector3 = st_def["pos"]
-			if p_pos.distance_to(Vector2(sp.x, sp.z)) < 2.5:
-				var side: String = "left" if String(st_def.get("id", "")).ends_with("_l") else "right"
-				CoopSystemRef.try_ring_bell(ctx, p, side, sp)
-				return
+			var sp2: Vector2 = Vector2(sp.x, sp.z)
+			if p_pos.distance_to(sp2) < 2.5:
+				var sc: float = _facing_score(p, sp2)
+				if sc < best_bell_sc:
+					best_bell_sc = sc
+					best_bell = st_def
+	if not best_bell.is_empty():
+		var sp: Vector3 = best_bell["pos"]
+		var side: String = "left" if String(best_bell.get("id", "")).ends_with("_l") else "right"
+		CoopSystemRef.try_ring_bell(ctx, p, side, sp)
+		return
 
 	# 3. Pull Ultimate Lever
+	var best_lever: Dictionary = {}
+	var best_lever_sc: float = 1e9
 	for st_v in stations:
 		var st_def: Dictionary = st_v
 		if String(st_def.get("type", "")) == "lever":
 			var sp: Vector3 = st_def["pos"]
-			if p_pos.distance_to(Vector2(sp.x, sp.z)) < 2.3:
-				if float(state.get("ult_energy", 0.0)) >= 100.0:
-					SoundFX.play("bell")
-					var is_l: bool = String(st_def.get("id", "")).ends_with("_l")
-					if is_l:
-						state["lever_left_timer"] = 3.8
-						if bool(state.get("is_solo", false)):
-							state["lever_right_timer"] = 3.8
-					else:
-						state["lever_right_timer"] = 3.8
-						if bool(state.get("is_solo", false)):
-							state["lever_left_timer"] = 3.8
-					if float(state.get("lever_left_timer", 0.0)) > 0.0 and float(state.get("lever_right_timer", 0.0)) > 0.0:
-						CoopSystemRef.trigger_dragon_sneeze(ctx)
-					else:
-						ctx.add_floater(sp.x, sp.z, "🔴 闸杆拉下! 队友快拉另一侧!", Color(1.0, 0.85, 0.35), 16)
-				else:
-					ctx.add_floater(sp.x, sp.z, "喷嚏充能 %d%% / 100%%" % int(state.get("ult_energy", 0.0)), Color(0.88, 0.80, 1.0), 14)
-				return
+			var sp2: Vector2 = Vector2(sp.x, sp.z)
+			if p_pos.distance_to(sp2) < 2.3:
+				var sc: float = _facing_score(p, sp2)
+				if sc < best_lever_sc:
+					best_lever_sc = sc
+					best_lever = st_def
+	if not best_lever.is_empty():
+		var sp: Vector3 = best_lever["pos"]
+		if float(state.get("ult_energy", 0.0)) >= 100.0:
+			SoundFX.play("bell")
+			var is_l: bool = String(best_lever.get("id", "")).ends_with("_l")
+			if is_l:
+				state["lever_left_timer"] = 3.8
+				if bool(state.get("is_solo", false)):
+					state["lever_right_timer"] = 3.8
+			else:
+				state["lever_right_timer"] = 3.8
+				if bool(state.get("is_solo", false)):
+					state["lever_left_timer"] = 3.8
+			if float(state.get("lever_left_timer", 0.0)) > 0.0 and float(state.get("lever_right_timer", 0.0)) > 0.0:
+				CoopSystemRef.trigger_dragon_sneeze(ctx)
+			else:
+				ctx.add_floater(sp.x, sp.z, "🔴 闸杆拉下! 队友快拉另一侧!", Color(1.0, 0.85, 0.35), 16)
+		else:
+			ctx.add_floater(sp.x, sp.z, "喷嚏充能 %d%% / 100%%" % int(state.get("ult_energy", 0.0)), Color(0.88, 0.80, 1.0), 14)
+		return
 
 	# 4. Smash Ice on critters & woks
 	var critters: Array = state.get("critters", [])
+	var best_fc: Dictionary = {}
+	var best_fc_sc: float = 1e9
 	for c_v in critters:
 		var c: Dictionary = c_v
-		var cx: float = float(c.get("x", 0.0))
-		var cz: float = float(c.get("z", 0.0))
-		if float(c.get("frozen_timer", 0.0)) > 0.0 and p_pos.distance_to(Vector2(cx, cz)) < 2.8:
-			c["frozen_timer"] = 0.0
-			SoundFX.play("bonk")
-			ctx.add_floater(cx, cz, "🔨 砸冰解冻!", Color(0.56, 0.88, 0.96), 16)
-			return
+		var c2: Vector2 = Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))
+		if float(c.get("frozen_timer", 0.0)) > 0.0 and p_pos.distance_to(c2) < 2.8:
+			var sc: float = _facing_score(p, c2)
+			if sc < best_fc_sc:
+				best_fc_sc = sc
+				best_fc = c
+	if not best_fc.is_empty():
+		best_fc["frozen_timer"] = 0.0
+		SoundFX.play("bonk")
+		ctx.add_floater(float(best_fc.get("x", 0.0)), float(best_fc.get("z", 0.0)), "🔨 砸冰解冻!", Color(0.56, 0.88, 0.96), 16)
+		return
+
 	var woks: Array = state.get("woks", [])
+	var best_fw: Dictionary = {}
+	var best_fw_sc: float = 1e9
 	for w_v in woks:
 		var w: Dictionary = w_v
-		var wx: float = float(w.get("x", 0.0))
-		var wz: float = float(w.get("z", 0.0))
-		if float(w.get("frozen_timer", 0.0)) > 0.0 and p_pos.distance_to(Vector2(wx, wz)) < 2.4:
-			w["frozen_timer"] = 0.0
-			SoundFX.play("bonk")
-			ctx.add_floater(wx, wz, "🔨 炒锅解冻!", Color(0.56, 0.88, 0.96), 15)
-			return
+		var w2: Vector2 = Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0)))
+		if float(w.get("frozen_timer", 0.0)) > 0.0 and p_pos.distance_to(w2) < 2.4:
+			var sc: float = _facing_score(p, w2)
+			if sc < best_fw_sc:
+				best_fw_sc = sc
+				best_fw = w
+	if not best_fw.is_empty():
+		best_fw["frozen_timer"] = 0.0
+		SoundFX.play("bonk")
+		ctx.add_floater(float(best_fw.get("x", 0.0)), float(best_fw.get("z", 0.0)), "🔨 炒锅解冻!", Color(0.56, 0.88, 0.96), 15)
+		return
 
 	# 5. Repair Broken Bridge
 	var bridges: Array = state.get("bridges", [])
@@ -247,19 +278,26 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 			return
 
 	# 6. Repair Turtle
+	var best_turt: Dictionary = {}
+	var best_turt_sc: float = 1e9
 	for c_v in critters:
 		var c: Dictionary = c_v
-		var cx: float = float(c.get("x", 0.0))
-		var cz: float = float(c.get("z", 0.0))
+		var c2: Vector2 = Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))
 		if String(c.get("kind", "")) == "turtle" and String(c.get("carried_by", "")) == "" \
-		and p_pos.distance_to(Vector2(cx, cz)) < 3.6:
+		and p_pos.distance_to(c2) < 3.6:
 			var max_hp: float = float(c.get("max_hp", 100.0))
 			if bool(c.get("grumpy", false)) or float(c.get("hp", 0.0)) < max_hp * 0.78:
-				c["hp"] = minf(max_hp, float(c.get("hp", 0.0)) + max_hp * 0.45)
-				c["grumpy"] = false
-				SoundFX.play("bell")
-				ctx.add_floater(cx, cz, "🔔 龟壳修好!", Color(0.50, 0.93, 0.60), 15)
-				return
+				var sc: float = _facing_score(p, c2)
+				if sc < best_turt_sc:
+					best_turt_sc = sc
+					best_turt = c
+	if not best_turt.is_empty():
+		var max_hp: float = float(best_turt.get("max_hp", 100.0))
+		best_turt["hp"] = minf(max_hp, float(best_turt.get("hp", 0.0)) + max_hp * 0.45)
+		best_turt["grumpy"] = false
+		SoundFX.play("bell")
+		ctx.add_floater(float(best_turt.get("x", 0.0)), float(best_turt.get("z", 0.0)), "🔔 龟壳修好!", Color(0.50, 0.93, 0.60), 15)
+		return
 
 	# 7. Summoning Altar (4 Runes)
 	if p.get("holding", null) == null and _try_summon_at_altar(ctx, p, p_pos):
@@ -270,15 +308,302 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 		return
 
 	# 9. Fan Wok
+	var best_fan: Dictionary = {}
+	var best_fan_sc: float = 1e9
 	for w_v in woks:
 		var w: Dictionary = w_v
-		var wx: float = float(w.get("x", 0.0))
-		var wz: float = float(w.get("z", 0.0))
+		var w2: Vector2 = Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0)))
 		if String(w.get("item", "")) == "raw_chili" and not bool(w.get("on_fire", false)) \
-		and p_pos.distance_to(Vector2(wx, wz)) < 2.3:
-			w["progress"] = minf(1.0, float(w.get("progress", 0.0)) + 0.35)
-			SoundFX.play("sizzle")
-			return
+		and p_pos.distance_to(w2) < 2.3:
+			var sc: float = _facing_score(p, w2)
+			if sc < best_fan_sc:
+				best_fan_sc = sc
+				best_fan = w
+	if not best_fan.is_empty():
+		best_fan["progress"] = minf(1.0, float(best_fan.get("progress", 0.0)) + 0.35)
+		SoundFX.play("sizzle")
+		return
+
+
+## Returns the nearest facing-biased valid interactable target under reach for glowing Nintendo focus rings.
+## Returns {"pos": Vector3, "radius": float, "label": String} or {} when nothing is in reach.
+static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
+	if float(p.get("stun_timer", 0.0)) > 0.0 or float(p.get("sleep_timer", 0.0)) > 0.0 \
+	or int(p.get("carried_by_teammate", 0)) > 0 or p.get("launch_fly", null) != null:
+		return {}
+
+	var px: float = float(p.get("x", 0.0))
+	var pz: float = float(p.get("z", 0.0))
+	var p_pos: Vector2 = Vector2(px, pz)
+	var stage: Dictionary = state.get("stage", {})
+	var critters: Array = state.get("critters", [])
+	var woks: Array = state.get("woks", [])
+	var holding_v: Variant = p.get("holding", null)
+
+	# Case 1: Holding a critter (1P light or 2P heavy) -> highlight best unoccupied placement pad
+	if holding_v is Dictionary:
+		var holding: Dictionary = holding_v
+		var hold_type: String = String(holding.get("type", ""))
+		if hold_type == "critter" or hold_type == "heavy_coop":
+			var c: Dictionary = holding["ref"]
+			var is_turtle: bool = String(c.get("kind", "")) == "turtle"
+			var pads: Array = stage.get("road_pads", []) if is_turtle else stage.get("turret_pads", [])
+			var reach: float = 3.8 if is_turtle else (3.2 if hold_type == "heavy_coop" else 2.7)
+			var best_pad: Dictionary = {}
+			var best_sc: float = 1e9
+			for pad_v in pads:
+				var pad: Dictionary = pad_v
+				var pad_id: String = String(pad.get("id", ""))
+				var occ: bool = false
+				for o_v in critters:
+					var o: Dictionary = o_v
+					if o != c and String(o.get("pad_id", "")) == pad_id:
+						occ = true
+						break
+				if occ:
+					continue
+				var pv: Vector3 = pad["pos"]
+				var pv2: Vector2 = Vector2(pv.x, pv.z)
+				if p_pos.distance_to(pv2) < reach:
+					var sc: float = _facing_score(p, pv2)
+					if sc < best_sc:
+						best_sc = sc
+						best_pad = pad
+			if not best_pad.is_empty():
+				var pv: Vector3 = best_pad["pos"]
+				var py: float = NavigationSystemRef.get_surface_y(state, pv.x, pv.z)
+				return {
+					"pos": Vector3(pv.x, py, pv.z),
+					"radius": 1.18,
+					"label": "放置石龟" if is_turtle else "放置塔位",
+				}
+			return {}
+
+		# Case 2: Holding an ingredient / item -> highlight matching wok, fire/overheat, or hungry critter
+		if hold_type == "item":
+			var kind: String = String(holding.get("kind", ""))
+			var best_cand: Dictionary = {}
+			var best_sc: float = 1e9
+
+			if kind == "raw_chili":
+				for w_v in woks:
+					var w: Dictionary = w_v
+					var w2: Vector2 = Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0)))
+					if String(w.get("item", "")) == "" and not bool(w.get("on_fire", false)) \
+					and float(w.get("frozen_timer", 0.0)) <= 0.0 and p_pos.distance_to(w2) < 2.2:
+						var sc: float = _facing_score(p, w2) - 0.35
+						if sc < best_sc:
+							best_sc = sc
+							best_cand = _make_focus(state, w2.x, w2.y, 1.0, "下锅爆炒")
+
+			if kind == "ice_water":
+				var splash_r: float = float((state.get("mods", {}) as Dictionary).get("splash_radius", 3.5))
+				for c_v in critters:
+					var c: Dictionary = c_v
+					var c2: Vector2 = Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))
+					var is_dragon: bool = String(c.get("kind", "")) == "dragon"
+					if p_pos.distance_to(c2) <= splash_r and (
+						bool(c.get("on_fire", false))
+						or (is_dragon and (bool(c.get("overheated", false)) or float(c.get("heat", 0.0)) > 0.0))
+					):
+						var sc: float = _facing_score(p, c2) - 0.45
+						if sc < best_sc:
+							best_sc = sc
+							best_cand = _make_focus(state, c2.x, c2.y, 1.12, "💧 冰水降温")
+				for w_v in woks:
+					var w: Dictionary = w_v
+					var w2: Vector2 = Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0)))
+					if bool(w.get("on_fire", false)) and p_pos.distance_to(w2) <= splash_r:
+						var sc: float = _facing_score(p, w2) - 0.45
+						if sc < best_sc:
+							best_sc = sc
+							best_cand = _make_focus(state, w2.x, w2.y, 1.05, "💧 炒锅灭火")
+
+			var is_combo: bool = (kind == "combo_core")
+			var fx_p: float = px + float(p.get("fx", 1.0)) * 0.9
+			var fz_p: float = pz + float(p.get("fz", 0.0)) * 0.9
+			var feed_origin: Vector2 = Vector2(fx_p, fz_p)
+			for c_v in critters:
+				var c: Dictionary = c_v
+				if String(c.get("carried_by", "")) != "" or String(c.get("stolen_by", "")) != "" \
+				or float(c.get("frozen_timer", 0.0)) > 0.0:
+					continue
+				var ck: String = String(c.get("kind", ""))
+				if ck == "turtle" and not is_combo:
+					continue
+				if not is_combo and ck == "dragon" and (
+					kind == "raw_berry" or bool(c.get("overheated", false)) or bool(c.get("on_fire", false))
+				):
+					continue
+				if not is_combo and (ck == "frog" or ck == "greedfrog") and kind == "ice_water":
+					continue
+				if not is_combo and TurretSystemRef.is_critter_loaded(c):
+					continue
+				var c2: Vector2 = Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))
+				if feed_origin.distance_to(c2) < 2.7 or p_pos.distance_to(c2) < 2.6:
+					var sc: float = _facing_score(p, c2)
+					if sc < best_sc:
+						best_sc = sc
+						best_cand = _make_focus(
+							state,
+							c2.x,
+							c2.y,
+							1.08,
+							"🌟 合体超载" if is_combo else "投喂装弹"
+						)
+
+			return best_cand
+
+		return {}
+
+	# Case 3: Empty hands -> score all valid interactables & pickups in reach with facing bias
+	var best_res: Dictionary = {}
+	var best_score: float = 1e9
+
+	# Sleeping teammate Koala
+	var players: Array = state.get("players", [])
+	for mate_v in players:
+		var mate: Dictionary = mate_v
+		if mate != p and float(mate.get("sleep_timer", 0.0)) > 0.0:
+			var m2: Vector2 = Vector2(float(mate.get("x", 0.0)), float(mate.get("z", 0.0)))
+			if p_pos.distance_to(m2) < 2.6:
+				var sc: float = _facing_score(p, m2) - 0.70
+				if sc < best_score:
+					best_score = sc
+					best_res = _make_focus(state, m2.x, m2.y, 1.05, "⚡ 拍醒考拉")
+
+	# Broken bridges
+	var bridges: Array = state.get("bridges", [])
+	for b_v in bridges:
+		var b: Dictionary = b_v
+		if bool(b.get("broken", false)):
+			var bcx: float = (float(b.get("min_x", 0.0)) + float(b.get("max_x", 0.0))) * 0.5
+			var bcz: float = (float(b.get("min_z", 0.0)) + float(b.get("max_z", 0.0))) * 0.5
+			var b2: Vector2 = Vector2(bcx, bcz)
+			if p_pos.distance_to(b2) < 3.8:
+				var sc: float = _facing_score(p, b2) - 0.65
+				if sc < best_score:
+					best_score = sc
+					best_res = _make_focus(state, bcx, bcz, 1.45, "🔧 抢修木桥")
+
+	# Woks (frozen / ready to pick / cooking fan)
+	for w_v in woks:
+		var w: Dictionary = w_v
+		var w2: Vector2 = Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0)))
+		var d: float = p_pos.distance_to(w2)
+		if float(w.get("frozen_timer", 0.0)) > 0.0 and d < 2.4:
+			var sc: float = _facing_score(p, w2) - 0.55
+			if sc < best_score:
+				best_score = sc
+				best_res = _make_focus(state, w2.x, w2.y, 1.0, "🔨 砸冰解冻")
+		elif String(w.get("item", "")) == "fried_chili" and d < 2.2:
+			var sc: float = _facing_score(p, w2) - 0.40
+			if sc < best_score:
+				best_score = sc
+				best_res = _make_focus(state, w2.x, w2.y, 1.0, "🌶 端出爆炒")
+		elif String(w.get("item", "")) == "raw_chili" and not bool(w.get("on_fire", false)) and d < 2.3:
+			var sc: float = _facing_score(p, w2) + 0.10
+			if sc < best_score:
+				best_score = sc
+				best_res = _make_focus(state, w2.x, w2.y, 0.95, "🔥 扇风加速")
+
+	# Loose ground items
+	var loose_items: Array = state.get("loose_items", [])
+	for it_v in loose_items:
+		var it: Dictionary = it_v
+		var i2: Vector2 = Vector2(float(it.get("x", 0.0)), float(it.get("z", 0.0)))
+		if p_pos.distance_to(i2) < 2.1:
+			var is_relay: bool = int(it.get("relay_owner", 0)) > 0 \
+				and int(it.get("relay_owner", 0)) != int(p.get("id", 0)) \
+				and float(it.get("relay_timer", 0.0)) > 0.0
+			var sc: float = _facing_score(p, i2) - (0.45 if is_relay else 0.15)
+			if sc < best_score:
+				best_score = sc
+				best_res = _make_focus(state, i2.x, i2.y, 0.72, "🌟 接力拾取" if is_relay else "拾取食材")
+
+	# Stations (crates, water well, bell, lever)
+	var stations: Array = stage.get("stations", [])
+	for st_v in stations:
+		var st_def: Dictionary = st_v
+		var stype: String = String(st_def.get("type", ""))
+		var sp: Vector3 = st_def["pos"]
+		var sp2: Vector2 = Vector2(sp.x, sp.z)
+		var d: float = p_pos.distance_to(sp2)
+		if stype in ["berry_box", "chili_box", "water_well"] and d < 2.3:
+			var sc: float = _facing_score(p, sp2)
+			if sc < best_score:
+				best_score = sc
+				best_res = _make_focus(state, sp.x, sp.z, 1.05, String(st_def.get("label", stype)))
+		elif stype == "bell" and d < 2.5:
+			var sc: float = _facing_score(p, sp2) - 0.25
+			if sc < best_score:
+				best_score = sc
+				best_res = _make_focus(state, sp.x, sp.z, 1.10, "🔔 敲响共鸣铃")
+		elif stype == "lever" and d < 2.3:
+			var ult_ready: bool = float(state.get("ult_energy", 0.0)) >= 100.0
+			var sc: float = _facing_score(p, sp2) - (0.55 if ult_ready else 0.0)
+			if sc < best_score:
+				best_score = sc
+				best_res = _make_focus(
+					state,
+					sp.x,
+					sp.z,
+					1.05,
+					"🔴 拉闸放龙息!" if ult_ready else String(st_def.get("label", "龙息闸杆"))
+				)
+
+	# Altar slots
+	var slots: Array = stage.get("altar_slots", [])
+	var deck: Array = state.get("deck", [])
+	for i in range(mini(slots.size(), deck.size())):
+		var sp: Vector3 = slots[i]
+		var sp2: Vector2 = Vector2(sp.x, sp.z)
+		if p_pos.distance_to(sp2) < 1.95:
+			var kind: String = String(deck[i])
+			var meta: Dictionary = GameData.get_critter(kind)
+			var cost: int = TurretSystemRef.get_summon_cost(state, kind)
+			var lbl: String = (
+				"%s已满" % String(meta.get("short", kind))
+				if cost < 0
+				else "召唤%s(%dG)" % [String(meta.get("short", kind)), cost]
+			)
+			var sc: float = _facing_score(p, sp2)
+			if sc < best_score:
+				best_score = sc
+				best_res = _make_focus(state, sp.x, sp.z, 0.92, lbl)
+
+	# Critters (frozen / repair turtle / upgrade / lift)
+	for c_v in critters:
+		var c: Dictionary = c_v
+		if String(c.get("carried_by", "")) != "" or String(c.get("stolen_by", "")) != "":
+			continue
+		var ck: String = String(c.get("kind", ""))
+		var c2: Vector2 = Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))
+		var d: float = p_pos.distance_to(c2)
+		var reach: float = 3.5 if ck == "turtle" else 2.5
+		if d >= reach:
+			continue
+		var lbl: String = "抱起魔兽"
+		var bonus: float = 0.0
+		if float(c.get("frozen_timer", 0.0)) > 0.0:
+			lbl = "🔨 砸冰解冻"
+			bonus = -0.60
+		elif ck == "turtle" and (bool(c.get("grumpy", false)) or float(c.get("hp", 0.0)) < float(c.get("max_hp", 100.0)) * 0.78):
+			lbl = "🔔 修补石龟"
+			bonus = -0.45
+		else:
+			var ucost: int = TurretSystemRef.get_upgrade_cost(state, c)
+			if ucost > 0 and int(state.get("gold", 0)) >= ucost:
+				lbl = "👑 升级(%dG)" % ucost
+				bonus = -0.20
+			elif bool(c.get("is_heavy", false)) and not bool(state.get("is_solo", false)):
+				lbl = "🤝 双人合抬"
+		var sc: float = _facing_score(p, c2) + bonus
+		if sc < best_score:
+			best_score = sc
+			best_res = _make_focus(state, c2.x, c2.y, 1.08, lbl)
+
+	return best_res
 
 
 ## Splashes ice water at (x, z), cooling dragons and extinguishing burning critters/woks.
@@ -428,6 +753,30 @@ static func update_world_items(ctx: MatchContextRef, dt: float) -> void:
 
 # === PRIVATE HELPERS ===
 
+static func _facing_score(p: Dictionary, target_pos: Vector2) -> float:
+	var p_pos: Vector2 = Vector2(float(p.get("x", 0.0)), float(p.get("z", 0.0)))
+	var delta: Vector2 = target_pos - p_pos
+	var dist: float = delta.length()
+	if dist < 0.001:
+		return -0.55
+	var facing: Vector2 = Vector2(float(p.get("fx", 1.0)), float(p.get("fz", 0.0)))
+	if facing.length_squared() < 0.0001:
+		facing = Vector2(1.0, 0.0)
+	else:
+		facing = facing.normalized()
+	var dir_to_target: Vector2 = delta / dist
+	return dist - facing.dot(dir_to_target) * 0.55
+
+
+static func _make_focus(state: Dictionary, x: float, z: float, radius: float, label: String) -> Dictionary:
+	var sy: float = NavigationSystemRef.get_surface_y(state, x, z)
+	return {
+		"pos": Vector3(x, sy, z),
+		"radius": radius,
+		"label": label,
+	}
+
+
 static func _try_rabbit_dup(ctx: MatchContextRef, p: Dictionary, kind: String) -> void:
 	if String(p.get("hero_id", "")) != "rabbit":
 		return
@@ -456,30 +805,39 @@ static func _pick_from_world(ctx: MatchContextRef, p: Dictionary) -> void:
 	var pz: float = float(p.get("z", 0.0))
 	var p_pos: Vector2 = Vector2(px, pz)
 
-	# 1. Cooked Wok
+	# 1. Cooked Wok (facing-biased)
 	var woks: Array = state.get("woks", [])
+	var best_wok: Dictionary = {}
+	var best_wok_sc: float = 1e9
 	for w_v in woks:
 		var w: Dictionary = w_v
-		if String(w.get("item", "")) == "fried_chili" \
-		and p_pos.distance_to(Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0)))) < 2.2:
-			p["holding"] = {"type": "item", "kind": "fried_chili"}
-			w["item"] = ""
-			w["progress"] = 0.0
-			SoundFX.play("pick")
-			ctx.sync_player_hold_visual(p)
-			_try_rabbit_dup(ctx, p, "fried_chili")
-			return
+		var w2: Vector2 = Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0)))
+		if String(w.get("item", "")) == "fried_chili" and p_pos.distance_to(w2) < 2.2:
+			var sc: float = _facing_score(p, w2)
+			if sc < best_wok_sc:
+				best_wok_sc = sc
+				best_wok = w
+	if not best_wok.is_empty():
+		p["holding"] = {"type": "item", "kind": "fried_chili"}
+		best_wok["item"] = ""
+		best_wok["progress"] = 0.0
+		SoundFX.play("pick")
+		ctx.sync_player_hold_visual(p)
+		_try_rabbit_dup(ctx, p, "fried_chili")
+		return
 
-	# 2. Ground item (with 1.8s Relay Catch Combo Core!)
+	# 2. Ground item (facing-biased, with 1.8s Relay Catch Combo Core!)
 	var best_it: Dictionary = {}
-	var best_d: float = 2.1
+	var best_it_sc: float = 1e9
 	var loose_items: Array = state.get("loose_items", [])
 	for it_v in loose_items:
 		var it: Dictionary = it_v
-		var d: float = p_pos.distance_to(Vector2(float(it.get("x", 0.0)), float(it.get("z", 0.0))))
-		if d < best_d:
-			best_d = d
-			best_it = it
+		var i2: Vector2 = Vector2(float(it.get("x", 0.0)), float(it.get("z", 0.0)))
+		if p_pos.distance_to(i2) < 2.1:
+			var sc: float = _facing_score(p, i2)
+			if sc < best_it_sc:
+				best_it_sc = sc
+				best_it = it
 	if not best_it.is_empty():
 		var kind: String = String(best_it.get("kind", ""))
 		var relay_owner: int = int(best_it.get("relay_owner", 0))
@@ -492,38 +850,49 @@ static func _pick_from_world(ctx: MatchContextRef, p: Dictionary) -> void:
 		ctx.sync_player_hold_visual(p)
 		return
 
-	# 3. Dispenser Crate / Ice Well
+	# 3. Dispenser Crate / Ice Well (facing-biased)
 	var stage: Dictionary = state.get("stage", {})
 	var stations: Array = stage.get("stations", [])
+	var best_st: Dictionary = {}
+	var best_st_sc: float = 1e9
 	for st_v in stations:
 		var st_def: Dictionary = st_v
 		var stype: String = String(st_def.get("type", ""))
 		if stype in ["berry_box", "chili_box", "water_well"]:
 			var sp: Vector3 = st_def["pos"]
-			if p_pos.distance_to(Vector2(sp.x, sp.z)) < 2.3:
-				var gives: String = "raw_berry" if stype == "berry_box" else (
-					"raw_chili" if stype == "chili_box" else "ice_water"
-				)
-				p["holding"] = {"type": "item", "kind": gives}
-				SoundFX.play("pick")
-				ctx.sync_player_hold_visual(p)
-				if gives != "ice_water":
-					_try_rabbit_dup(ctx, p, gives)
-				return
+			var sp2: Vector2 = Vector2(sp.x, sp.z)
+			if p_pos.distance_to(sp2) < 2.3:
+				var sc: float = _facing_score(p, sp2)
+				if sc < best_st_sc:
+					best_st_sc = sc
+					best_st = st_def
+	if not best_st.is_empty():
+		var stype: String = String(best_st.get("type", ""))
+		var gives: String = "raw_berry" if stype == "berry_box" else (
+			"raw_chili" if stype == "chili_box" else "ice_water"
+		)
+		p["holding"] = {"type": "item", "kind": gives}
+		SoundFX.play("pick")
+		ctx.sync_player_hold_visual(p)
+		if gives != "ice_water":
+			_try_rabbit_dup(ctx, p, gives)
+		return
 
-	# 4. Critter (Light 1P or Heavy 2P Twin-Lift!)
+	# 4. Critter (facing-biased; Light 1P or Heavy 2P Twin-Lift!)
 	var best_c: Dictionary = {}
-	var best_cd: float = 3.4
+	var best_c_sc: float = 1e9
 	var critters: Array = state.get("critters", [])
 	for c_v in critters:
 		var c: Dictionary = c_v
 		if String(c.get("carried_by", "")) != "" or String(c.get("stolen_by", "")) != "":
 			continue
 		var reach: float = 3.5 if String(c.get("kind", "")) == "turtle" else 2.3
-		var d: float = p_pos.distance_to(Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0))))
-		if d < reach and d < best_cd:
-			best_cd = d
-			best_c = c
+		var c2: Vector2 = Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))
+		if p_pos.distance_to(c2) < reach:
+			var sc: float = _facing_score(p, c2)
+			if sc < best_c_sc:
+				best_c_sc = sc
+				best_c = c
 	if not best_c.is_empty():
 		if bool(best_c.get("is_heavy", false)) and not bool(state.get("is_solo", false)):
 			CoopSystemRef.try_heavy_lift(ctx, p, best_c)
@@ -571,25 +940,31 @@ static func _use_or_drop_held_item(ctx: MatchContextRef, p: Dictionary, kind: St
 	if kind == "raw_chili":
 		var p_pos: Vector2 = Vector2(px, pz)
 		var woks: Array = state.get("woks", [])
+		var best_w: Dictionary = {}
+		var best_w_sc: float = 1e9
 		for w_v in woks:
 			var w: Dictionary = w_v
-			var wx: float = float(w.get("x", 0.0))
-			var wz: float = float(w.get("z", 0.0))
+			var w2: Vector2 = Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0)))
 			if String(w.get("item", "")) == "" and not bool(w.get("on_fire", false)) \
-			and float(w.get("frozen_timer", 0.0)) <= 0.0 and p_pos.distance_to(Vector2(wx, wz)) < 2.2:
-				w["item"] = "raw_chili"
-				w["progress"] = 0.0
-				w["cook_boost"] = (
-					1.35 + GameData.get_skill_value("koala", "slowcook", 0.0)
-					if String(p.get("hero_id", "")) == "koala"
-					else 1.0
-				)
-				p["holding"] = null
-				ctx.sync_player_hold_visual(p)
-				SoundFX.play("sizzle")
-				ctx.add_floater(wx, wz, "🔥 下锅爆炒!", Color(1.0, 0.62, 0.16), 14)
-				_pop_pouch(ctx, p)
-				return
+			and float(w.get("frozen_timer", 0.0)) <= 0.0 and p_pos.distance_to(w2) < 2.2:
+				var sc: float = _facing_score(p, w2)
+				if sc < best_w_sc:
+					best_w_sc = sc
+					best_w = w
+		if not best_w.is_empty():
+			best_w["item"] = "raw_chili"
+			best_w["progress"] = 0.0
+			best_w["cook_boost"] = (
+				1.35 + GameData.get_skill_value("koala", "slowcook", 0.0)
+				if String(p.get("hero_id", "")) == "koala"
+				else 1.0
+			)
+			p["holding"] = null
+			ctx.sync_player_hold_visual(p)
+			SoundFX.play("sizzle")
+			ctx.add_floater(float(best_w.get("x", 0.0)), float(best_w.get("z", 0.0)), "🔥 下锅爆炒!", Color(1.0, 0.62, 0.16), 14)
+			_pop_pouch(ctx, p)
+			return
 
 	var fres: int = TurretSystemRef.try_feed_nearby(ctx, fx_p, fz_p, kind, 2.7, p)
 	if fres == 1:
@@ -614,7 +989,7 @@ static func _place_held_critter(ctx: MatchContextRef, p: Dictionary, c: Dictiona
 	var pads: Array = stage["road_pads"] if is_turtle else stage["turret_pads"]
 	var reach: float = 3.8 if is_turtle else 2.7
 	var best_pad: Dictionary = {}
-	var best_d: float = reach
+	var best_sc: float = 1e9
 	var p_pos: Vector2 = Vector2(float(p.get("x", 0.0)), float(p.get("z", 0.0)))
 	var critters: Array = state.get("critters", [])
 
@@ -630,10 +1005,12 @@ static func _place_held_critter(ctx: MatchContextRef, p: Dictionary, c: Dictiona
 		if occ:
 			continue
 		var pv: Vector3 = pad["pos"]
-		var d: float = p_pos.distance_to(Vector2(pv.x, pv.z))
-		if d < best_d:
-			best_d = d
-			best_pad = pad
+		var pv2: Vector2 = Vector2(pv.x, pv.z)
+		if p_pos.distance_to(pv2) < reach:
+			var sc: float = _facing_score(p, pv2)
+			if sc < best_sc:
+				best_sc = sc
+				best_pad = pad
 
 	if not best_pad.is_empty():
 		var pv: Vector3 = best_pad["pos"]
@@ -659,13 +1036,15 @@ static func _try_summon_at_altar(ctx: MatchContextRef, p: Dictionary, p_pos: Vec
 	var slots: Array = stage.get("altar_slots", [])
 	var deck: Array = state.get("deck", [])
 	var best_idx: int = -1
-	var best_d: float = 1.95
+	var best_sc: float = 1e9
 	for i in range(mini(slots.size(), deck.size())):
 		var sp: Vector3 = slots[i]
-		var d: float = p_pos.distance_to(Vector2(sp.x, sp.z))
-		if d < best_d:
-			best_d = d
-			best_idx = i
+		var sp2: Vector2 = Vector2(sp.x, sp.z)
+		if p_pos.distance_to(sp2) < 1.95:
+			var sc: float = _facing_score(p, sp2)
+			if sc < best_sc:
+				best_sc = sc
+				best_idx = i
 
 	if best_idx < 0:
 		return false
@@ -718,6 +1097,9 @@ static func _try_summon_at_altar(ctx: MatchContextRef, p: Dictionary, p_pos: Vec
 static func _try_upgrade_nearby_critter(ctx: MatchContextRef, p: Dictionary, p_pos: Vector2) -> bool:
 	var state: Dictionary = ctx.state
 	var critters: Array = state.get("critters", [])
+	var best_c: Dictionary = {}
+	var best_ucost: int = 0
+	var best_sc: float = 1e9
 	for c_v in critters:
 		var c: Dictionary = c_v
 		var ucost: int = TurretSystemRef.get_upgrade_cost(state, c)
@@ -725,36 +1107,48 @@ static func _try_upgrade_nearby_critter(ctx: MatchContextRef, p: Dictionary, p_p
 			continue
 		var ck: String = String(c.get("kind", ""))
 		var reach: float = 3.4 if ck == "turtle" else 2.4
-		var cx: float = float(c.get("x", 0.0))
-		var cz: float = float(c.get("z", 0.0))
-		if p_pos.distance_to(Vector2(cx, cz)) < reach:
-			if int(state.get("gold", 0)) >= ucost:
-				state["gold"] = int(state["gold"]) - ucost
-				c["spent_gold"] = int(c.get("spent_gold", 0)) + ucost
-				c["level"] = int(c.get("level", 1)) + 1
-				var meta: Dictionary = GameData.get_critter(ck)
-				var li: int = int(c["level"]) - 1
-				if ck == "dragon":
-					var fried_charges: Array = meta["fried_charges"]
-					c["heat"] = 0.0
-					c["overheated"] = false
-					c["charges"] = int(fried_charges[li])
-					c["max_ammo"] = int(fried_charges[li])
-				elif ck == "turtle":
-					var max_hps: Array = meta["max_hp"]
-					c["max_hp"] = float(max_hps[li])
-					c["hp"] = float(c["max_hp"])
-					c["grumpy"] = false
-				else:
-					var max_ammos: Array = meta["max_ammo"]
-					c["max_ammo"] = int(max_ammos[li])
-					c["ammo"] = int(c["max_ammo"])
-				SoundFX.play("levelup")
-				ctx.spawn_particles(cx, cz, Color(1.0, 0.85, 0.35), 20)
-				ctx.add_floater(cx, cz, "👑 升至 Lv.%d!" % int(c["level"]), Color(1.0, 0.85, 0.35), 18)
-				ctx.award_xp(p, 12)
-			else:
-				SoundFX.play("alert")
-				ctx.add_floater(cx, cz, "升级需 %dG" % ucost, Color(1.0, 0.85, 0.35), 14)
-			return true
-	return false
+		var c2: Vector2 = Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))
+		if p_pos.distance_to(c2) < reach:
+			var sc: float = _facing_score(p, c2)
+			if sc < best_sc:
+				best_sc = sc
+				best_c = c
+				best_ucost = ucost
+
+	if best_c.is_empty():
+		return false
+
+	var c: Dictionary = best_c
+	var ucost: int = best_ucost
+	var ck: String = String(c.get("kind", ""))
+	var cx: float = float(c.get("x", 0.0))
+	var cz: float = float(c.get("z", 0.0))
+	if int(state.get("gold", 0)) >= ucost:
+		state["gold"] = int(state["gold"]) - ucost
+		c["spent_gold"] = int(c.get("spent_gold", 0)) + ucost
+		c["level"] = int(c.get("level", 1)) + 1
+		var meta: Dictionary = GameData.get_critter(ck)
+		var li: int = int(c["level"]) - 1
+		if ck == "dragon":
+			var fried_charges: Array = meta["fried_charges"]
+			c["heat"] = 0.0
+			c["overheated"] = false
+			c["charges"] = int(fried_charges[li])
+			c["max_ammo"] = int(fried_charges[li])
+		elif ck == "turtle":
+			var max_hps: Array = meta["max_hp"]
+			c["max_hp"] = float(max_hps[li])
+			c["hp"] = float(c["max_hp"])
+			c["grumpy"] = false
+		else:
+			var max_ammos: Array = meta["max_ammo"]
+			c["max_ammo"] = int(max_ammos[li])
+			c["ammo"] = int(c["max_ammo"])
+		SoundFX.play("levelup")
+		ctx.spawn_particles(cx, cz, Color(1.0, 0.85, 0.35), 20)
+		ctx.add_floater(cx, cz, "👑 升至 Lv.%d!" % int(c["level"]), Color(1.0, 0.85, 0.35), 18)
+		ctx.award_xp(p, 12)
+	else:
+		SoundFX.play("alert")
+		ctx.add_floater(cx, cz, "升级需 %dG" % ucost, Color(1.0, 0.85, 0.35), 14)
+	return true

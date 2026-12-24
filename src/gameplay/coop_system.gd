@@ -161,7 +161,7 @@ static func try_ring_bell(ctx: MatchContextRef, _p: Dictionary, side: String, po
 		coop["synergy_score"] = int(coop.get("synergy_score", 0)) + (50 if both else 20)
 		SoundFX.play("coop_bell_sync")
 		state["shake"] = 0.55
-		ctx.spawn_shock_ring(0.0, 0.0, 20.0, Color(1.0, 0.85, 0.30), 0.75)
+		ctx.spawn_shock_ring(0.0, 0.0, 26.0, Color(1.0, 0.85, 0.30), 0.78)
 
 		var shield_mult: float = 1.0 if both else 0.5
 		var enemies: Array = state.get("enemies", [])
@@ -189,7 +189,7 @@ static func try_ring_bell(ctx: MatchContextRef, _p: Dictionary, side: String, po
 		ctx.add_floater(pos.x, pos.z, "🔔 已敲响! 队友 2.8s 内快敲另一侧钟楼!", Color(1.0, 0.88, 0.32), 16)
 
 
-## Registers a hero active skill cast; triggers Dual Hero Rainbow Ultimate when P1 & P2 cast within 2.6s.
+## Registers a hero signature skill cast (R / O); triggers Dual Hero Rainbow Smite when P1 & P2 cast within 1.6s.
 static func try_dual_hero_combo(ctx: MatchContextRef, p: Dictionary) -> void:
 	var state: Dictionary = ctx.state
 	var coop: Dictionary = state.get("coop", {})
@@ -200,26 +200,29 @@ static func try_dual_hero_combo(ctx: MatchContextRef, p: Dictionary) -> void:
 		coop["p2_skill_time"] = now
 
 	if float(coop.get("dual_combo_cd", 0.0)) <= 0.0 \
-	and absf(float(coop.get("p1_skill_time", -99.0)) - float(coop.get("p2_skill_time", -99.0))) <= 2.6:
-		coop["dual_combo_cd"] = 12.0
+	and absf(float(coop.get("p1_skill_time", -99.0)) - float(coop.get("p2_skill_time", -99.0))) <= 1.6:
+		coop["dual_combo_cd"] = 11.0
 		coop["dual_ults"] = int(coop.get("dual_ults", 0)) + 1
 		coop["synergy_score"] = int(coop.get("synergy_score", 0)) + 60
 		SoundFX.play("dual_ultimate")
-		state["shake"] = 0.60
-		ctx.spawn_shock_ring(0.0, 0.0, 22.0, Color(1.0, 0.45, 0.72), 0.85)
-		ctx.add_floater(0.0, 0.0, "🌈 双雄合击·虹光天罚!! 全屏真伤 + 破盾 + 幼龙+1HP!", Color(1.0, 0.85, 0.32), 23)
+		state["shake"] = 0.65
+		ctx.spawn_shock_ring(0.0, 0.0, 26.0, Color(1.0, 0.45, 0.72), 0.90)
+		ctx.add_floater(0.0, 0.0, "🌈 R+O 双雄同放招牌技 · 虹光天罚!! 全屏真伤 + 破盾 + 幼龙+1HP!", Color(1.0, 0.85, 0.32), 23)
 		state["base_hp"] = mini(int(state.get("max_base_hp", 10)), int(state.get("base_hp", 0)) + 1)
 
+		var min_x: float = CombatSystemRef.get_stage_min_x(state)
 		var enemies: Array = state.get("enemies", [])
 		for e_v in enemies:
 			var e: Dictionary = e_v
 			CombatSystemRef.apply_damage(
 				ctx,
 				e,
-				190.0,
+				210.0,
 				{"is_combo_ammo": true, "is_hero_skill": true, "armor_bypass": 1.0}
 			)
-			e["stun_timer"] = maxf(float(e.get("stun_timer", 0.0)), 2.2)
+			e["stun_timer"] = maxf(float(e.get("stun_timer", 0.0)), 2.5)
+			if not bool(e.get("is_boss", false)) and not bool(e.get("fleeing", false)):
+				e["x"] = maxf(min_x, float(e.get("x", 0.0)) - 2.4)
 
 
 ## Wakes a sleeping Koala; if woken by a teammate, grants speed boost and drops co-op lightning!

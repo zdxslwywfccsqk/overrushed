@@ -304,11 +304,14 @@ func _build_bottom_dock(parent: VBoxContainer) -> void:
 	_p1_card = _build_hero_hud_card(bot, UiThemeRef.P1_CYAN)
 
 	var ctrl_pill: Dictionary = UiThemeRef.make_pill(
-		"P1: WASD走 F抱/喂 G扔 E互动/敲钟/蓄力 Q/R技   |   P2: 方向键 K抱/喂 L扔 J互动/敲钟/蓄力 U/O技",
+		"P1: WASD走  F抱/喂  G扔  E互动/敲钟  Q普攻(无CD·按住连发)  R招牌技\n"
+		+ "P2: 方向键走  K抱/喂  L扔  J互动/敲钟  U普攻(无CD·按住连发)  O招牌技",
 		UiThemeRef.TEXT_LIGHT,
 		UiThemeRef.CTRL_BAR_BG,
 		12
 	)
+	var ctrl_lbl: Label = ctrl_pill["label"]
+	ctrl_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var ctrl_panel: PanelContainer = ctrl_pill["panel"]
 	ctrl_panel.add_theme_stylebox_override(
 		"panel",
@@ -451,8 +454,8 @@ func _update_hero_cards(players: Array) -> void:
 		var meta: Dictionary = GameData.get_hero(hero_id)
 		var progress: Dictionary = GameData.get_hero_progress(hero_id)
 
-		var key_sk1: String = "Q" if idx == 0 else "U"
-		var key_ult: String = "R" if idx == 0 else "O"
+		var key_basic: String = "Q" if idx == 0 else "U"
+		var key_sig: String = "R" if idx == 0 else "O"
 		var points: int = int(progress.get("points", 0))
 		var pts_tag: String = "(+%d点)" % points if points > 0 else ""
 
@@ -463,18 +466,16 @@ func _update_hero_cards(players: Array) -> void:
 			pts_tag,
 		]
 
-		var sk1_cd: float = float(player.get("sk1_cd", 0.0))
-		var sk_txt: String = "%s就绪" % key_sk1 if sk1_cd <= 0.0 else "%s %ds" % [key_sk1, ceili(sk1_cd)]
-
-		var skills: Array = meta.get("skills", [])
-		var ult_lv: int = GameData.get_skill_lv(hero_id, String(skills[4]["id"])) if skills.size() > 4 else 0
-		var ult_cd: float = float(player.get("ult_cd", 0.0))
-		var ult_txt: String = "%s未点" % key_ult if ult_lv <= 0 else (
-			"%s就绪" % key_ult if ult_cd <= 0.0 else "%s %ds" % [key_ult, ceili(ult_cd)]
-		)
+		# Zero-CD Basic Attack (Q/U) + Lv.1 Unlocked Signature Skill (R/O)
+		var sig_cd: float = float(player.get("ult_cd", player.get("skill_cd", 0.0)))
+		var sig_txt: String = "就绪!" if sig_cd <= 0.0 else "%ds" % ceili(sig_cd)
 
 		var skills_lbl: Label = card["skills"]
-		skills_lbl.text = "[%s]  [%s]" % [sk_txt, ult_txt]
+		skills_lbl.text = "%s 普攻 [无CD·按住连发]  %s 招牌技 [%s]" % [
+			key_basic,
+			key_sig,
+			sig_txt,
+		]
 
 		var holding: Variant = player.get("holding", null)
 		var status_txt: String = String(meta["role"])

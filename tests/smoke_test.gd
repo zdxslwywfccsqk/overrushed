@@ -67,8 +67,10 @@ func _run_suite() -> void:
 
 		coop_sys.try_ring_bell(ctrl.ctx, p1, "left", Vector3(-6.0, 0.0, 0.0))
 		coop_sys.try_ring_bell(ctrl.ctx, p2, "right", Vector3(6.0, 0.0, 0.0))
-		hero_sys.do_hero_active(ctrl.ctx, p1)
-		hero_sys.do_hero_active(ctrl.ctx, p2)
+		hero_sys.do_hero_basic(ctrl.ctx, p1)
+		hero_sys.do_hero_basic(ctrl.ctx, p2)
+		hero_sys.do_hero_ult(ctrl.ctx, p1)
+		hero_sys.do_hero_ult(ctrl.ctx, p2)
 		interact_sys.do_pick_drop(ctrl.ctx, p1)
 		coop_sys.trigger_dragon_sneeze(ctrl.ctx)
 

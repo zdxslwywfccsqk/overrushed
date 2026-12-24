@@ -256,6 +256,8 @@ static func point_in_any_rect(pt: Vector2, rects: Array, margin: float = 0.0) ->
 
 
 # === CHASM BED (y = -2.2) & WATER / LAVA / CANYON SURFACE (y = -1.55) ===
+## Builds the expanded deep chasm bed and animated water/lava/canyon surface planes
+## sized to frame the 37 x 14.4 stages seamlessly.
 static func build_chasm_and_surface(
 	root: Node3D,
 	stage: Dictionary,
@@ -269,16 +271,16 @@ static func build_chasm_and_surface(
 	elif chasm_type == "canyon":
 		bed_col = Color(0.36, 0.15, 0.09)
 
-	# Deep chasm under-bed strictly at y = -2.2
+	# Deep chasm under-bed strictly at y = -2.2 (covers expanded 37 x 14.4 stages & camera frustum)
 	var bed_mesh: PlaneMesh = PlaneMesh.new()
-	bed_mesh.size = Vector2(56.0, 36.0)
+	bed_mesh.size = Vector2(134.0, 98.0)
 	_add_mesh(root, bed_mesh, _toon(bed_col, { "rim_strength": 0.0 }), Vector3(0.0, -2.2, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
 	# Surface plane strictly at y = -1.55
 	var surf_mesh: PlaneMesh = PlaneMesh.new()
-	surf_mesh.size = Vector2(54.0, 34.0)
-	surf_mesh.subdivide_width = 16
-	surf_mesh.subdivide_depth = 12
+	surf_mesh.size = Vector2(130.0, 95.0)
+	surf_mesh.subdivide_width = 24
+	surf_mesh.subdivide_depth = 18
 
 	var surf_mat: Material
 	if chasm_type == "lava":
@@ -311,32 +313,42 @@ static func build_chasm_and_surface(
 	var water_mi: MeshInstance3D = _add_mesh(root, surf_mesh, surf_mat, Vector3(0.0, -1.55, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
 	# Surface ambient details (well separated vertically from y = -1.55)
+	var chasms: Array = stage.get("chasm_zones", [])
 	if chasm_type == "water":
+		var river_cx: float = 0.0
+		if not chasms.is_empty():
+			var rb: Array[float] = rect_bounds(chasms[0])
+			river_cx = (rb[0] + rb[2]) * 0.5
 		var foam_mat: StandardMaterial3D = _make_fx_mat(Color(0.88, 0.98, 1.0, 0.62), true, true, false)
 		var lily_mat: ShaderMaterial = _toon(Color(0.32, 0.72, 0.53))
-		for i in range(12):
-			var z: float = -8.4 + float(i) * 1.5
-			var x: float = (-0.75 if i % 2 == 0 else 0.75) + sin(float(i) * 2.1) * 0.45
+		for i: int in range(14):
+			var z: float = -10.5 + float(i) * 1.6
+			var x: float = river_cx + (-0.85 if i % 2 == 0 else 0.85) + sin(float(i) * 2.1) * 0.45
 			var streak: MeshInstance3D = _add_mesh(root, _box(0.18, 0.025, 0.85), foam_mat, Vector3(x, -1.50, z), Vector3.ZERO, Vector3.ONE, false)
 			animated_props.append({
 				"type": "water_streak",
 				"node": streak,
-				"min_z": -9.0,
-				"max_z": 9.0,
+				"min_z": -11.5,
+				"max_z": 11.5,
 				"speed": 0.70 + float(i % 3) * 0.20,
 				"phase": float(i) * 0.8,
 			})
-		var lily_spots: Array[Vector2] = [Vector2(-1.2, -4.4), Vector2(1.1, 4.1), Vector2(-1.0, 2.8), Vector2(1.2, -2.9)]
-		for idx in range(lily_spots.size()):
+		var lily_spots: Array[Vector2] = [
+			Vector2(river_cx - 1.2, -5.2),
+			Vector2(river_cx + 1.1, 4.9),
+			Vector2(river_cx - 1.0, 3.1),
+			Vector2(river_cx + 1.2, -3.2),
+		]
+		for idx: int in range(lily_spots.size()):
 			var lp: Vector2 = lily_spots[idx]
 			var pad: MeshInstance3D = _add_mesh(root, _cyl(0.36, 0.36, 0.04, 12), lily_mat, Vector3(lp.x, -1.49, lp.y), Vector3(0.0, float(idx) * 1.4, 0.0), Vector3.ONE, false)
 			animated_props.append({ "type": "bob", "node": pad, "base_y": -1.49, "amp": 0.035, "speed": 2.1, "phase": float(idx) })
 	elif chasm_type == "lava":
 		var bubble_mat: ShaderMaterial = _toon(COL_LAVA_BRIGHT, { "emission": Color(1.0, 0.62, 0.05), "emission_strength": 0.95 })
 		var crust_mat: ShaderMaterial = _toon(Color(0.22, 0.14, 0.20))
-		for i in range(16):
-			var x: float = -14.0 + float(i) * 1.85
-			var z: float = sin(float(i) * 1.7) * 0.68
+		for i: int in range(20):
+			var x: float = -18.0 + float(i) * 1.9
+			var z: float = sin(float(i) * 1.7) * 0.72
 			var is_bubble: bool = (i % 2 == 0)
 			var mesh: Mesh = _sphere(0.20, 8, 7) if is_bubble else _box(0.75, 0.07, 0.42)
 			var mat: Material = bubble_mat if is_bubble else crust_mat
@@ -352,11 +364,16 @@ static func build_chasm_and_surface(
 	else:
 		# Canyon golden mist puffs drifting through ravines
 		var mist_mat: StandardMaterial3D = _make_fx_mat(Color(1.0, 0.90, 0.72, 0.30), true, true, false)
-		var gx_list: Array[float] = [-4.5, 4.5]
-		for g_idx in range(gx_list.size()):
+		var gx_list: Array[float] = []
+		for ch_v: Variant in chasms:
+			var cb: Array[float] = rect_bounds(ch_v)
+			gx_list.append((cb[0] + cb[2]) * 0.5)
+		if gx_list.is_empty():
+			gx_list = [-5.5, 5.5]
+		for g_idx: int in range(gx_list.size()):
 			var gx: float = gx_list[g_idx]
-			for i in range(7):
-				var z: float = -7.8 + float(i) * 2.5
+			for i: int in range(9):
+				var z: float = -10.0 + float(i) * 2.5
 				var px: float = gx + (-0.35 if i % 2 == 0 else 0.35)
 				var puff: MeshInstance3D = _add_mesh(
 					root,
@@ -370,8 +387,8 @@ static func build_chasm_and_surface(
 				animated_props.append({
 					"type": "canyon_mist",
 					"node": puff,
-					"min_z": -9.2,
-					"max_z": 9.2,
+					"min_z": -11.5,
+					"max_z": 11.5,
 					"speed": 0.55 + float(g_idx) * 0.15,
 					"phase": float(i) * 1.1 + float(g_idx),
 				})
@@ -529,8 +546,9 @@ static func build_islands(root: Node3D, stage: Dictionary, animated_props: Array
 	_build_outer_scenery(root, chasm_type, animated_props)
 
 
+## Places outer biome scenery strictly outside expanded walkable islands (|z| >= 10.6, |x| <= 21.0).
 static func _build_outer_scenery(root: Node3D, chasm_type: String, animated_props: Array) -> void:
-	# Strictly outside walkable play rectangles (|z| >= 8.9)
+	# Strictly outside expanded walkable play rectangles (|z| >= 10.6, |x| <= 21.0)
 	var prop_root: Node3D = Node3D.new()
 	prop_root.name = "OuterScenery"
 	root.add_child(prop_root)
@@ -538,52 +556,54 @@ static func _build_outer_scenery(root: Node3D, chasm_type: String, animated_prop
 	if chasm_type == "water":
 		var islet_mat: ShaderMaterial = _toon(COL_GRASS_MID)
 		var edge_spots: Array = [
-			[-15.2, -9.0, "tree"], [-11.0, -9.2, "shrub"], [-5.2, -9.1, "tree"],
-			[5.0, -9.1, "tree"], [11.2, -9.2, "shrub"], [15.4, -8.9, "tree"],
-			[-15.2, 9.0, "tree"], [-10.8, 9.2, "shrub"], [-4.8, 9.1, "tree"],
-			[5.2, 9.1, "tree"], [11.0, 9.2, "shrub"], [15.4, 8.9, "tree"],
+			[-20.2, -10.8, "tree"], [-15.4, -11.2, "shrub"], [-10.2, -10.9, "tree"],
+			[-4.8, -11.1, "shrub"], [4.8, -11.1, "tree"], [10.4, -10.9, "shrub"],
+			[15.6, -11.2, "tree"], [20.4, -10.8, "tree"],
+			[-20.2, 10.8, "tree"], [-15.2, 11.2, "shrub"], [-10.0, 10.9, "tree"],
+			[-4.6, 11.1, "shrub"], [5.0, 11.1, "tree"], [10.6, 10.9, "shrub"],
+			[15.4, 11.2, "tree"], [20.4, 10.8, "tree"],
 		]
-		for i in range(edge_spots.size()):
+		for i: int in range(edge_spots.size()):
 			var sp: Array = edge_spots[i]
 			var px: float = float(sp[0])
 			var pz: float = float(sp[1])
 			_add_mesh(prop_root, _cyl(0.95, 1.15, 1.55, 10), islet_mat, Vector3(px, -0.82, pz))
 			var obj: Node3D = (
-				_create_toy_pine_tree(0.86 + float(i % 3) * 0.12)
+				_create_toy_pine_tree(0.88 + float(i % 3) * 0.12)
 				if str(sp[2]) == "tree"
-				else _create_shrub(0.96, true)
+				else _create_shrub(0.98, true)
 			)
 			obj.position = Vector3(px, -0.05, pz)
 			prop_root.add_child(obj)
 	elif chasm_type == "lava":
 		var ice_islet_mat: ShaderMaterial = _toon(COL_ICE_MID)
 		var basalt_mat: ShaderMaterial = _toon(Color(0.23, 0.16, 0.25))
-		var xs: Array[float] = [-14.8, -8.2, -1.4, 5.4, 12.2, 15.6]
-		for i in range(xs.size()):
+		var xs: Array[float] = [-20.2, -14.8, -9.2, -3.4, 2.6, 8.6, 14.4, 20.0]
+		for i: int in range(xs.size()):
 			var px: float = xs[i]
-			_add_mesh(prop_root, _cyl(0.90, 1.10, 1.50, 8), ice_islet_mat, Vector3(px, -0.84, -9.2))
-			var crys: Node3D = _create_ice_crystal_cluster(0.88 + float(i % 2) * 0.24, animated_props, float(i) * 0.9)
-			crys.position = Vector3(px, -0.10, -9.2)
+			_add_mesh(prop_root, _cyl(0.92, 1.12, 1.50, 8), ice_islet_mat, Vector3(px, -0.84, -11.0))
+			var crys: Node3D = _create_ice_crystal_cluster(0.90 + float(i % 2) * 0.24, animated_props, float(i) * 0.9)
+			crys.position = Vector3(px, -0.10, -11.0)
 			prop_root.add_child(crys)
 
-			_add_mesh(prop_root, _cyl(0.90, 1.10, 1.50, 8), basalt_mat, Vector3(px, -0.84, 9.2))
-			var lamp: Node3D = _create_tavern_lantern_post(0.86)
-			lamp.position = Vector3(px, -0.10, 9.2)
+			_add_mesh(prop_root, _cyl(0.92, 1.12, 1.50, 8), basalt_mat, Vector3(px, -0.84, 11.0))
+			var lamp: Node3D = _create_tavern_lantern_post(0.88)
+			lamp.position = Vector3(px, -0.10, 11.0)
 			prop_root.add_child(lamp)
 	else:
 		var mesa_mat: ShaderMaterial = _toon(COL_CANYON_MID)
-		var xs: Array[float] = [-15.0, -9.2, -2.5, 4.2, 10.8, 15.6]
-		for i in range(xs.size()):
+		var xs: Array[float] = [-20.4, -14.8, -9.0, -3.0, 3.0, 9.0, 14.8, 20.4]
+		for i: int in range(xs.size()):
 			var px: float = xs[i]
-			for s_idx in range(2):
-				var pz: float = -9.2 if s_idx == 0 else 9.2
+			for s_idx: int in range(2):
+				var pz: float = -11.0 if s_idx == 0 else 11.0
 				_add_mesh(prop_root, _cyl(1.0, 1.25, 1.50, 7), mesa_mat, Vector3(px, -0.84, pz))
 				if (i + s_idx) % 2 == 0:
-					var cac: Node3D = _create_cactus(0.88 + float(i % 2) * 0.20)
+					var cac: Node3D = _create_cactus(0.90 + float(i % 2) * 0.20)
 					cac.position = Vector3(px, -0.10, pz)
 					prop_root.add_child(cac)
 				else:
-					var pillar: Node3D = _create_red_rock_pillar(0.82 + float(i % 2) * 0.18, float(i) * 0.7)
+					var pillar: Node3D = _create_red_rock_pillar(0.84 + float(i % 2) * 0.18, float(i) * 0.7)
 					pillar.position = Vector3(px, -0.10, pz)
 					prop_root.add_child(pillar)
 
@@ -700,7 +720,7 @@ static func build_roads(root: Node3D, stage: Dictionary) -> void:
 		if path.is_empty():
 			continue
 		var start_pt: Vector2 = pt_xz(path[0])
-		var gate_x: float = -15.9 if start_pt.x < -15.5 else (start_pt.x - 0.35)
+		var gate_x: float = start_pt.x - 0.35
 		var gate: Node3D = Node3D.new()
 		gate.position = Vector3(gate_x, 0.0, start_pt.y)
 		_add_mesh(gate, _box(0.38, 1.65, 0.38), post_mat, Vector3(0.0, 0.72, -1.08))
@@ -771,19 +791,42 @@ static func build_pads(root: Node3D, stage: Dictionary, animated_props: Array) -
 		})
 
 
-# === DYNAMIC 3D WOODEN PLANK BRIDGES (planks centered at y = 0.06, height 0.10) ===
+# === ANCHORED MARIO PARTY 3D BRIDGES (Stone Abutments, Pilings, Solid Sub-Deck & Ramps) ===
+## Builds grounded, Mario-Party-style wooden bridges with carved stone cliff abutments,
+## deep timber pilings + water-splash foam collars, solid sub-deck slab, tightly fitted
+## beveled planks, sloped entry ramps, chamfered corner posts with golden finials, and double rails.
 static func build_bridges(root: Node3D, stage: Dictionary) -> Dictionary:
 	var bridge_nodes: Dictionary = {}
+	var chasm_type: String = str(get_any(stage, ["chasm_type", "chasmType"], "water"))
+
 	var beam_mat: ShaderMaterial = _toon(COL_WOOD_DARK)
 	var plank_a: ShaderMaterial = _toon(COL_WOOD_LIGHT)
 	var plank_b: ShaderMaterial = _toon(COL_WOOD_MID)
 	var post_mat: ShaderMaterial = _toon(Color(0.44, 0.25, 0.12))
-	var rope_mat: ShaderMaterial = _toon(Color(0.91, 0.85, 0.65))
+	var gold_mat: ShaderMaterial = _toon(COL_GOLD, { "specular_strength": 0.85, "specular_shininess": 64.0 })
 	var iron_mat: ShaderMaterial = _toon(COL_STONE_DARK)
 	var warn_mat: ShaderMaterial = _toon(COL_CRIMSON, { "emission": COL_CRIMSON, "emission_strength": 0.48 })
 
+	var abut_col: Color = COL_STONE_MID
+	var abut_dark_col: Color = COL_STONE_DARK
+	var abut_cap_col: Color = COL_STONE_LIGHT
+	if chasm_type == "lava":
+		abut_col = Color(0.28, 0.21, 0.30)
+		abut_dark_col = Color(0.18, 0.13, 0.21)
+		abut_cap_col = Color(0.42, 0.35, 0.44)
+	elif chasm_type == "canyon":
+		abut_col = COL_CANYON_MID
+		abut_dark_col = COL_CANYON_DARK
+		abut_cap_col = Color(0.90, 0.78, 0.62)
+
+	var abut_mat: ShaderMaterial = _toon(abut_col)
+	var abut_foot_mat: ShaderMaterial = _toon(abut_dark_col)
+	var abut_cap_mat: ShaderMaterial = _toon(abut_cap_col)
+	var foam_collar_mat: StandardMaterial3D = _make_fx_mat(Color(0.94, 0.99, 1.0, 0.78), true, true, false)
+	var foam_ripple_mat: StandardMaterial3D = _make_fx_mat(Color(0.84, 0.96, 1.0, 0.46), true, true, false)
+
 	var bridges: Array = stage.get("bridges", [])
-	for b_v in bridges:
+	for b_v: Variant in bridges:
 		if not (b_v is Dictionary):
 			continue
 		var b: Dictionary = b_v
@@ -805,46 +848,132 @@ static func build_bridges(root: Node3D, stage: Dictionary) -> Dictionary:
 			group.rotation.y = PI * 0.5
 		root.add_child(group)
 
-		# Intact bridge group
+		# 1) Permanent Carved Stone Cliff Abutments at BOTH ends (y = -2.10 to +0.02, wider than deck!)
+		var end_dirs: Array[float] = [-1.0, 1.0]
+		for end_dir: float in end_dirs:
+			var ax: float = end_dir * (span_len * 0.5 - 0.15)
+			# Main masonry pier locked solidly into the island cliff
+			_add_mesh(group, _box(0.64, 2.12, width + 0.52), abut_mat, Vector3(ax, -1.04, 0.0))
+			# Stepped wider stone footing down to chasm bed
+			_add_mesh(group, _box(0.82, 0.84, width + 0.72), abut_foot_mat, Vector3(ax, -1.68, 0.0))
+			# Carved stone coping cap ledge flush at y = +0.02
+			_add_mesh(group, _box(0.72, 0.14, width + 0.58), abut_cap_mat, Vector3(ax, -0.05, 0.0))
+			# Twin stone side buttress cheek blocks framing the entry posts
+			var cheek_zs: Array[float] = [-(width * 0.5 + 0.18), width * 0.5 + 0.18]
+			for cz_off: float in cheek_zs:
+				_add_mesh(group, _box(0.56, 0.24, 0.24), abut_cap_mat, Vector3(ax, 0.12, cz_off))
+
+		# 2) Permanent 4 Sturdy Dark-Timber Vertical Pilings (y = -2.20 to -0.05) + Water-Splash Foam Collars
+		var piling_xs: Array[float] = [-span_len * 0.26, span_len * 0.26]
+		var piling_zs: Array[float] = [-width * 0.36, width * 0.36]
+		for px: float in piling_xs:
+			# Cross-bracing horizontal timber tie uniting each front/back piling pair
+			_add_mesh(group, _box(0.14, 0.14, width * 0.76), beam_mat, Vector3(px, -0.58, 0.0))
+			for pz: float in piling_zs:
+				_add_mesh(group, _cyl(0.16, 0.21, 2.15, 10), beam_mat, Vector3(px, -1.125, pz))
+				# Iron collar band near piling head
+				_add_mesh(group, _cyl(0.185, 0.185, 0.10, 10), iron_mat, Vector3(px, -0.22, pz), Vector3.ZERO, Vector3.ONE, false)
+				# Crisp translucent white water-splash foam collars right at water surface (y = -1.50 above -1.55 plane)
+				if chasm_type == "water":
+					_add_mesh(
+						group,
+						_torus(0.20, 0.34, 16, 6),
+						foam_collar_mat,
+						Vector3(px, -1.50, pz),
+						Vector3.ZERO,
+						Vector3(1.0, 0.22, 1.0),
+						false
+					)
+					_add_mesh(
+						group,
+						_torus(0.36, 0.48, 18, 6),
+						foam_ripple_mat,
+						Vector3(px, -1.51, pz),
+						Vector3.ZERO,
+						Vector3(1.0, 0.14, 1.0),
+						false
+					)
+
+		# 3) Intact Bridge Superstructure
 		var intact_group: Node3D = Node3D.new()
 		group.add_child(intact_group)
 
-		# Twin under-beams (y: -0.22 to -0.06)
-		_add_mesh(intact_group, _box(span_len, 0.16, 0.22), beam_mat, Vector3(0.0, -0.14, -width * 0.34))
-		_add_mesh(intact_group, _box(span_len, 0.16, 0.22), beam_mat, Vector3(0.0, -0.14, width * 0.34))
+		# Twin longitudinal dark-oak under-beams resting directly atop pilings (y: -0.21 to -0.05)
+		_add_mesh(intact_group, _box(span_len - 0.08, 0.16, 0.22), beam_mat, Vector3(0.0, -0.13, -width * 0.34))
+		_add_mesh(intact_group, _box(span_len - 0.08, 0.16, 0.22), beam_mat, Vector3(0.0, -0.13, width * 0.34))
 
-		# Individual wooden planks centered at y = 0.06 (height 0.10 -> bottom at +0.01, ZERO Z-fighting!)
-		var plank_step: float = 0.44
-		var count: int = maxi(4, int(floor((span_len - 0.12) / plank_step)))
-		for i in range(count):
-			var px: float = -span_len * 0.5 + ((float(i) + 0.5) / float(count)) * span_len
+		# Continuous solid dark-oak timber sub-deck slab (centered y = 0.00, top at +0.05 -> zero see-through gaps!)
+		_add_mesh(intact_group, _box(span_len - 0.15, 0.10, width - 0.14), beam_mat, Vector3(0.0, 0.00, 0.0))
+
+		# Tightly fitted beveled wooden planks (height 0.06 centered at y = 0.07 -> top flush at +0.10!)
+		var deck_len: float = maxf(0.8, span_len - 0.16)
+		var plank_step: float = 0.42
+		var count: int = maxi(4, int(round(deck_len / plank_step)))
+		var actual_step: float = deck_len / float(count)
+		for i: int in range(count):
+			var px: float = -deck_len * 0.5 + (float(i) + 0.5) * actual_step
 			var pmat: ShaderMaterial = plank_a if (i % 2 == 0) else plank_b
-			_add_mesh(intact_group, _box(plank_step * 0.86, 0.10, width - 0.08), pmat, Vector3(px, 0.06, 0.0))
-			_add_mesh(intact_group, _box(0.07, 0.03, 0.07), iron_mat, Vector3(px, 0.125, -width * 0.38), Vector3.ZERO, Vector3.ONE, false)
-			_add_mesh(intact_group, _box(0.07, 0.03, 0.07), iron_mat, Vector3(px, 0.125, width * 0.38), Vector3.ZERO, Vector3.ONE, false)
+			_add_mesh(intact_group, _box(actual_step * 0.94, 0.06, width - 0.06), pmat, Vector3(px, 0.07, 0.0))
+			_add_mesh(intact_group, _box(0.065, 0.024, 0.065), iron_mat, Vector3(px, 0.112, -width * 0.38), Vector3.ZERO, Vector3.ONE, false)
+			_add_mesh(intact_group, _box(0.065, 0.024, 0.065), iron_mat, Vector3(px, 0.112, width * 0.38), Vector3.ZERO, Vector3.ONE, false)
 
-		# Side railing posts & ropes
+		# Smooth sloped wooden entry ramps at BOTH ends (island y = 0.0 -> deck y = +0.10)
+		for end_dir: float in end_dirs:
+			var ramp_x: float = end_dir * (span_len * 0.5 + 0.12)
+			var ramp_tilt: float = -end_dir * 0.17
+			_add_mesh(
+				intact_group,
+				_box(0.56, 0.08, width - 0.08),
+				plank_b,
+				Vector3(ramp_x, 0.015, 0.0),
+				Vector3(0.0, 0.0, ramp_tilt)
+			)
+			# Solid wedge support strip under ramp lip
+			_add_mesh(
+				intact_group,
+				_box(0.46, 0.08, width - 0.18),
+				beam_mat,
+				Vector3(end_dir * (span_len * 0.5 + 0.06), -0.02, 0.0),
+				Vector3(0.0, 0.0, ramp_tilt * 0.8),
+				Vector3.ONE,
+				false
+			)
+
+		# Sturdy chamfered corner posts with golden cap finials + double wooden side rails (top & middle)
 		var post_count: int = maxi(3, int(round(span_len / 1.4)) + 1)
 		var rail_zs: Array[float] = [-width * 0.5 + 0.06, width * 0.5 - 0.06]
 		for rz: float in rail_zs:
-			for p in range(post_count):
-				var px: float = -span_len * 0.5 + 0.18 + (float(p) / float(post_count - 1)) * (span_len - 0.36)
-				_add_mesh(intact_group, _box(0.14, 0.56, 0.14), post_mat, Vector3(px, 0.28, rz))
-				_add_mesh(intact_group, _box(0.18, 0.07, 0.18), plank_a, Vector3(px, 0.59, rz))
-			_add_mesh(intact_group, _cyl(0.04, 0.04, span_len - 0.30, 6), rope_mat, Vector3(0.0, 0.45, rz), Vector3(0.0, 0.0, PI * 0.5))
+			for p: int in range(post_count):
+				var px: float = -span_len * 0.5 + 0.16 + (float(p) / float(post_count - 1)) * (span_len - 0.32)
+				var is_corner: bool = (p == 0 or p == post_count - 1)
+				if is_corner:
+					# Beefy chamfered corner post + base plinth + wood collar + golden cap finial
+					_add_mesh(intact_group, _box(0.22, 0.10, 0.22), post_mat, Vector3(px, 0.13, rz))
+					_add_mesh(intact_group, _cyl(0.105, 0.118, 0.62, 8), post_mat, Vector3(px, 0.44, rz), Vector3(0.0, PI / 8.0, 0.0))
+					_add_mesh(intact_group, _box(0.22, 0.07, 0.22), plank_a, Vector3(px, 0.76, rz))
+					_add_mesh(intact_group, _cyl(0.055, 0.075, 0.07, 8), gold_mat, Vector3(px, 0.82, rz))
+					_add_mesh(intact_group, _sphere(0.095, 12, 10), gold_mat, Vector3(px, 0.90, rz))
+				else:
+					# Intermediate chamfered post + cap + gold accent stud
+					_add_mesh(intact_group, _cyl(0.085, 0.095, 0.56, 8), post_mat, Vector3(px, 0.38, rz), Vector3(0.0, PI / 8.0, 0.0))
+					_add_mesh(intact_group, _box(0.17, 0.06, 0.17), plank_a, Vector3(px, 0.68, rz))
+					_add_mesh(intact_group, _sphere(0.055, 8, 6), gold_mat, Vector3(px, 0.74, rz), Vector3.ZERO, Vector3.ONE, false)
+			# Double wooden side rails (top handrail + middle rail) + lower timber toe-curb
+			_add_mesh(intact_group, _box(span_len - 0.26, 0.09, 0.11), plank_a, Vector3(0.0, 0.62, rz))
+			_add_mesh(intact_group, _box(span_len - 0.28, 0.07, 0.08), plank_b, Vector3(0.0, 0.36, rz))
+			_add_mesh(intact_group, _box(span_len - 0.20, 0.08, 0.10), beam_mat, Vector3(0.0, 0.13, rz))
 
-		# Broken bridge group
+		# 4) Broken Bridge State (abutments & pilings remain grounded in cliffs & water!)
 		var broken_group: Node3D = Node3D.new()
 		broken_group.visible = false
 		group.add_child(broken_group)
 
-		var end_dirs: Array[float] = [-1.0, 1.0]
 		for dir: float in end_dirs:
-			var end_x: float = dir * (span_len * 0.5 - 0.36)
-			_add_mesh(broken_group, _box(0.75, 0.10, width * 0.42), plank_a, Vector3(end_x, -0.02, -width * 0.24), Vector3(0.06, 0.15 * dir, -0.22 * dir))
-			_add_mesh(broken_group, _box(0.68, 0.10, width * 0.38), plank_b, Vector3(end_x - dir * 0.08, -0.07, width * 0.24), Vector3(-0.08, -0.18 * dir, -0.28 * dir))
-			_add_mesh(broken_group, _box(0.14, 0.48, 0.14), post_mat, Vector3(dir * (span_len * 0.5 - 0.18), 0.20, -width * 0.5 + 0.06), Vector3(0.0, 0.0, -0.35 * dir))
-			_add_mesh(broken_group, _box(0.14, 0.48, 0.14), post_mat, Vector3(dir * (span_len * 0.5 - 0.18), 0.20, width * 0.5 - 0.06), Vector3(0.0, 0.0, -0.25 * dir))
+			var end_x: float = dir * (span_len * 0.5 - 0.42)
+			_add_mesh(broken_group, _box(0.75, 0.09, width * 0.42), plank_a, Vector3(end_x, 0.02, -width * 0.24), Vector3(0.06, 0.15 * dir, -0.22 * dir))
+			_add_mesh(broken_group, _box(0.68, 0.09, width * 0.38), plank_b, Vector3(end_x - dir * 0.08, -0.02, width * 0.24), Vector3(-0.08, -0.18 * dir, -0.28 * dir))
+			_add_mesh(broken_group, _box(0.15, 0.50, 0.15), post_mat, Vector3(dir * (span_len * 0.5 - 0.18), 0.22, -width * 0.5 + 0.06), Vector3(0.0, 0.0, -0.35 * dir))
+			_add_mesh(broken_group, _box(0.15, 0.50, 0.15), post_mat, Vector3(dir * (span_len * 0.5 - 0.18), 0.22, width * 0.5 - 0.06), Vector3(0.0, 0.0, -0.25 * dir))
 
 		var warn_group: Node3D = Node3D.new()
 		warn_group.position = Vector3(0.0, 0.24, 0.0)

@@ -32,7 +32,7 @@ const COOP_GUIDE_TEXT: String = (
 	+ "触发 3D 金色连线合抬；就位后 1 人按住 E/J 瞄准蓄力 + 队友喂弹触发 3× 爆发！\n\n"
 	+ "3. 🔔 双钟同步破盾：Boss 开启双人共鸣护盾时，两人必须在 2.8 秒内同时敲响地图两侧黄金钟楼，"
 	+ "瞬间粉碎护盾并触发 6.5 秒 2.2× 易伤眩晕！\n\n"
-	+ "4. 🌈 双雄合击必杀：两人 2.6 秒内同时放主动技（Q+U）引爆全屏虹光天罚！"
+	+ "4. 🌈 双雄合击必杀：两人 2.6 秒内同时放招牌技（R+O同放 → 双雄虹光天罚）引爆全屏必杀！"
 	+ "拍醒粉毛衣考拉触发双人天雷；袋鼠按 F 抱起队友按 G 弹射过河！"
 )
 
@@ -199,14 +199,26 @@ func refresh_hero_hall(hero_id: String) -> void:
 		GameData.MAX_HERO_LEVEL,
 		xp_str,
 	]
-	_lbl_hall_info.text = "核心被动【%s】：%s\n%s" % [
-		String(meta["passive_name"]),
-		String(meta["passive_desc"]),
-		String(meta["coop_desc"]),
+	var skills: Array = meta.get("skills", [])
+	var sk0: Dictionary = skills[0] if skills.size() > 0 and skills[0] is Dictionary else {}
+	var sk4: Dictionary = skills[4] if skills.size() > 4 and skills[4] is Dictionary else {}
+	var fallback_basic: String = String(sk0.get("name", "英雄普攻"))
+	var fallback_skill: String = String(sk4.get("name", "招牌技"))
+	var basic_name: String = String(meta.get("basic_name", meta.get("active_name", fallback_basic)))
+	var skill_name: String = String(meta.get("skill_name", meta.get("ult_name", fallback_skill)))
+
+	_lbl_hall_info.text = (
+		"⚔️ 零CD普攻(Q/U)：【%s】   |   💥 招牌技(R/O)：【%s】\n"
+		+ "核心被动【%s】：%s\n%s"
+	) % [
+		basic_name,
+		skill_name,
+		String(meta.get("passive_name", "")),
+		String(meta.get("passive_desc", "")),
+		String(meta.get("coop_desc", "")),
 	]
 
 	UiThemeRef.clear_children(_hall_skill_list)
-	var skills: Array = meta["skills"]
 	for raw_sk: Variant in skills:
 		var sk: Dictionary = raw_sk
 		var sid: String = String(sk["id"])
@@ -353,7 +365,7 @@ func _build_hero_hall_modal(parent_layer: CanvasLayer) -> void:
 		parent_layer,
 		"HeroHallModal",
 		"🦸 五大 3D 动物英雄 · KR 5 格技能树",
-		Vector2(880.0, 620.0)
+		Vector2(880.0, 645.0)
 	)
 	modal_heroes = shell["root"]
 	var body: VBoxContainer = shell["body"]

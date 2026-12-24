@@ -30,7 +30,7 @@ const COOP_TIPS: Array = [
 	"🌟 一传一接 → 双人超能弹",
 	"🤝 双人合抬重炮 / 瞄准3×超载",
 	"🔔 同步敲双钟 → 击碎Boss护盾",
-	"🌈 Q+U同放 → 双雄虹光天罚",
+	"🌈 R+O同放 → 双雄虹光天罚",
 ]
 
 const DIFFICULTY_OPTIONS: Array = [
