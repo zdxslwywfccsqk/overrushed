@@ -28,6 +28,9 @@ const GEM_CHIP_BG: Color = Color(0.06, 0.24, 0.34, 0.94)
 const GEM_CHIP_FG: Color = Color(0.46, 0.95, 1.0, 1.0)
 const SLOT_CHIP_BG: Color = Color(0.36, 0.08, 0.24, 0.92)
 const SLOT_CHIP_FG: Color = Color(1.0, 0.86, 0.36, 1.0)
+const FOCUS_BADGE_BG: Color = Color(0.24, 0.16, 0.06, 0.94)
+const FOCUS_BADGE_BORDER: Color = Color(1.0, 0.86, 0.42, 0.95)
+const FOCUS_BADGE_FG: Color = Color(1.0, 0.96, 0.78, 1.0)
 
 
 # === VIEW REFERENCES ===
@@ -130,7 +133,7 @@ func add_floater(
 	z: float,
 	text: String,
 	col: Color = Color(1.0, 0.96, 0.88),
-	font_sz: int = 16
+	font_sz: int = 18
 ) -> void:
 	if floaters_container == null:
 		return
@@ -228,16 +231,16 @@ func _build_top_bar(parent: VBoxContainer) -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(spacer)
 
-	var btn_hero: Button = UiThemeRef.make_btn("⭐ 加点", UiThemeRef.GOLD, UiThemeRef.INK_DARK, 13)
+	var btn_hero: Button = UiThemeRef.make_btn("⭐ 加点", UiThemeRef.GOLD, UiThemeRef.INK_DARK, 14)
 	btn_hero.pressed.connect(func() -> void: hero_hall_pressed.emit())
 
-	_btn_mute_play = UiThemeRef.make_btn("🔊 音效", UiThemeRef.BTN_DARK, UiThemeRef.CREAM_LIGHT, 13)
+	_btn_mute_play = UiThemeRef.make_btn("🔊 音效", UiThemeRef.BTN_DARK, UiThemeRef.CREAM_LIGHT, 14)
 	_btn_mute_play.pressed.connect(func() -> void: mute_toggled.emit())
 
-	var btn_pause: Button = UiThemeRef.make_btn("⏸ 暂停", UiThemeRef.BTN_DARK, UiThemeRef.CREAM_LIGHT, 13)
+	var btn_pause: Button = UiThemeRef.make_btn("⏸ 暂停", UiThemeRef.BTN_DARK, UiThemeRef.CREAM_LIGHT, 14)
 	btn_pause.pressed.connect(func() -> void: pause_pressed.emit())
 
-	var btn_select: Button = UiThemeRef.make_btn("🗺️ 选关", UiThemeRef.BTN_DARK, UiThemeRef.CREAM_LIGHT, 13)
+	var btn_select: Button = UiThemeRef.make_btn("🗺️ 选关", UiThemeRef.BTN_DARK, UiThemeRef.CREAM_LIGHT, 14)
 	btn_select.pressed.connect(func() -> void: exit_to_select_pressed.emit())
 
 	top.add_child(btn_hero)
@@ -259,12 +262,12 @@ func _build_wave_banner(parent: VBoxContainer) -> void:
 
 	_lbl_wb_title = Label.new()
 	_lbl_wb_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_wb_title.add_theme_font_size_override("font_size", 18)
+	_lbl_wb_title.add_theme_font_size_override("font_size", 20)
 	_lbl_wb_title.add_theme_color_override("font_color", UiThemeRef.CRIMSON_BANNER_TEXT)
 
 	_lbl_wb_sub = Label.new()
 	_lbl_wb_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_wb_sub.add_theme_font_size_override("font_size", 13)
+	_lbl_wb_sub.add_theme_font_size_override("font_size", 15)
 	_lbl_wb_sub.add_theme_color_override("font_color", UiThemeRef.TEXT_MUTED)
 
 	wb_vbox.add_child(_lbl_wb_title)
@@ -300,7 +303,7 @@ func _build_coop_alert(parent: VBoxContainer) -> void:
 	alert_row.add_child(_coop_alert_boss_card)
 
 	_lbl_coop_alert = Label.new()
-	_lbl_coop_alert.add_theme_font_size_override("font_size", 14)
+	_lbl_coop_alert.add_theme_font_size_override("font_size", 16)
 	_lbl_coop_alert.add_theme_color_override("font_color", UiThemeRef.INK_DARK)
 	_lbl_coop_alert.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	alert_row.add_child(_lbl_coop_alert)
@@ -320,7 +323,7 @@ func _build_bottom_dock(parent: VBoxContainer) -> void:
 		+ "P2: 方向键走  K抱/喂/建塔1  L扔  J互动/拉霸/游艺/建塔2  U普攻(无CD)  O招牌技",
 		UiThemeRef.TEXT_LIGHT,
 		UiThemeRef.CTRL_BAR_BG,
-		12
+		13
 	)
 	var ctrl_lbl: Label = ctrl_pill["label"]
 	ctrl_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -336,7 +339,7 @@ func _build_bottom_dock(parent: VBoxContainer) -> void:
 
 
 func _add_hud_chip(parent: HBoxContainer, text: String, bg: Color, fg: Color) -> Label:
-	var pill: Dictionary = UiThemeRef.make_pill(text, fg, bg, 13)
+	var pill: Dictionary = UiThemeRef.make_pill(text, fg, bg, 15)
 	var panel: PanelContainer = pill["panel"]
 	panel.add_theme_stylebox_override(
 		"panel",
@@ -351,7 +354,7 @@ func _build_hero_hud_card(parent: HBoxContainer, border_col: Color) -> Dictionar
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_theme_stylebox_override(
 		"panel",
-		UiThemeRef.make_style(UiThemeRef.PANEL_DARK_STRONG, border_col, 16, 3, 10, 7)
+		UiThemeRef.make_style(UiThemeRef.PANEL_DARK_STRONG, border_col, 16, 3, 12, 8)
 	)
 
 	var row: HBoxContainer = HBoxContainer.new()
@@ -362,7 +365,7 @@ func _build_hero_hud_card(parent: HBoxContainer, border_col: Color) -> Dictionar
 
 	var portrait_card: PanelContainer = PortraitLibraryRef.make_portrait_card(
 		null,
-		56,
+		60,
 		border_col,
 		14,
 		3
@@ -371,28 +374,44 @@ func _build_hero_hud_card(parent: HBoxContainer, border_col: Color) -> Dictionar
 
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	vbox.add_theme_constant_override("separation", 2)
+	vbox.add_theme_constant_override("separation", 3)
 	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(vbox)
 
 	var name_lbl: Label = Label.new()
-	name_lbl.add_theme_font_size_override("font_size", 13)
+	name_lbl.add_theme_font_size_override("font_size", 15)
 	name_lbl.add_theme_color_override("font_color", UiThemeRef.GOLD_BRIGHT)
 	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var skills_lbl: Label = Label.new()
-	skills_lbl.add_theme_font_size_override("font_size", 11)
+	skills_lbl.add_theme_font_size_override("font_size", 13)
 	skills_lbl.add_theme_color_override("font_color", UiThemeRef.TEXT_SOFT_LIGHT)
 	skills_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var towers_lbl: Label = Label.new()
-	towers_lbl.add_theme_font_size_override("font_size", 11)
+	towers_lbl.add_theme_font_size_override("font_size", 13)
 	towers_lbl.add_theme_color_override("font_color", border_col.lightened(0.35))
 	towers_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var focus_panel: PanelContainer = PanelContainer.new()
+	focus_panel.visible = false
+	focus_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	focus_panel.add_theme_stylebox_override(
+		"panel",
+		UiThemeRef.make_style(FOCUS_BADGE_BG, FOCUS_BADGE_BORDER, 9, 2, 8, 3)
+	)
+	var focus_lbl: Label = Label.new()
+	focus_lbl.add_theme_font_size_override("font_size", 13)
+	focus_lbl.add_theme_color_override("font_color", FOCUS_BADGE_FG)
+	focus_lbl.add_theme_color_override("font_outline_color", UiThemeRef.INK_DARK)
+	focus_lbl.add_theme_constant_override("outline_size", 3)
+	focus_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	focus_panel.add_child(focus_lbl)
 
 	vbox.add_child(name_lbl)
 	vbox.add_child(skills_lbl)
 	vbox.add_child(towers_lbl)
+	vbox.add_child(focus_panel)
 	parent.add_child(panel)
 	return {
 		"panel": panel,
@@ -401,6 +420,8 @@ func _build_hero_hud_card(parent: HBoxContainer, border_col: Color) -> Dictionar
 		"name": name_lbl,
 		"skills": skills_lbl,
 		"towers": towers_lbl,
+		"focus_panel": focus_panel,
+		"focus_lbl": focus_lbl,
 		"accent_col": border_col.lightened(0.35),
 	}
 
@@ -526,6 +547,15 @@ func _update_hero_cards(state: Dictionary, players: Array) -> void:
 		var towers_lbl: Label = card["towers"]
 		towers_lbl.text = _format_player_towers(player, idx, key_t1, key_t2, cost_mult)
 		towers_lbl.add_theme_color_override("font_color", card["accent_col"] as Color)
+
+		var focus_hint: String = String(player.get("focus_hint", ""))
+		var focus_panel: PanelContainer = card["focus_panel"]
+		var focus_lbl: Label = card["focus_lbl"]
+		if focus_hint != "":
+			focus_lbl.text = focus_hint
+			focus_panel.visible = true
+		else:
+			focus_panel.visible = false
 
 
 func _format_player_towers(

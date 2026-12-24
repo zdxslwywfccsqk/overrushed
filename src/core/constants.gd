@@ -22,8 +22,8 @@ const HERO_SAVE_PATH: String = "user://overrushed_heroes.json"
 const STARS_SAVE_PATH: String = "user://overrushed_stars.json"
 
 # === CAMERA & PHYSICS TUNING ===
-const CAM_BASE_POS: Vector3 = Vector3(0.0, 31.0, 27.5)
-const CAM_LOOK: Vector3 = Vector3(0.0, -0.3, 0.4)
+const CAM_BASE_POS: Vector3 = Vector3(0.0, 44.0, 29.5)
+const CAM_LOOK: Vector3 = Vector3(0.0, 0.0, 0.4)
 const MAX_DELTA_SEC: float = 0.05
 const HERO_BASIC_CD: float = 0.26
 

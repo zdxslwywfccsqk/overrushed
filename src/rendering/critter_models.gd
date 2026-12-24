@@ -297,51 +297,12 @@ static func animate_critter(node: Node3D, c: Dictionary, dt: float, t: float, up
 		else:
 			bar.visible = false
 
-	# Crisp Chinese Tag
+	# Keep 3D Tag permanently hidden (all feedback is delivered via 3D rings, bars, VFX & 2D HiDPI HUD)
 	var tag: Label3D = node.get_node_or_null("Tag") as Label3D
 	if tag != null:
-		var custom_txt: String = str(c.get("tag_text", c.get("tag", "")))
-		var ammo_val: int = int(c.get("ammo", -1))
-		var has_loaded_flag: bool = c.has("loaded")
-		var is_loaded: bool = bool(c.get("loaded", ammo_val > 0))
-		var needs_coop: bool = bool(c.get("coop_lift", c.get("needs_coop", c.get("show_coop_tag", false))))
-		var can_upg: bool = bool(c.get("can_upgrade", c.get("upgrade_prompt", false)))
-
-		if custom_txt != "":
-			tag.text = custom_txt
-			tag.modulate = c.get("tag_color", Color(1.0, 0.96, 0.86)) as Color
-			tag.visible = true
-		elif on_fire:
-			tag.text = "🔥 着火! 快泼冰水!"
-			tag.modulate = Color(1.0, 0.48, 0.22)
-			tag.visible = true
-		elif frozen:
-			tag.text = "🧊 冰封! 快破冰!"
-			tag.modulate = Color(0.54, 0.94, 1.0)
-			tag.visible = true
-		elif combo:
-			tag.text = "🔥超载合体!"
-			tag.modulate = Color(1.0, 0.88, 0.24)
-			tag.visible = true
-		elif needs_coop:
-			tag.text = "🤝 双人合抬"
-			tag.modulate = Color(1.0, 0.88, 0.42)
-			tag.visible = true
-		elif can_upg and upgrade_cost > 0:
-			tag.text = "⬆ 升级 %dG (E/J)" % upgrade_cost
-			tag.modulate = Color(0.68, 1.0, 0.58)
-			tag.visible = true
-		elif has_loaded_flag or (ammo_val >= 0 and int(c.get("max_ammo", 1)) > 0):
-			if is_loaded:
-				tag.text = "已装弹"
-				tag.modulate = Color(0.56, 0.96, 0.68)
-				tag.visible = true
-			else:
-				tag.text = "待装弹!"
-				tag.modulate = Color(1.0, 0.84, 0.36)
-				tag.visible = true
-		else:
-			tag.visible = false
+		tag.visible = false
+		if upgrade_cost < 0:
+			tag.text = ""
 
 
 # === FIGURINE BASE TRIM, CROWNS & LIFTING HANDLES ===

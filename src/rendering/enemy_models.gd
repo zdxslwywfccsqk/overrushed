@@ -367,8 +367,8 @@ static func animate_enemy(node: Node3D, e: Dictionary, dt: float, t: float) -> v
 				var sr: float = clampf(shield / shield_max, 0.0, 1.0) if shield > 0.0 else 1.0
 				MatLib.update_bar(sbar, sr, Color(0.32, 0.94, 1.0))
 			var stag: Label3D = dome.get_node_or_null("ShieldTag") as Label3D
-			if stag != null and e.has("shield_text"):
-				stag.text = str(e["shield_text"])
+			if stag != null:
+				stag.visible = false
 
 
 # === INTERNAL HELPERS ===
@@ -423,6 +423,7 @@ static func _build_coop_shield_dome(radius: float, col: Color, hp_y: float) -> N
 	var shield_tag: Label3D = MatLib.make_label3d("🛡️ 双人破盾! 敲双钟/合体弹!", Color(1.0, 0.94, 0.42), Color(0.14, 0.08, 0.20), 0.0092)
 	shield_tag.name = "ShieldTag"
 	shield_tag.position = Vector3(0.0, hp_y + 0.68, 0.0)
+	shield_tag.visible = false
 	g.add_child(shield_tag)
 	return g
 

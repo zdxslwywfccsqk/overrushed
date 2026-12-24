@@ -152,7 +152,7 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 	for mate_v in players:
 		var mate: Dictionary = mate_v
 		if mate != p and float(mate.get("sleep_timer", 0.0)) > 0.0 \
-		and p_pos.distance_to(Vector2(float(mate.get("x", 0.0)), float(mate.get("z", 0.0)))) < 2.6:
+		and p_pos.distance_to(Vector2(float(mate.get("x", 0.0)), float(mate.get("z", 0.0)))) < 2.8:
 			CoopSystemRef.wake_koala_coop(ctx, mate, p)
 			return
 
@@ -177,7 +177,7 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 	var stations: Array = stage.get("stations", [])
 
 	# 2. Ring Twin Co-op Bell Tower
-	var best_bell: Dictionary = _find_nearest_station(stations, p, p_pos, "bell", 2.5)
+	var best_bell: Dictionary = _find_nearest_station(stations, p, p_pos, "bell", 2.8)
 	if not best_bell.is_empty():
 		var sp: Vector3 = best_bell["pos"]
 		var side: String = "left" if String(best_bell.get("id", "")).ends_with("_l") else "right"
@@ -185,7 +185,7 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 		return
 
 	# 3. Pull Treehouse Resonance Lever
-	var best_lever: Dictionary = _find_nearest_station(stations, p, p_pos, "lever", 2.3)
+	var best_lever: Dictionary = _find_nearest_station(stations, p, p_pos, "lever", 2.8)
 	if not best_lever.is_empty():
 		var sp: Vector3 = best_lever["pos"]
 		if float(state.get("ult_energy", 0.0)) >= 100.0:
@@ -208,13 +208,13 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 		return
 
 	# 4. Trigger Gem Slot Machine House (slot_house)
-	var best_slot: Dictionary = _find_nearest_station(stations, p, p_pos, "slot_house", 2.6)
+	var best_slot: Dictionary = _find_nearest_station(stations, p, p_pos, "slot_house", 2.8)
 	if not best_slot.is_empty():
 		CasinoSystemRef.try_start_slot_spin(ctx, p, best_slot["pos"])
 		return
 
 	# 5. Trigger Lucky Arcade House (arcade_house)
-	var best_arcade: Dictionary = _find_nearest_station(stations, p, p_pos, "arcade_house", 2.6)
+	var best_arcade: Dictionary = _find_nearest_station(stations, p, p_pos, "arcade_house", 2.8)
 	if not best_arcade.is_empty():
 		CasinoSystemRef.play_lucky_arcade(ctx, p, best_arcade["pos"])
 		return
@@ -243,7 +243,7 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 	for w_v in woks:
 		var w: Dictionary = w_v
 		var w2: Vector2 = Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0)))
-		if float(w.get("frozen_timer", 0.0)) > 0.0 and p_pos.distance_to(w2) < 2.4:
+		if float(w.get("frozen_timer", 0.0)) > 0.0 and p_pos.distance_to(w2) < 2.8:
 			var sc: float = _facing_score(p, w2)
 			if sc < best_fw_sc:
 				best_fw_sc = sc
@@ -260,7 +260,7 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 		var b: Dictionary = b_v
 		var bcx: float = (float(b.get("min_x", 0.0)) + float(b.get("max_x", 0.0))) * 0.5
 		var bcz: float = (float(b.get("min_z", 0.0)) + float(b.get("max_z", 0.0))) * 0.5
-		if bool(b.get("broken", false)) and p_pos.distance_to(Vector2(bcx, bcz)) < 3.8:
+		if bool(b.get("broken", false)) and p_pos.distance_to(Vector2(bcx, bcz)) < 4.0:
 			b["repair"] = minf(100.0, float(b.get("repair", 0.0)) + 35.0)
 			SoundFX.play("bonk")
 			ctx.add_floater(bcx, bcz, "🔧 抢修木桥 %d%%" % int(b["repair"]), Color(1.0, 0.90, 0.72), 15)
@@ -277,7 +277,7 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 		var c: Dictionary = c_v
 		var c2: Vector2 = Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))
 		if String(c.get("kind", "")) == "turtle" and String(c.get("carried_by", "")) == "" \
-		and p_pos.distance_to(c2) < 3.6:
+		and p_pos.distance_to(c2) < 3.8:
 			var max_hp: float = float(c.get("max_hp", 100.0))
 			if bool(c.get("grumpy", false)) or float(c.get("hp", 0.0)) < max_hp * 0.78:
 				var sc: float = _facing_score(p, c2)
@@ -310,7 +310,7 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 		var w: Dictionary = w_v
 		var w2: Vector2 = Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0)))
 		if String(w.get("item", "")) == "raw_chili" and not bool(w.get("on_fire", false)) \
-		and p_pos.distance_to(w2) < 2.3:
+		and p_pos.distance_to(w2) < 2.8:
 			var sc: float = _facing_score(p, w2)
 			if sc < best_fan_sc:
 				best_fan_sc = sc
@@ -321,9 +321,17 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 		return
 
 
-## Returns the nearest facing-biased valid interactable target under reach for glowing Nintendo focus rings.
+## Returns the nearest facing-biased valid interactable target under reach for glowing Nintendo focus rings
+## and stores its crisp 2D HUD prompt in `p["focus_hint"]`.
 ## Returns {"pos": Vector3, "radius": float, "label": String} or {} when nothing is in reach.
 static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
+	var res: Dictionary = _compute_focus_target(state, p)
+	p["focus_target"] = res
+	p["focus_hint"] = String(res.get("label", ""))
+	return res
+
+
+static func _compute_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 	if float(p.get("stun_timer", 0.0)) > 0.0 or float(p.get("sleep_timer", 0.0)) > 0.0 \
 	or int(p.get("carried_by_teammate", 0)) > 0 or p.get("launch_fly", null) != null:
 		return {}
@@ -335,6 +343,9 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 	var critters: Array = state.get("critters", [])
 	var woks: Array = state.get("woks", [])
 	var holding_v: Variant = p.get("holding", null)
+	var is_p1: bool = int(p.get("id", 1)) == 1
+	var key_pick: String = "F" if is_p1 else "K"
+	var key_act: String = "E" if is_p1 else "J"
 
 	# Case 1: Holding a critter (1P light or 2P heavy) -> highlight best unoccupied placement pad
 	if holding_v is Dictionary:
@@ -344,7 +355,7 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 			var c: Dictionary = holding["ref"]
 			var is_turtle: bool = String(c.get("kind", "")) == "turtle"
 			var pads: Array = stage.get("road_pads", []) if is_turtle else stage.get("turret_pads", [])
-			var reach: float = 3.8 if is_turtle else (3.2 if hold_type == "heavy_coop" else 2.7)
+			var reach: float = 3.8 if is_turtle else (3.2 if hold_type == "heavy_coop" else 2.8)
 			var best_pad: Dictionary = {}
 			var best_sc: float = 1e9
 			for pad_v in pads:
@@ -371,7 +382,11 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 				return {
 					"pos": Vector3(pv.x, py, pv.z),
 					"radius": 1.18,
-					"label": "放置石龟" if is_turtle else "放置塔位",
+					"label": (
+						"🐢 路障位: [%s]放置石龟" % key_pick
+						if is_turtle
+						else "🏠 空塔位: [%s]放置魔兽" % key_pick
+					),
 				}
 			return {}
 
@@ -386,11 +401,11 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 					var w: Dictionary = w_v
 					var w2: Vector2 = Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0)))
 					if String(w.get("item", "")) == "" and not bool(w.get("on_fire", false)) \
-					and float(w.get("frozen_timer", 0.0)) <= 0.0 and p_pos.distance_to(w2) < 2.2:
+					and float(w.get("frozen_timer", 0.0)) <= 0.0 and p_pos.distance_to(w2) < 2.8:
 						var sc: float = _facing_score(p, w2) - 0.35
 						if sc < best_sc:
 							best_sc = sc
-							best_cand = _make_focus(state, w2.x, w2.y, 1.0, "下锅爆炒")
+							best_cand = _make_focus(state, w2.x, w2.y, 1.0, "🍳 村落灶房: [%s]下锅爆炒" % key_pick)
 
 			if kind == "ice_water":
 				var splash_r: float = float((state.get("mods", {}) as Dictionary).get("splash_radius", 3.5))
@@ -405,7 +420,7 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 						var sc: float = _facing_score(p, c2) - 0.45
 						if sc < best_sc:
 							best_sc = sc
-							best_cand = _make_focus(state, c2.x, c2.y, 1.12, "💧 冰水降温")
+							best_cand = _make_focus(state, c2.x, c2.y, 1.12, "💧 冰水灭火: [%s]降温" % key_pick)
 				for w_v in woks:
 					var w: Dictionary = w_v
 					var w2: Vector2 = Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0)))
@@ -413,7 +428,7 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 						var sc: float = _facing_score(p, w2) - 0.45
 						if sc < best_sc:
 							best_sc = sc
-							best_cand = _make_focus(state, w2.x, w2.y, 1.05, "💧 炒锅灭火")
+							best_cand = _make_focus(state, w2.x, w2.y, 1.05, "💧 村落灶房: [%s]浇水灭火" % key_pick)
 
 			var is_combo: bool = (kind == "combo_core")
 			var fx_p: float = px + float(p.get("fx", 1.0)) * 0.9
@@ -436,7 +451,7 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 				if not is_combo and TurretSystemRef.is_critter_loaded(c):
 					continue
 				var c2: Vector2 = Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))
-				if feed_origin.distance_to(c2) < 2.7 or p_pos.distance_to(c2) < 2.6:
+				if feed_origin.distance_to(c2) < 2.8 or p_pos.distance_to(c2) < 2.8:
 					var sc: float = _facing_score(p, c2)
 					if sc < best_sc:
 						best_sc = sc
@@ -445,7 +460,11 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 							c2.x,
 							c2.y,
 							1.08,
-							"🌟 合体超载" if is_combo else "投喂装弹"
+							(
+								"🌟 魔兽炮台: [%s]合体超载" % key_pick
+								if is_combo
+								else "🍽 魔兽炮台: [%s]投喂装弹" % key_pick
+							)
 						)
 
 			return best_cand
@@ -462,11 +481,11 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 		var mate: Dictionary = mate_v
 		if mate != p and float(mate.get("sleep_timer", 0.0)) > 0.0:
 			var m2: Vector2 = Vector2(float(mate.get("x", 0.0)), float(mate.get("z", 0.0)))
-			if p_pos.distance_to(m2) < 2.6:
+			if p_pos.distance_to(m2) < 2.8:
 				var sc: float = _facing_score(p, m2) - 0.70
 				if sc < best_score:
 					best_score = sc
-					best_res = _make_focus(state, m2.x, m2.y, 1.05, "⚡ 拍醒考拉")
+					best_res = _make_focus(state, m2.x, m2.y, 1.05, "⚡ 熟睡考拉: [%s]拍醒放天雷" % key_act)
 
 	# Broken bridges
 	var bridges: Array = state.get("bridges", [])
@@ -476,46 +495,52 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 			var bcx: float = (float(b.get("min_x", 0.0)) + float(b.get("max_x", 0.0))) * 0.5
 			var bcz: float = (float(b.get("min_z", 0.0)) + float(b.get("max_z", 0.0))) * 0.5
 			var b2: Vector2 = Vector2(bcx, bcz)
-			if p_pos.distance_to(b2) < 3.8:
+			if p_pos.distance_to(b2) < 4.0:
 				var sc: float = _facing_score(p, b2) - 0.65
 				if sc < best_score:
 					best_score = sc
-					best_res = _make_focus(state, bcx, bcz, 1.45, "🔧 抢修木桥")
+					best_res = _make_focus(state, bcx, bcz, 1.45, "🔧 村口木桥: [%s]抢修木桥" % key_act)
 
 	# Woks (frozen / ready to pick / cooking fan)
 	for w_v in woks:
 		var w: Dictionary = w_v
 		var w2: Vector2 = Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0)))
 		var d: float = p_pos.distance_to(w2)
-		if float(w.get("frozen_timer", 0.0)) > 0.0 and d < 2.4:
+		if float(w.get("frozen_timer", 0.0)) > 0.0 and d < 2.8:
 			var sc: float = _facing_score(p, w2) - 0.55
 			if sc < best_score:
 				best_score = sc
-				best_res = _make_focus(state, w2.x, w2.y, 1.0, "🔨 砸冰解冻")
-		elif String(w.get("item", "")) == "fried_chili" and d < 2.2:
+				best_res = _make_focus(state, w2.x, w2.y, 1.0, "🔨 冰封灶房: [%s]砸冰解冻" % key_act)
+		elif String(w.get("item", "")) == "fried_chili" and d < 2.8:
 			var sc: float = _facing_score(p, w2) - 0.40
 			if sc < best_score:
 				best_score = sc
-				best_res = _make_focus(state, w2.x, w2.y, 1.0, "🌶 端出爆炒")
-		elif String(w.get("item", "")) == "raw_chili" and not bool(w.get("on_fire", false)) and d < 2.3:
+				best_res = _make_focus(state, w2.x, w2.y, 1.0, "🍳 村落灶房: [%s]取料出锅" % key_pick)
+		elif String(w.get("item", "")) == "raw_chili" and not bool(w.get("on_fire", false)) and d < 2.8:
 			var sc: float = _facing_score(p, w2) + 0.10
 			if sc < best_score:
 				best_score = sc
-				best_res = _make_focus(state, w2.x, w2.y, 0.95, "🔥 扇风加速")
+				best_res = _make_focus(state, w2.x, w2.y, 0.95, "🍳 村落灶房: [%s]扇风加速" % key_act)
 
 	# Loose ground items
 	var loose_items: Array = state.get("loose_items", [])
 	for it_v in loose_items:
 		var it: Dictionary = it_v
 		var i2: Vector2 = Vector2(float(it.get("x", 0.0)), float(it.get("z", 0.0)))
-		if p_pos.distance_to(i2) < 2.1:
+		if p_pos.distance_to(i2) < 2.5:
 			var is_relay: bool = int(it.get("relay_owner", 0)) > 0 \
 				and int(it.get("relay_owner", 0)) != int(p.get("id", 0)) \
 				and float(it.get("relay_timer", 0.0)) > 0.0
 			var sc: float = _facing_score(p, i2) - (0.45 if is_relay else 0.15)
 			if sc < best_score:
 				best_score = sc
-				best_res = _make_focus(state, i2.x, i2.y, 0.72, "🌟 接力拾取" if is_relay else "拾取食材")
+				best_res = _make_focus(
+					state,
+					i2.x,
+					i2.y,
+					0.72,
+					("🌟 接力食材: [%s]接力合体" % key_pick) if is_relay else ("🎒 地面食材: [%s]拾取" % key_pick)
+				)
 
 	# Stations (supply houses, bell, lever, slot_house, arcade_house)
 	var stations: Array = stage.get("stations", [])
@@ -525,17 +550,26 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 		var sp: Vector3 = st_def["pos"]
 		var sp2: Vector2 = Vector2(sp.x, sp.z)
 		var d: float = p_pos.distance_to(sp2)
-		if stype in ["berry_box", "chili_box", "water_well"] and d < 2.3:
+		if stype in ["berry_box", "chili_box", "water_well"] and d < 2.8:
 			var sc: float = _facing_score(p, sp2)
 			if sc < best_score:
 				best_score = sc
-				best_res = _make_focus(state, sp.x, sp.z, 1.05, String(st_def.get("label", stype)))
-		elif stype == "bell" and d < 2.5:
+				var st_lbl: String = (
+					"🏠 浆果谷仓: [%s]取浆果" % key_pick
+					if stype == "berry_box"
+					else (
+						"🌶 辣椒谷仓: [%s]取生辣椒" % key_pick
+						if stype == "chili_box"
+						else "💧 山泉水井: [%s]打冰水" % key_pick
+					)
+				)
+				best_res = _make_focus(state, sp.x, sp.z, 1.05, st_lbl)
+		elif stype == "bell" and d < 2.8:
 			var sc: float = _facing_score(p, sp2) - 0.25
 			if sc < best_score:
 				best_score = sc
-				best_res = _make_focus(state, sp.x, sp.z, 1.10, "🔔 敲响村口警钟")
-		elif stype == "lever" and d < 2.3:
+				best_res = _make_focus(state, sp.x, sp.z, 1.10, "🔔 村口警钟: [%s]双人破盾" % key_act)
+		elif stype == "lever" and d < 2.8:
 			var ult_ready: bool = float(state.get("ult_energy", 0.0)) >= 100.0
 			var sc: float = _facing_score(p, sp2) - (0.55 if ult_ready else 0.0)
 			if sc < best_score:
@@ -545,9 +579,13 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 					sp.x,
 					sp.z,
 					1.05,
-					"🌳 拉杆净世金光!" if ult_ready else String(st_def.get("label", "古树共振杆"))
+					(
+						"🌳 古树共振杆: [%s]双人净世金光!" % key_act
+						if ult_ready
+						else "🌳 古树共振杆: [%s]充能%d%%" % [key_act, int(state.get("ult_energy", 0))]
+					)
 				)
-		elif stype == "slot_house" and d < 2.6:
+		elif stype == "slot_house" and d < 2.8:
 			var can_spin: bool = int(state.get("gems", 0)) >= GameData.SLOT_MACHINE_COST_GEMS
 			var sc: float = _facing_score(p, sp2) - (0.35 if can_spin else 0.05)
 			if sc < best_score:
@@ -557,16 +595,16 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 					sp.x,
 					sp.z,
 					1.22,
-					"🎰 晶钻老虎机 (%d💎)" % GameData.SLOT_MACHINE_COST_GEMS
+					"🎰 晶钻老虎机: [%s]拉霸(%d💎)" % [key_act, GameData.SLOT_MACHINE_COST_GEMS]
 				)
-		elif stype == "arcade_house" and d < 2.6:
+		elif stype == "arcade_house" and d < 2.8:
 			var acd: float = float(state.get("arcade_cd", 0.0))
 			var can_play: bool = acd <= 0.0 and int(state.get("gold", 0)) >= GameData.ARCADE_COST_GOLD
 			var sc: float = _facing_score(p, sp2) - (0.28 if can_play else 0.0)
 			var albl: String = (
-				"🎲 冷却 %.1fs" % acd
+				"🎲 幸运游艺屋: 冷却 %.1fs" % acd
 				if acd > 0.0
-				else "🎲 幸运游艺屋 (%dG)" % GameData.ARCADE_COST_GOLD
+				else "🎲 幸运游艺屋: [%s]博盲盒(%dG)" % [key_act, GameData.ARCADE_COST_GOLD]
 			)
 			if sc < best_score:
 				best_score = sc
@@ -575,8 +613,6 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 	# Empty direct-build plots (turret_pads & road_pads matching player's 2 asymmetric towers)
 	var kind0: String = _get_player_tower(p, 0)
 	var kind1: String = _get_player_tower(p, 1)
-	var k0_key: String = "F" if int(p.get("id", 1)) == 1 else "K"
-	var k1_key: String = "E" if int(p.get("id", 1)) == 1 else "J"
 	var k0_road: bool = bool(GameData.get_critter(kind0).get("is_roadblock", false))
 	var k1_road: bool = bool(GameData.get_critter(kind1).get("is_roadblock", false))
 
@@ -588,11 +624,11 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 				continue
 			var pv: Vector3 = pad["pos"]
 			var pv2: Vector2 = Vector2(pv.x, pv.z)
-			if p_pos.distance_to(pv2) < 2.5:
+			if p_pos.distance_to(pv2) < 2.8:
 				var sc: float = _facing_score(p, pv2) - 0.12
 				if sc < best_score:
 					best_score = sc
-					var lbl: String = _format_build_pad_label(state, kind0, k0_key, kind1, k1_key, false)
+					var lbl: String = _format_build_pad_label(state, kind0, key_pick, kind1, key_act, false)
 					best_res = _make_focus(state, pv.x, pv.z, 1.15, lbl)
 
 	if k0_road or k1_road:
@@ -603,11 +639,11 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 				continue
 			var pv: Vector3 = pad["pos"]
 			var pv2: Vector2 = Vector2(pv.x, pv.z)
-			if p_pos.distance_to(pv2) < 3.6:
+			if p_pos.distance_to(pv2) < 3.8:
 				var sc: float = _facing_score(p, pv2) - 0.12
 				if sc < best_score:
 					best_score = sc
-					var lbl: String = _format_build_pad_label(state, kind0, k0_key, kind1, k1_key, true)
+					var lbl: String = _format_build_pad_label(state, kind0, key_pick, kind1, key_act, true)
 					best_res = _make_focus(state, pv.x, pv.z, 1.18, lbl)
 
 	# Critters (frozen / repair turtle / upgrade / heavy 2P twin-lift)
@@ -618,27 +654,27 @@ static func find_focus_target(state: Dictionary, p: Dictionary) -> Dictionary:
 		var ck: String = String(c.get("kind", ""))
 		var c2: Vector2 = Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))
 		var d: float = p_pos.distance_to(c2)
-		var reach: float = 3.5 if ck == "turtle" else 2.5
+		var reach: float = 3.8 if ck == "turtle" else 2.8
 		if d >= reach:
 			continue
 		var lbl: String = ""
 		var bonus: float = 0.0
 		if float(c.get("frozen_timer", 0.0)) > 0.0:
-			lbl = "🔨 砸冰解冻"
+			lbl = "🔨 冰封魔兽: [%s]砸冰解冻" % key_act
 			bonus = -0.60
 		elif ck == "turtle" and (bool(c.get("grumpy", false)) or float(c.get("hp", 0.0)) < float(c.get("max_hp", 100.0)) * 0.78):
-			lbl = "🔔 修补石龟"
+			lbl = "🔔 胖石龟: [%s]修补龟壳" % key_act
 			bonus = -0.45
 		else:
 			var ucost: int = TurretSystemRef.get_upgrade_cost(state, c)
 			if ucost > 0 and int(state.get("gold", 0)) >= ucost:
-				lbl = "👑 升级(%dG)" % ucost
+				lbl = "⬆ 升级魔兽: [%s]升级(%dG)" % [key_act, ucost]
 				bonus = -0.22
 			elif bool(c.get("is_heavy", false)) and not bool(state.get("is_solo", false)):
-				lbl = "🤝 双人合抬"
+				lbl = "🤝 重炮换位: [%s]双人合抬" % key_pick
 				bonus = 0.05
 			elif ucost > 0:
-				lbl = "👑 升级需%dG" % ucost
+				lbl = "⬆ 升级魔兽: 需%dG" % ucost
 				bonus = 0.15
 		if lbl == "":
 			continue
@@ -856,7 +892,7 @@ static func _pick_from_world(ctx: MatchContextRef, p: Dictionary) -> void:
 	for w_v in woks:
 		var w: Dictionary = w_v
 		var w2: Vector2 = Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0)))
-		if String(w.get("item", "")) == "fried_chili" and p_pos.distance_to(w2) < 2.2:
+		if String(w.get("item", "")) == "fried_chili" and p_pos.distance_to(w2) < 2.8:
 			var sc: float = _facing_score(p, w2)
 			if sc < best_wok_sc:
 				best_wok_sc = sc
@@ -877,7 +913,7 @@ static func _pick_from_world(ctx: MatchContextRef, p: Dictionary) -> void:
 	for it_v in loose_items:
 		var it: Dictionary = it_v
 		var i2: Vector2 = Vector2(float(it.get("x", 0.0)), float(it.get("z", 0.0)))
-		if p_pos.distance_to(i2) < 2.1:
+		if p_pos.distance_to(i2) < 2.5:
 			var sc: float = _facing_score(p, i2)
 			if sc < best_it_sc:
 				best_it_sc = sc
@@ -905,7 +941,7 @@ static func _pick_from_world(ctx: MatchContextRef, p: Dictionary) -> void:
 		if stype in ["berry_box", "chili_box", "water_well"]:
 			var sp: Vector3 = st_def["pos"]
 			var sp2: Vector2 = Vector2(sp.x, sp.z)
-			if p_pos.distance_to(sp2) < 2.3:
+			if p_pos.distance_to(sp2) < 2.8:
 				var sc: float = _facing_score(p, sp2)
 				if sc < best_st_sc:
 					best_st_sc = sc
@@ -929,7 +965,7 @@ static func _pick_from_world(ctx: MatchContextRef, p: Dictionary) -> void:
 		if mate == p or int(mate.get("carried_by_teammate", 0)) > 0 or mate.get("launch_fly", null) != null:
 			continue
 		if float(mate.get("sleep_timer", 0.0)) > 0.0 \
-		and p_pos.distance_to(Vector2(float(mate.get("x", 0.0)), float(mate.get("z", 0.0)))) < 2.2:
+		and p_pos.distance_to(Vector2(float(mate.get("x", 0.0)), float(mate.get("z", 0.0)))) < 2.8:
 			CoopSystemRef.wake_koala_coop(ctx, mate, p)
 			return
 
@@ -950,7 +986,7 @@ static func _pick_from_world(ctx: MatchContextRef, p: Dictionary) -> void:
 		or String(c.get("stolen_by", "")) != "":
 			continue
 		var c2: Vector2 = Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))
-		if p_pos.distance_to(c2) < 2.4:
+		if p_pos.distance_to(c2) < 2.8:
 			var sc: float = _facing_score(p, c2)
 			if sc < best_heavy_sc:
 				best_heavy_sc = sc
@@ -971,7 +1007,7 @@ static func _pick_from_world(ctx: MatchContextRef, p: Dictionary) -> void:
 		var mate: Dictionary = mate_v
 		if mate == p or int(mate.get("carried_by_teammate", 0)) > 0 or mate.get("launch_fly", null) != null:
 			continue
-		if p_pos.distance_to(Vector2(float(mate.get("x", 0.0)), float(mate.get("z", 0.0)))) < 2.1:
+		if p_pos.distance_to(Vector2(float(mate.get("x", 0.0)), float(mate.get("z", 0.0)))) < 2.4:
 			if String(p.get("hero_id", "")) == "kangaroo":
 				mate["carried_by_teammate"] = int(p.get("id", 1))
 				p["holding"] = {"type": "teammate", "ref": mate}
@@ -1004,7 +1040,7 @@ static func _use_or_drop_held_item(ctx: MatchContextRef, p: Dictionary, kind: St
 			var w: Dictionary = w_v
 			var w2: Vector2 = Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0)))
 			if String(w.get("item", "")) == "" and not bool(w.get("on_fire", false)) \
-			and float(w.get("frozen_timer", 0.0)) <= 0.0 and p_pos.distance_to(w2) < 2.2:
+			and float(w.get("frozen_timer", 0.0)) <= 0.0 and p_pos.distance_to(w2) < 2.8:
 				var sc: float = _facing_score(p, w2)
 				if sc < best_w_sc:
 					best_w_sc = sc
@@ -1024,7 +1060,7 @@ static func _use_or_drop_held_item(ctx: MatchContextRef, p: Dictionary, kind: St
 			_pop_pouch(ctx, p)
 			return
 
-	var fres: int = TurretSystemRef.try_feed_nearby(ctx, fx_p, fz_p, kind, 2.7, p)
+	var fres: int = TurretSystemRef.try_feed_nearby(ctx, fx_p, fz_p, kind, 2.8, p)
 	if fres == 1:
 		p["holding"] = null
 		ctx.sync_player_hold_visual(p)
@@ -1045,7 +1081,7 @@ static func _place_held_critter(ctx: MatchContextRef, p: Dictionary, c: Dictiona
 	var stage: Dictionary = state.get("stage", {})
 	var is_turtle: bool = String(c.get("kind", "")) == "turtle"
 	var pads: Array = stage["road_pads"] if is_turtle else stage["turret_pads"]
-	var reach: float = 3.8 if is_turtle else 2.7
+	var reach: float = 3.8 if is_turtle else 2.8
 	var best_pad: Dictionary = {}
 	var best_sc: float = 1e9
 	var p_pos: Vector2 = Vector2(float(p.get("x", 0.0)), float(p.get("z", 0.0)))
@@ -1117,7 +1153,7 @@ static func _find_nearest_empty_pad_for_kind(
 	var meta: Dictionary = GameData.get_critter(kind)
 	var is_road: bool = bool(meta.get("is_roadblock", false))
 	var pads: Array = stage.get("road_pads", []) if is_road else stage.get("turret_pads", [])
-	var reach: float = 3.6 if is_road else 2.5
+	var reach: float = 3.8 if is_road else 2.8
 	var critters: Array = state.get("critters", [])
 	var best_pad: Dictionary = {}
 	var best_sc: float = 1e9
@@ -1178,10 +1214,10 @@ static func _format_build_pad_label(
 		var cost: int = TurretSystemRef.get_summon_cost(state, k)
 		var short_name: String = String(meta.get("short", k))
 		if cost < 0:
-			parts.append("%s:%s(满)" % [key_lbl, short_name])
+			parts.append("[%s]%s(满)" % [key_lbl, short_name])
 		else:
-			parts.append("%s:%s(%dG)" % [key_lbl, short_name, cost])
-	var prefix: String = "🐢 " if road_only else "🏠 "
+			parts.append("[%s]建%s%dG" % [key_lbl, short_name, cost])
+	var prefix: String = "路障位: " if road_only else "空地基: "
 	return prefix + " / ".join(PackedStringArray(parts))
 
 
@@ -1197,7 +1233,7 @@ static func _try_upgrade_nearby_critter(ctx: MatchContextRef, p: Dictionary, p_p
 		if ucost <= 0:
 			continue
 		var ck: String = String(c.get("kind", ""))
-		var reach: float = 3.4 if ck == "turtle" else 2.4
+		var reach: float = 3.8 if ck == "turtle" else 2.8
 		var c2: Vector2 = Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))
 		if p_pos.distance_to(c2) < reach:
 			var sc: float = _facing_score(p, c2)

@@ -40,6 +40,11 @@ const PROJECTILE_RADII: Dictionary = {
 	"kang_wave": 0.28,
 }
 
+const MAP_MIN_X: float = -24.5
+const MAP_MAX_X: float = 24.5
+const MAP_MIN_Z: float = -14.0
+const MAP_MAX_Z: float = 14.0
+
 
 # === PUBLIC API ===
 
@@ -65,6 +70,9 @@ static func start_wave(ctx: MatchContextRef, wave_idx: int) -> void:
 			var ln: String = lane_spec
 			if ln == "both":
 				ln = "top" if i % 2 == 0 else "bot"
+			elif ln == "all":
+				var lane_idx: int = i % 3
+				ln = "top" if lane_idx == 0 else ("mid" if lane_idx == 1 else "bot")
 			list.append({"t": dly + float(i) * iv, "lane": ln, "kind": kind})
 
 	state["wave_spawns"] = list
@@ -83,7 +91,9 @@ static func spawn_enemy(ctx: MatchContextRef, spec: Dictionary) -> void:
 	var state: Dictionary = ctx.state
 	var stage: Dictionary = state.get("stage", {})
 	var lane: String = String(spec.get("lane", "top"))
-	var path: Array = stage["path_top"] if lane == "top" else stage["path_bot"]
+	var path: Array = _resolve_lane_path(stage, lane)
+	if path.is_empty():
+		return
 	var kind: String = String(spec.get("kind", "grunt"))
 	var def: Dictionary = GameData.get_enemy(kind)
 	var hp: float = round(float(def.get("hp", 75.0)) * float(state.get("enemy_hp_mult", 1.0)))
@@ -94,6 +104,20 @@ static func spawn_enemy(ctx: MatchContextRef, spec: Dictionary) -> void:
 	if is_instance_valid(ctx.entities_root):
 		ctx.entities_root.add_child(node)
 
+	var init_dx: float = 1.0
+	var init_dz: float = 0.0
+	if path.size() >= 2:
+		var p1: Vector3 = path[1]
+		var d0x: float = p1.x - p0.x
+		var d0z: float = p1.z - p0.z
+		var d0_len: float = sqrt(d0x * d0x + d0z * d0z)
+		if d0_len > 0.001:
+			init_dx = d0x / d0_len
+			init_dz = d0z / d0_len
+
+	var bd_raw: Variant = stage.get("baby_dragon_pos", path[path.size() - 1])
+	var bd_pos: Vector3 = bd_raw as Vector3 if bd_raw is Vector3 else (path[path.size() - 1] as Vector3)
+
 	var is_boss: bool = bool(def.get("is_boss", false))
 	var enemies: Array = state.get("enemies", [])
 	enemies.append({
@@ -101,11 +125,12 @@ static func spawn_enemy(ctx: MatchContextRef, spec: Dictionary) -> void:
 		"kind": kind,
 		"lane": lane,
 		"path": path,
-		"wp": 1,
+		"home_pos": bd_pos,
+		"wp": 1 if path.size() > 1 else 0,
 		"x": p0.x,
 		"z": p0.z,
-		"dx": 1.0,
-		"dz": 0.0,
+		"dx": init_dx,
+		"dz": init_dz,
 		"hp": hp,
 		"max_hp": hp,
 		"speed": float(def.get("speed", 2.0)),
@@ -193,17 +218,34 @@ static func spawn_projectile(
 
 ## Computes the dynamic minimum X bound for enemy knockback across standard and expanded stages.
 static func get_stage_min_x(state: Dictionary) -> float:
-	var min_x: float = -20.0
+	var min_x: float = MAP_MIN_X
 	var stage: Dictionary = state.get("stage", {})
 	var spawns: Array = stage.get("spawns", [])
 	for sp_v in spawns:
 		if sp_v is Vector3:
-			min_x = minf(min_x, (sp_v as Vector3).x - 1.0)
+			min_x = minf(min_x, maxf(MAP_MIN_X, (sp_v as Vector3).x - 1.0))
 	var islands: Array = stage.get("islands", [])
 	for isl_v in islands:
 		var isl: Dictionary = isl_v
-		min_x = minf(min_x, float(isl.get("min_x", -20.0)) - 2.0)
-	return min_x
+		min_x = minf(min_x, maxf(MAP_MIN_X, float(isl.get("min_x", MAP_MIN_X)) - 1.0))
+	return clampf(min_x, MAP_MIN_X, MAP_MAX_X)
+
+
+## Pushes an enemy backward along its own path vector (-dx, -dz), clamped to the 52x30 grand map.
+static func apply_knockback(e: Dictionary, dist: float) -> void:
+	if dist <= 0.0 or bool(e.get("fleeing", false)):
+		return
+	var dir_x: float = float(e.get("dx", 1.0))
+	var dir_z: float = float(e.get("dz", 0.0))
+	var d_len: float = sqrt(dir_x * dir_x + dir_z * dir_z)
+	if d_len > 0.001:
+		dir_x /= d_len
+		dir_z /= d_len
+	else:
+		dir_x = 1.0
+		dir_z = 0.0
+	e["x"] = clampf(float(e.get("x", 0.0)) - dir_x * dist, MAP_MIN_X, MAP_MAX_X)
+	e["z"] = clampf(float(e.get("z", 0.0)) - dir_z * dist, MAP_MIN_Z, MAP_MAX_Z)
 
 
 ## Applies damage to an enemy, routing through Boss co-op shields, vulnerability crits, and armor.
@@ -239,7 +281,7 @@ static func apply_damage(ctx: MatchContextRef, e: Dictionary, raw_dmg: float, op
 	e["hit_flash"] = 0.12
 
 
-## Returns the highest-priority threat on the battlefield (poacher with critter > Boss > furthest right).
+## Returns the highest-priority threat on the battlefield (poacher with critter > Boss > furthest along route).
 static func find_most_dangerous_enemy(state: Dictionary) -> Dictionary:
 	var best: Dictionary = {}
 	var best_sc: float = -1e9
@@ -248,7 +290,7 @@ static func find_most_dangerous_enemy(state: Dictionary) -> Dictionary:
 		var e: Dictionary = e_v
 		var sc: float = (5000.0 if e.get("carrying_critter", null) != null else 0.0) \
 			+ (800.0 if bool(e.get("is_boss", false)) else 0.0) \
-			+ float(e.get("x", 0.0)) * 20.0
+			+ _enemy_progress_score(e)
 		if sc > best_sc:
 			best_sc = sc
 			best = e
@@ -266,7 +308,7 @@ static func find_enemy_in_range(state: Dictionary, x: float, z: float, rng: floa
 		var ex: float = float(e.get("x", 0.0))
 		var ez: float = float(e.get("z", 0.0))
 		if origin.distance_to(Vector2(ex, ez)) <= rng:
-			var sc: float = 99999.0 if e.get("carrying_critter", null) != null else ex
+			var sc: float = 99999.0 if e.get("carrying_critter", null) != null else _enemy_progress_score(e)
 			if sc > best_sc:
 				best_sc = sc
 				best = e
@@ -368,7 +410,9 @@ static func _update_enemies(ctx: MatchContextRef, dt: float) -> void:
 			if wp_idx >= path.size():
 				var dmg_base: int = int(e.get("dmg_base", 1))
 				var stage_d: Dictionary = state.get("stage", {})
-				var bd_pos: Vector3 = stage_d.get("baby_dragon_pos", Vector3(18.4, 0.0, 0.0))
+				var fallback_pos: Vector3 = e.get("home_pos", path[path.size() - 1]) as Vector3
+				var bd_raw: Variant = stage_d.get("baby_dragon_pos", fallback_pos)
+				var bd_pos: Vector3 = bd_raw as Vector3 if bd_raw is Vector3 else fallback_pos
 				if dmg_base > 0:
 					state["base_hp"] = maxi(0, int(state.get("base_hp", 0)) - dmg_base)
 					state["dragon_hurt_timer"] = 0.8
@@ -445,10 +489,13 @@ static func _update_enemy_abilities(ctx: MatchContextRef, e: Dictionary, dt: flo
 	var ex: float = float(e.get("x", 0.0))
 	var ez: float = float(e.get("z", 0.0))
 	var kind: String = String(e.get("kind", ""))
+	var path: Array = e.get("path", [])
+	var wp_idx: int = int(e.get("wp", 1))
+	var in_arena: bool = absf(ex) <= 23.0 and absf(ez) <= 13.0
 
 	# Boss periodic co-op resonance shield
 	if bool(e.get("is_boss", false)) and float(e.get("coop_shield_hp", 0.0)) <= 0.0 \
-	and float(e.get("vuln_timer", 0.0)) <= 0.0 and ex > -14.0:
+	and float(e.get("vuln_timer", 0.0)) <= 0.0 and in_arena:
 		e["shield_cd"] = float(e.get("shield_cd", 5.5)) - dt
 		if float(e["shield_cd"]) <= 0.0:
 			e["shield_cd"] = 13.5
@@ -458,7 +505,8 @@ static func _update_enemy_abilities(ctx: MatchContextRef, e: Dictionary, dt: flo
 			ctx.add_floater(ex, ez, "🛡️ Boss 开启双人共鸣护盾! 快敲双钟或用🌟合体弹破盾!", Color(1.0, 0.85, 0.32), 19)
 
 	# Stage 1 Boss bridge snip
-	if kind == "boss" and not bool(e.get("snip_done", false)) and ex >= -1.0:
+	var mid_wp: int = maxi(2, path.size() / 3)
+	if kind == "boss" and not bool(e.get("snip_done", false)) and wp_idx >= mid_wp:
 		e["snip_done"] = true
 		var bridges: Array = state.get("bridges", [])
 		for b_v in bridges:
@@ -474,7 +522,7 @@ static func _update_enemy_abilities(ctx: MatchContextRef, e: Dictionary, dt: flo
 				break
 
 	# Stage 2 Boss frost freeze
-	if kind == "boss_frost" and ex >= -8.0:
+	if kind == "boss_frost" and in_arena:
 		e["frost_cd"] = float(e.get("frost_cd", 6.5)) - dt
 		if float(e["frost_cd"]) <= 0.0:
 			e["frost_cd"] = 9.5
@@ -488,7 +536,7 @@ static func _update_enemy_abilities(ctx: MatchContextRef, e: Dictionary, dt: flo
 					break
 
 	# Arsonist wok ignition
-	if kind == "arson" and not bool(e.get("ability_done", false)) and ex >= -12.0 and ex <= 12.0:
+	if kind == "arson" and not bool(e.get("ability_done", false)) and in_arena:
 		var woks: Array = state.get("woks", [])
 		for w_v in woks:
 			var w: Dictionary = w_v
@@ -575,13 +623,12 @@ static func _update_projectiles(ctx: MatchContextRef, dt: float) -> void:
 					0.3
 				)
 				var impact: Vector2 = Vector2(tx, tz)
-				var min_x: float = get_stage_min_x(state)
 				for e_v in enemies:
 					var e: Dictionary = e_v
 					if impact.distance_to(Vector2(float(e.get("x", 0.0)), float(e.get("z", 0.0)))) <= aoe:
 						apply_damage(ctx, e, float(pr.get("dmg", 0.0)), pr)
 						if float(pr.get("knockback", 0.0)) > 0.0:
-							e["x"] = maxf(min_x, float(e.get("x", 0.0)) - float(pr["knockback"]))
+							apply_knockback(e, float(pr["knockback"]))
 						if float(pr.get("stun_dur", 0.0)) > 0.0:
 							e["stun_timer"] = maxf(float(e.get("stun_timer", 0.0)), float(pr["stun_dur"]))
 						if float(pr.get("slow", 0.0)) > 0.0:
@@ -593,7 +640,7 @@ static func _update_projectiles(ctx: MatchContextRef, dt: float) -> void:
 				var t_hit: Dictionary = target_v
 				apply_damage(ctx, t_hit, float(pr.get("dmg", 0.0)), pr)
 				if float(pr.get("knockback", 0.0)) > 0.0:
-					t_hit["x"] = maxf(get_stage_min_x(state), float(t_hit.get("x", 0.0)) - float(pr["knockback"]))
+					apply_knockback(t_hit, float(pr["knockback"]))
 				if float(pr.get("stun_dur", 0.0)) > 0.0:
 					t_hit["stun_timer"] = maxf(float(t_hit.get("stun_timer", 0.0)), float(pr["stun_dur"]))
 				if bool(pr.get("bounty_mark", false)):
@@ -659,3 +706,31 @@ static func _check_wave_and_end_state(ctx: MatchContextRef) -> void:
 			ctx.end_game(true)
 		else:
 			ctx.open_upgrade(bonus)
+
+
+static func _resolve_lane_path(stage: Dictionary, lane: String) -> Array:
+	var top_path: Array = stage.get("path_top", [])
+	if lane == "top":
+		return top_path
+	if lane == "mid":
+		var mid_v: Variant = stage.get("path_mid", null)
+		if mid_v is Array and not (mid_v as Array).is_empty():
+			return mid_v as Array
+		return top_path
+	if lane == "bot":
+		var bot_v: Variant = stage.get("path_bot", null)
+		if bot_v is Array and not (bot_v as Array).is_empty():
+			return bot_v as Array
+		return top_path
+	return top_path
+
+
+static func _enemy_progress_score(e: Dictionary) -> float:
+	var path: Array = e.get("path", [])
+	var psize: int = path.size()
+	if psize <= 1:
+		return float(e.get("x", 0.0)) * 20.0
+	var wp_idx: int = clampi(int(e.get("wp", 1)), 0, psize - 1)
+	var wp: Vector3 = path[wp_idx]
+	var dist_to_wp: float = Vector2(float(e.get("x", 0.0)), float(e.get("z", 0.0))).distance_to(Vector2(wp.x, wp.z))
+	return float(wp_idx) * 100.0 - dist_to_wp

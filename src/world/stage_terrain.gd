@@ -194,8 +194,25 @@ static func _make_label(
 	lbl.outline_modulate = COL_INK
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.visible = false
 	lbl.set_meta("_last_lbl", text)
 	return lbl
+
+
+static func _resolve_biome(stage: Dictionary) -> String:
+	var theme: String = str(stage.get("theme", "")).to_lower()
+	if theme.contains("onsen") or theme.contains("autumn") or theme.contains("maple") or theme.contains("frost"):
+		return "onsen"
+	if theme.contains("windmill") or theme.contains("plateau") or theme.contains("canyon"):
+		return "windmill"
+	if theme.contains("meadow") or theme.contains("oak") or theme.contains("village_meadow"):
+		return "meadow"
+	var chasm_type: String = str(get_any(stage, ["chasm_type", "chasmType"], "water")).to_lower()
+	if chasm_type == "lava":
+		return "onsen"
+	if chasm_type == "canyon":
+		return "windmill"
+	return "meadow"
 
 
 # === SHARED GEOMETRY & LOOKUP UTILITIES ===
@@ -255,14 +272,79 @@ static func point_in_any_rect(pt: Vector2, rects: Array, margin: float = 0.0) ->
 	return false
 
 
-# === CHASM BED (y = -2.2) & WATER / LAVA / CANYON SURFACE (y = -1.55) ===
-## Builds the expanded deep chasm bed and animated water/lava/canyon surface planes
-## sized to frame the 37 x 14.4 stages seamlessly.
+# === OUTER COUNTRYSIDE BACKDROP (Continuous 52x30 KR Village) OR CHASM BED ===
+## Builds either the lush 180 x 135 rolling countryside surround for continuous KR Animal Village
+## stages (when chasm_zones is empty), or the deep chasm bed + animated water/lava/canyon surface.
 static func build_chasm_and_surface(
 	root: Node3D,
 	stage: Dictionary,
 	animated_props: Array
 ) -> MeshInstance3D:
+	var chasms: Array = stage.get("chasm_zones", [])
+	var biome: String = _resolve_biome(stage)
+
+	if chasms.is_empty():
+		# Continuous 52 x 30 KR Animal Village: lush 180 x 135 outer countryside backdrop at y = -0.36
+		var bg_mesh: PlaneMesh = PlaneMesh.new()
+		bg_mesh.size = Vector2(180.0, 135.0)
+		bg_mesh.subdivide_width = 16
+		bg_mesh.subdivide_depth = 12
+
+		var bg_mat: ShaderMaterial
+		var hill_a_col: Color = Color(0.26, 0.64, 0.30)
+		var hill_b_col: Color = Color(0.20, 0.54, 0.25)
+		if biome == "onsen":
+			# Autumn red-leaf highland countryside
+			bg_mat = _toon(Color(0.42, 0.50, 0.24), {
+				"secondary": Color(0.58, 0.37, 0.19),
+				"pattern_mode": 1,
+				"pattern_scale": 0.16,
+				"rim_strength": 0.08,
+			})
+			hill_a_col = Color(0.56, 0.42, 0.22)
+			hill_b_col = Color(0.74, 0.34, 0.18)
+		elif biome == "windmill":
+			# Plateau sandstone countryside
+			bg_mat = _toon(Color(0.84, 0.56, 0.34), {
+				"secondary": Color(0.74, 0.45, 0.25),
+				"pattern_mode": 4,
+				"pattern_scale": 0.18,
+				"rim_strength": 0.08,
+			})
+			hill_a_col = Color(0.80, 0.48, 0.27)
+			hill_b_col = Color(0.66, 0.35, 0.19)
+		else:
+			# Lush rolling emerald meadow countryside
+			bg_mat = _toon(Color(0.23, 0.60, 0.28), {
+				"secondary": Color(0.17, 0.49, 0.23),
+				"pattern_mode": 1,
+				"pattern_scale": 0.16,
+				"rim_strength": 0.08,
+			})
+
+		_add_mesh(root, bg_mesh, bg_mat, Vector3(0.0, -0.36, 0.0), Vector3.ZERO, Vector3.ONE, false)
+
+		# Gentle rolling distant countryside hills well outside the playable 52 x 30 village
+		var hill_mat_a: ShaderMaterial = _toon(hill_a_col, { "rim_strength": 0.08 })
+		var hill_mat_b: ShaderMaterial = _toon(hill_b_col, { "rim_strength": 0.08 })
+		var hills: Array = [
+			[Vector3(-34.0, -1.6, -24.5), Vector3(13.0, 2.4, 8.5), 0],
+			[Vector3(-12.0, -1.8, -26.5), Vector3(16.0, 2.6, 9.0), 1],
+			[Vector3(14.0, -1.7, -26.0), Vector3(15.0, 2.5, 8.8), 0],
+			[Vector3(35.0, -1.6, -23.5), Vector3(13.5, 2.5, 8.5), 1],
+			[Vector3(-38.0, -1.7, -4.0), Vector3(10.0, 2.2, 13.0), 1],
+			[Vector3(38.0, -1.7, -3.0), Vector3(10.0, 2.2, 13.0), 0],
+			[Vector3(-35.0, -1.8, 22.0), Vector3(13.0, 2.2, 8.0), 0],
+			[Vector3(35.0, -1.8, 22.0), Vector3(13.0, 2.2, 8.0), 1],
+		]
+		for h_entry_v in hills:
+			var h_entry: Array = h_entry_v
+			var hmat: ShaderMaterial = hill_mat_a if int(h_entry[2]) == 0 else hill_mat_b
+			_add_mesh(root, _sphere(1.0, 14, 10), hmat, h_entry[0] as Vector3, Vector3.ZERO, h_entry[1] as Vector3, false)
+
+		# Return null so StageBuilder does not bob/snap the solid countryside plane to y = -1.55
+		return null
+
 	var chasm_type: String = str(get_any(stage, ["chasm_type", "chasmType"], "water"))
 
 	var bed_col: Color = COL_WATER_DEEP
@@ -271,14 +353,14 @@ static func build_chasm_and_surface(
 	elif chasm_type == "canyon":
 		bed_col = Color(0.36, 0.15, 0.09)
 
-	# Deep chasm under-bed strictly at y = -2.2 (covers expanded 37 x 14.4 stages & camera frustum)
+	# Deep chasm under-bed strictly at y = -2.2 (covers 180 x 135 1080p frustum seamlessly)
 	var bed_mesh: PlaneMesh = PlaneMesh.new()
-	bed_mesh.size = Vector2(134.0, 98.0)
+	bed_mesh.size = Vector2(180.0, 135.0)
 	_add_mesh(root, bed_mesh, _toon(bed_col, { "rim_strength": 0.0 }), Vector3(0.0, -2.2, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
 	# Surface plane strictly at y = -1.55
 	var surf_mesh: PlaneMesh = PlaneMesh.new()
-	surf_mesh.size = Vector2(130.0, 95.0)
+	surf_mesh.size = Vector2(180.0, 135.0)
 	surf_mesh.subdivide_width = 24
 	surf_mesh.subdivide_depth = 18
 
@@ -313,7 +395,6 @@ static func build_chasm_and_surface(
 	var water_mi: MeshInstance3D = _add_mesh(root, surf_mesh, surf_mat, Vector3(0.0, -1.55, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
 	# Surface ambient details (well separated vertically from y = -1.55)
-	var chasms: Array = stage.get("chasm_zones", [])
 	if chasm_type == "water":
 		var river_cx: float = 0.0
 		if not chasms.is_empty():
@@ -396,10 +477,89 @@ static func build_chasm_and_surface(
 	return water_mi
 
 
-# === RAISED BEVELED 3D ISLANDS & OUTER PERIMETER SCENERY ===
+# === RAISED BEVELED 3D ISLANDS / CONTINUOUS 50x29 KR VILLAGE & OUTER PERIMETER SCENERY ===
 static func build_islands(root: Node3D, stage: Dictionary, animated_props: Array) -> void:
-	var chasm_type: String = str(get_any(stage, ["chasm_type", "chasmType"], "water"))
+	var chasms: Array = stage.get("chasm_zones", [])
 	var islands: Array = stage.get("islands", [])
+	var biome: String = _resolve_biome(stage)
+
+	if chasms.is_empty():
+		# Continuous 52 x 30 KR Animal Village: single grand 50 x 29 ground slab + border wall
+		var min_x: float = -25.0
+		var max_x: float = 25.0
+		var min_z: float = -14.5
+		var max_z: float = 14.5
+		for isl_v in islands:
+			var b: Array[float] = rect_bounds(isl_v)
+			min_x = minf(min_x, b[0])
+			min_z = minf(min_z, b[1])
+			max_x = maxf(max_x, b[2])
+			max_z = maxf(max_z, b[3])
+
+		var w: float = max_x - min_x
+		var d: float = max_z - min_z
+		var cx: float = (min_x + max_x) * 0.5
+		var cz: float = (min_z + max_z) * 0.5
+
+		var vg: Node3D = Node3D.new()
+		vg.name = "VillageGroundSlab"
+		vg.position = Vector3(cx, 0.0, cz)
+		root.add_child(vg)
+
+		var top_mat: ShaderMaterial
+		var trim_col: Color = COL_GRASS_DARK
+		var skirt_col: Color = COL_DIRT_EDGE
+		if biome == "onsen":
+			top_mat = _toon(Color(0.56, 0.62, 0.28), {
+				"secondary": Color(0.46, 0.50, 0.22),
+				"pattern_mode": 1,
+				"pattern_scale": 0.44,
+			})
+			trim_col = Color(0.42, 0.34, 0.20)
+			skirt_col = Color(0.32, 0.24, 0.16)
+		elif biome == "windmill":
+			top_mat = _toon(Color(0.88, 0.62, 0.36), {
+				"secondary": Color(0.80, 0.52, 0.28),
+				"pattern_mode": 4,
+				"pattern_scale": 0.46,
+			})
+			trim_col = COL_CANYON_MID
+			skirt_col = COL_CANYON_DARK
+		else:
+			top_mat = _toon(COL_GRASS_LIGHT, {
+				"secondary": COL_GRASS_MID,
+				"pattern_mode": 1,
+				"pattern_scale": 0.44,
+			})
+
+		# Village ground slab (top flush at y = 0.0!) + beveled stone/earth trim down into y = -0.36 countryside
+		_add_mesh(vg, _box(w, 0.30, d), top_mat, Vector3(0.0, -0.15, 0.0))
+		_add_mesh(vg, _box(w + 0.42, 0.22, d + 0.42), _toon(trim_col), Vector3(0.0, -0.34, 0.0), Vector3.ZERO, Vector3.ONE, false)
+		_add_mesh(vg, _box(w + 0.86, 0.18, d + 0.86), _toon(skirt_col), Vector3(0.0, -0.44, 0.0), Vector3.ZERO, Vector3.ONE, false)
+
+		# Optional Stage 2 frost-flagstone patch if stage defines an ice_zone (flush at y = 0.007, cleanly below roads y = 0.025)
+		var ice_raw: Variant = stage.get("ice_zone", null)
+		if ice_raw is Dictionary:
+			var ib: Array[float] = rect_bounds(ice_raw)
+			var iw: float = maxf(0.5, ib[2] - ib[0])
+			var id: float = maxf(0.5, ib[3] - ib[1])
+			var icx: float = (ib[0] + ib[2]) * 0.5
+			var icz: float = (ib[1] + ib[3]) * 0.5
+			var ice_mat: ShaderMaterial = _toon(COL_ICE_LIGHT, {
+				"secondary": COL_ICE_MID,
+				"pattern_mode": 2,
+				"pattern_scale": 0.48,
+				"rim_color": Color(0.86, 0.98, 1.0),
+				"rim_strength": 0.38,
+			})
+			_add_mesh(root, _box(iw, 0.006, id), ice_mat, Vector3(icx, 0.004, icz), Vector3.ZERO, Vector3.ONE, false)
+
+		# Charming wooden-and-stone village border wall around the full 50 x 29 perimeter
+		_build_village_border_wall(root, min_x, min_z, max_x, max_z, stage, biome)
+		_build_outer_scenery(root, stage, animated_props)
+		return
+
+	var chasm_type: String = str(get_any(stage, ["chasm_type", "chasmType"], "water"))
 
 	for idx in range(islands.size()):
 		var bounds: Array[float] = rect_bounds(islands[idx])
@@ -543,186 +703,310 @@ static func build_islands(root: Node3D, stage: Dictionary, animated_props: Array
 				banner.position = Vector3(bs.x, -0.10, bs.y)
 				ig.add_child(banner)
 
-	_build_outer_scenery(root, chasm_type, animated_props)
+	_build_outer_scenery(root, stage, animated_props)
 
 
-## Places outer Animal Village scenery strictly outside expanded walkable islands (|z| >= 10.6, |x| <= 21.0).
-static func _build_outer_scenery(root: Node3D, chasm_type: String, animated_props: Array) -> void:
-	# Strictly outside expanded walkable play rectangles (|z| >= 10.6, |x| <= 21.0)
+## Builds a charming wooden-and-stone village border wall around the continuous 50 x 29 island,
+## leaving clean openings wherever roads or spawn entrances cross the perimeter.
+static func _build_village_border_wall(
+	root: Node3D,
+	min_x: float,
+	min_z: float,
+	max_x: float,
+	max_z: float,
+	stage: Dictionary,
+	biome: String
+) -> void:
+	var wall_root: Node3D = Node3D.new()
+	wall_root.name = "VillageBorderWall"
+	root.add_child(wall_root)
+
+	var stone_col: Color = Color(0.74, 0.72, 0.68)
+	var cap_col: Color = Color(0.86, 0.83, 0.77)
+	if biome == "windmill":
+		stone_col = Color(0.80, 0.54, 0.34)
+		cap_col = Color(0.92, 0.76, 0.54)
+	elif biome == "onsen":
+		stone_col = Color(0.60, 0.62, 0.68)
+		cap_col = Color(0.78, 0.80, 0.86)
+
+	var stone_mat: ShaderMaterial = _toon(stone_col)
+	var cap_mat: ShaderMaterial = _toon(cap_col)
+	var wood_post: ShaderMaterial = _toon(COL_WOOD_DARK)
+	var wood_rail: ShaderMaterial = _toon(COL_WOOD_LIGHT)
+	var lamp_glow: ShaderMaterial = _toon(Color(1.0, 0.90, 0.44), {
+		"emission": Color(1.0, 0.80, 0.22),
+		"emission_strength": 0.90,
+	})
+
+	# Collect road entry points & endpoints so border wall never blocks an entrance or the treehouse
+	var openings: Array[Vector2] = []
+	for sp_v in stage.get("spawns", []):
+		openings.append(pt_xz(sp_v))
+	var pkeys: Array[String] = ["path_top", "path_mid", "path_bot"]
+	for pkey: String in pkeys:
+		var pv: Variant = stage.get(pkey, [])
+		if pv is Array and not (pv as Array).is_empty():
+			var pa: Array = pv
+			openings.append(pt_xz(pa[0]))
+			openings.append(pt_xz(pa[pa.size() - 1]))
+	var bd_raw: Variant = get_any(stage, ["baby_dragon_pos", "babyDragonPos"], null)
+	if bd_raw != null:
+		openings.append(pt_xz(bd_raw))
+
+	var step: float = 2.50
+	var gap_r: float = 2.45
+
+	# North (min_z) & South (max_z) horizontal walls
+	var h_zs: Array[float] = [min_z - 0.14, max_z + 0.14]
+	for wz: float in h_zs:
+		var x_cur: float = min_x + 0.5
+		while x_cur < max_x - 0.5:
+			var x_next: float = minf(max_x - 0.5, x_cur + step)
+			var mx: float = (x_cur + x_next) * 0.5
+			var seg_w: float = x_next - x_cur
+			if not _is_near_any_pt(Vector2(mx, wz), openings, gap_r):
+				_add_mesh(wall_root, _box(seg_w, 0.42, 0.34), stone_mat, Vector3(mx, 0.21, wz))
+				_add_mesh(wall_root, _box(seg_w + 0.04, 0.09, 0.42), cap_mat, Vector3(mx, 0.455, wz))
+				_add_mesh(wall_root, _box(seg_w, 0.08, 0.09), wood_rail, Vector3(mx, 0.72, wz), Vector3.ZERO, Vector3.ONE, false)
+				_add_mesh(wall_root, _box(seg_w, 0.07, 0.08), wood_rail, Vector3(mx, 0.92, wz), Vector3.ZERO, Vector3.ONE, false)
+				_add_mesh(wall_root, _box(0.20, 0.98, 0.20), wood_post, Vector3(x_cur, 0.52, wz))
+				_add_mesh(wall_root, _box(0.20, 0.98, 0.20), wood_post, Vector3(x_next, 0.52, wz))
+			x_cur = x_next
+
+	# West (min_x) & East (max_x) vertical walls
+	var v_xs: Array[float] = [min_x - 0.14, max_x + 0.14]
+	for wx: float in v_xs:
+		var z_cur: float = min_z + 0.5
+		while z_cur < max_z - 0.5:
+			var z_next: float = minf(max_z - 0.5, z_cur + step)
+			var mz: float = (z_cur + z_next) * 0.5
+			var seg_d: float = z_next - z_cur
+			if not _is_near_any_pt(Vector2(wx, mz), openings, gap_r):
+				_add_mesh(wall_root, _box(0.34, 0.42, seg_d), stone_mat, Vector3(wx, 0.21, mz))
+				_add_mesh(wall_root, _box(0.42, 0.09, seg_d + 0.04), cap_mat, Vector3(wx, 0.455, mz))
+				_add_mesh(wall_root, _box(0.09, 0.08, seg_d), wood_rail, Vector3(wx, 0.72, mz), Vector3.ZERO, Vector3.ONE, false)
+				_add_mesh(wall_root, _box(0.08, 0.07, seg_d), wood_rail, Vector3(wx, 0.92, mz), Vector3.ZERO, Vector3.ONE, false)
+				_add_mesh(wall_root, _box(0.20, 0.98, 0.20), wood_post, Vector3(wx, 0.52, z_cur))
+				_add_mesh(wall_root, _box(0.20, 0.98, 0.20), wood_post, Vector3(wx, 0.52, z_next))
+			z_cur = z_next
+
+	# 4 Charming corner stone pillars with warm glowing village lanterns
+	var corners: Array[Vector2] = [
+		Vector2(min_x - 0.14, min_z - 0.14),
+		Vector2(max_x + 0.14, min_z - 0.14),
+		Vector2(min_x - 0.14, max_z + 0.14),
+		Vector2(max_x + 0.14, max_z + 0.14),
+	]
+	for co: Vector2 in corners:
+		_add_mesh(wall_root, _box(0.56, 1.04, 0.56), stone_mat, Vector3(co.x, 0.52, co.y))
+		_add_mesh(wall_root, _box(0.66, 0.12, 0.66), cap_mat, Vector3(co.x, 1.08, co.y))
+		_add_mesh(wall_root, _cyl(0.14, 0.17, 0.26, 6), lamp_glow, Vector3(co.x, 1.28, co.y), Vector3.ZERO, Vector3.ONE, false)
+		_add_mesh(wall_root, _cone(0.26, 0.20, 6), wood_post, Vector3(co.x, 1.48, co.y))
+
+
+static func _is_near_any_pt(pt: Vector2, pts: Array[Vector2], radius: float) -> bool:
+	for p: Vector2 in pts:
+		if pt.distance_to(p) <= radius:
+			return true
+	return false
+
+
+## Places lush outer Animal Village cottages, rounded apple/maple/pine trees, white village fences,
+## colorful flower beds, and Stage 3 spinning windmills strictly outside the 52 x 30 village perimeter
+## (|x| >= 26.8 or |z| >= 16.0).
+static func _build_outer_scenery(root: Node3D, stage: Dictionary, animated_props: Array) -> void:
 	var prop_root: Node3D = Node3D.new()
 	prop_root.name = "OuterScenery"
 	root.add_child(prop_root)
+
+	var biome: String = _resolve_biome(stage)
+	var chasms: Array = stage.get("chasm_zones", [])
+	var ground_y: float = -0.36 if chasms.is_empty() else -0.05
+	var need_islets: bool = not chasms.is_empty()
+
+	var spawns: Array[Vector2] = []
+	for sp_v in stage.get("spawns", []):
+		spawns.append(pt_xz(sp_v))
 
 	var roof_red: Color = COL_CRIMSON
 	var roof_teal: Color = Color(0.18, 0.66, 0.62)
 	var roof_amber: Color = Color(0.92, 0.60, 0.18)
 	var roof_ice: Color = Color(0.28, 0.62, 0.84)
 
-	if chasm_type == "water":
-		# Stage 1: 青草橡树村 — cozy Animal Village cottages alongside rounded apple trees & flower shrubs
-		var islet_mat: ShaderMaterial = _toon(COL_GRASS_MID)
-		var edge_spots: Array = [
-			[-20.2, -10.8, "tree", 0.0],
-			[-15.4, -11.3, "cottage_red", 0.14],
-			[-10.2, -10.9, "tree", 0.0],
-			[-5.0, -11.2, "shrub", 0.0],
-			[4.8, -11.3, "cottage_teal", -0.12],
-			[10.4, -10.9, "tree", 0.0],
-			[15.6, -11.3, "cottage_amber", -0.16],
-			[20.4, -10.8, "tree", 0.0],
-			[-20.2, 10.8, "tree", 0.0],
-			[-15.2, 11.2, "shrub", 0.0],
-			[-10.0, 11.3, "cottage_amber", 0.18],
-			[-4.6, 11.1, "shrub", 0.0],
-			[5.0, 11.1, "tree", 0.0],
-			[10.6, 11.3, "cottage_red", -0.15],
-			[15.4, 11.2, "shrub", 0.0],
-			[20.4, 10.8, "tree", 0.0],
-		]
-		for i: int in range(edge_spots.size()):
-			var sp: Array = edge_spots[i]
-			var px: float = float(sp[0])
-			var pz: float = float(sp[1])
-			var kind: String = str(sp[2])
-			var yaw: float = float(sp[3])
-			var is_cottage: bool = kind.begins_with("cottage_")
-			var r_top: float = 1.38 if is_cottage else 0.95
-			var r_bot: float = 1.58 if is_cottage else 1.15
+	var islet_col: Color = COL_GRASS_MID
+	if biome == "onsen":
+		islet_col = Color(0.46, 0.50, 0.24)
+	elif biome == "windmill":
+		islet_col = COL_CANYON_MID
+	var islet_mat: ShaderMaterial = _toon(islet_col)
+
+	# Perimeter props strictly at |x| >= 26.8 or |z| >= 16.0 (framing the grand 52 x 30 KR village!)
+	# Each entry: [x, z, kind, yaw]
+	var spots: Array = [
+		# --- North Rim (z = -17.2 .. -18.8) ---
+		[-28.4, -17.4, "tree", 0.0],
+		[-23.2, -17.8, "cottage_red", 0.16],
+		[-18.8, -17.0, "flower_bed", 0.0],
+		[-14.6, -17.6, "tree", 0.0],
+		[-9.4, -18.0, "windmill_or_cottage_teal", 0.08],
+		[-4.6, -16.8, "fence_h", 0.0],
+		[0.0, -18.0, "cottage_amber", 0.0],
+		[4.8, -16.8, "fence_h", 0.0],
+		[9.6, -18.0, "windmill_or_cottage_red", -0.08],
+		[14.8, -17.4, "tree", 0.0],
+		[19.2, -17.0, "flower_bed", 0.0],
+		[23.6, -17.8, "cottage_teal", -0.16],
+		[28.4, -17.4, "tree", 0.0],
+		# --- South Rim (z = 16.6 .. 17.8) ---
+		[-27.8, 16.8, "tree", 0.0],
+		[-21.8, 17.2, "cottage_amber", 0.18],
+		[-16.2, 16.6, "flower_bed", 0.0],
+		[-11.0, 17.0, "tree", 0.0],
+		[-5.6, 16.6, "fence_h", 0.0],
+		[0.0, 17.2, "flower_bed", 0.0],
+		[5.6, 16.6, "fence_h", 0.0],
+		[11.2, 17.0, "cottage_red", -0.14],
+		[16.8, 16.6, "flower_bed", 0.0],
+		[22.2, 17.2, "tree", 0.0],
+		[27.8, 16.8, "cottage_teal", -0.18],
+		# --- West Flank (x = -27.8 .. -29.2) ---
+		[-28.4, -11.4, "cottage_teal", 1.38],
+		[-27.6, -6.4, "tree", 0.0],
+		[-28.2, -1.6, "flower_bed", PI * 0.5],
+		[-27.6, 3.6, "fence_v", 0.0],
+		[-28.6, 8.8, "windmill_or_cottage_amber", 1.50],
+		[-27.6, 12.6, "tree", 0.0],
+		# --- East Flank (x = 27.8 .. 29.2) ---
+		[28.6, -11.4, "windmill_or_cottage_amber", -1.42],
+		[27.6, -6.2, "tree", 0.0],
+		[28.2, -1.2, "flower_bed", PI * 0.5],
+		[27.6, 4.2, "fence_v", 0.0],
+		[28.6, 9.2, "cottage_red", -1.48],
+		[27.6, 12.8, "tree", 0.0],
+	]
+
+	for i: int in range(spots.size()):
+		var sp: Array = spots[i]
+		var px: float = float(sp[0])
+		var pz: float = float(sp[1])
+		var kind: String = str(sp[2])
+		var yaw: float = float(sp[3])
+
+		# Never obstruct an incoming spawn lane approach!
+		if _is_near_any_pt(Vector2(px, pz), spawns, 3.6):
+			continue
+
+		var is_large: bool = kind.contains("cottage") or kind.contains("windmill")
+		if need_islets:
+			var r_top: float = 1.65 if is_large else 1.12
+			var r_bot: float = 1.90 if is_large else 1.35
 			_add_mesh(prop_root, _cyl(r_top, r_bot, 1.55, 10), islet_mat, Vector3(px, -0.82, pz))
-			var obj: Node3D
-			if kind == "cottage_red":
-				obj = _create_village_cottage(roof_red, 0.96)
-			elif kind == "cottage_teal":
-				obj = _create_village_cottage(roof_teal, 0.98)
-			elif kind == "cottage_amber":
-				obj = _create_village_cottage(roof_amber, 0.94)
-			elif kind == "tree":
-				obj = _create_toy_pine_tree(0.90 + float(i % 3) * 0.12)
-			else:
-				obj = _create_shrub(1.02, true)
-			obj.position = Vector3(px, -0.05, pz)
-			obj.rotation.y = yaw
-			prop_root.add_child(obj)
-	elif chasm_type == "lava":
-		# Stage 2: 温泉红叶村 — North Frost side (frosted pines, snowy cottages, ice crystals)
-		# & South Hot-Spring side (autumn maple-red trees, warm onsen cottages, tavern lanterns)
-		var ice_islet_mat: ShaderMaterial = _toon(COL_ICE_MID)
-		var basalt_mat: ShaderMaterial = _toon(Color(0.29, 0.21, 0.28))
-		var xs: Array[float] = [-20.2, -14.8, -9.2, -3.4, 2.6, 8.6, 14.4, 20.0]
-		for i: int in range(xs.size()):
-			var px: float = xs[i]
-			# North Frost Rim (z = -11.1)
-			var n_is_cottage: bool = (i == 1 or i == 5)
-			var nr_top: float = 1.36 if n_is_cottage else 0.96
-			var nr_bot: float = 1.56 if n_is_cottage else 1.16
-			_add_mesh(prop_root, _cyl(nr_top, nr_bot, 1.50, 10), ice_islet_mat, Vector3(px, -0.84, -11.1))
-			var n_obj: Node3D
-			if n_is_cottage:
-				n_obj = _create_village_cottage(roof_ice if i == 1 else roof_teal, 0.95)
-				n_obj.rotation.y = 0.14 if i == 1 else -0.14
-			elif i % 2 == 0:
-				n_obj = _create_frosted_pine_tree(0.92 + float(i % 3) * 0.10)
-			else:
-				n_obj = _create_ice_crystal_cluster(0.92 + float(i % 2) * 0.22, animated_props, float(i) * 0.9)
-			n_obj.position = Vector3(px, -0.10, -11.1)
-			prop_root.add_child(n_obj)
 
-			# South Hot-Spring Maple Rim (z = +11.1)
-			var s_is_cottage: bool = (i == 2 or i == 6)
-			var sr_top: float = 1.36 if s_is_cottage else 0.96
-			var sr_bot: float = 1.56 if s_is_cottage else 1.16
-			_add_mesh(prop_root, _cyl(sr_top, sr_bot, 1.50, 10), basalt_mat, Vector3(px, -0.84, 11.1))
-			var s_obj: Node3D
-			if s_is_cottage:
-				s_obj = _create_village_cottage(roof_red if i == 2 else roof_amber, 0.95)
-				s_obj.rotation.y = 0.16 if i == 2 else -0.16
-			elif i % 2 == 0 or i == 1 or i == 5:
-				s_obj = _create_autumn_maple_tree(0.92 + float(i % 3) * 0.10)
+		var obj: Node3D
+		if kind == "windmill_or_cottage_teal":
+			if biome == "windmill":
+				obj = _create_windmill(animated_props, float(i) * 1.1)
+				obj.scale = Vector3.ONE * 1.25
 			else:
-				s_obj = _create_tavern_lantern_post(0.92)
-			s_obj.position = Vector3(px, -0.10, 11.1)
-			prop_root.add_child(s_obj)
-	else:
-		# Stage 3: 风车高原古村 — Spinning Village Windmills, plateau cottages, cacti & red-rock mesas
-		var mesa_mat: ShaderMaterial = _toon(COL_CANYON_MID)
-		var xs: Array[float] = [-20.2, -14.8, -9.0, -3.0, 3.0, 9.0, 14.8, 20.2]
-		for i: int in range(xs.size()):
-			var px: float = xs[i]
-			for s_idx: int in range(2):
-				var pz: float = -11.2 if s_idx == 0 else 11.2
-				var is_windmill: bool = (
-					(s_idx == 0 and (i == 1 or i == 3 or i == 6))
-					or (s_idx == 1 and (i == 2 or i == 5))
-				)
-				var is_cottage: bool = (
-					(s_idx == 0 and (i == 4))
-					or (s_idx == 1 and (i == 1 or i == 6))
-				)
-				var mr_top: float = 1.44 if (is_windmill or is_cottage) else 1.02
-				var mr_bot: float = 1.66 if (is_windmill or is_cottage) else 1.26
-				_add_mesh(prop_root, _cyl(mr_top, mr_bot, 1.50, 8), mesa_mat, Vector3(px, -0.84, pz))
-				if is_windmill:
-					var wm: Node3D = _create_windmill(animated_props, float(i) * 1.1 + float(s_idx) * 2.3)
-					wm.position = Vector3(px, -0.10, pz)
-					wm.rotation.y = 0.12 if px < 0.0 else -0.12
-					prop_root.add_child(wm)
-				elif is_cottage:
-					var cot: Node3D = _create_village_cottage(roof_amber if (i + s_idx) % 2 == 0 else roof_red, 0.96)
-					cot.position = Vector3(px, -0.10, pz)
-					cot.rotation.y = 0.14 if px < 0.0 else -0.14
-					prop_root.add_child(cot)
-				elif (i + s_idx) % 2 == 0:
-					var cac: Node3D = _create_cactus(0.92 + float(i % 2) * 0.18)
-					cac.position = Vector3(px, -0.10, pz)
-					prop_root.add_child(cac)
-				else:
-					var pillar: Node3D = _create_red_rock_pillar(0.86 + float(i % 2) * 0.18, float(i) * 0.7)
-					pillar.position = Vector3(px, -0.10, pz)
-					prop_root.add_child(pillar)
+				obj = _create_village_cottage(roof_ice if biome == "onsen" else roof_teal, 1.18)
+		elif kind == "windmill_or_cottage_red":
+			if biome == "windmill":
+				obj = _create_windmill(animated_props, float(i) * 1.3 + 0.9)
+				obj.scale = Vector3.ONE * 1.25
+			else:
+				obj = _create_village_cottage(roof_red, 1.18)
+		elif kind == "windmill_or_cottage_amber":
+			if biome == "windmill":
+				obj = _create_windmill(animated_props, float(i) * 0.9 + 1.8)
+				obj.scale = Vector3.ONE * 1.22
+			else:
+				obj = _create_village_cottage(roof_amber, 1.16)
+		elif kind == "cottage_red":
+			obj = _create_village_cottage(roof_red, 1.16)
+		elif kind == "cottage_teal":
+			obj = _create_village_cottage(roof_ice if (biome == "onsen" and pz < 0.0) else roof_teal, 1.16)
+		elif kind == "cottage_amber":
+			obj = _create_village_cottage(roof_amber, 1.15)
+		elif kind == "fence_h":
+			obj = _create_white_village_fence(4.4)
+		elif kind == "fence_v":
+			obj = _create_white_village_fence(4.2)
+			yaw = PI * 0.5
+		elif kind == "flower_bed":
+			obj = _create_flower_bed(1.22, i)
+		else:
+			# Biome-themed rounded apple / autumn maple / frosted pine / plateau tree
+			var t_scale: float = 1.12 + float(i % 3) * 0.14
+			if biome == "onsen":
+				obj = _create_frosted_pine_tree(t_scale) if (pz < -6.0 and i % 2 == 0) else _create_autumn_maple_tree(t_scale)
+			elif biome == "windmill":
+				obj = _create_autumn_maple_tree(t_scale * 0.95) if (i % 2 == 0) else _create_cactus(t_scale)
+			else:
+				obj = _create_toy_pine_tree(t_scale)
+
+		obj.position = Vector3(px, ground_y, pz)
+		obj.rotation.y = yaw
+		prop_root.add_child(obj)
 
 
-# === VIADUCT & PAVED COBBLESTONE ROADS (pattern_mode = 5) + SPAWN ARCHWAYS ===
+# === KR COBBLESTONE VILLAGE ROADS (path_top, path_mid, path_bot) + SPAWN ARCHWAYS ===
 static func build_roads(root: Node3D, stage: Dictionary) -> void:
-	var chasm_type: String = str(get_any(stage, ["chasm_type", "chasmType"], "water"))
-	var road_width: float = 1.90
+	var biome: String = _resolve_biome(stage)
+	var road_width: float = 2.55
 	var road_h: float = 0.24
 
-	var road_col: Color = COL_DIRT_ROAD
-	var road_sec: Color = COL_DIRT_ROAD_ALT
-	var curb_col: Color = COL_DIRT_EDGE
-	var corner_col: Color = Color(0.76, 0.56, 0.35)
+	var road_col: Color = Color(0.84, 0.72, 0.50)
+	var road_sec: Color = Color(0.73, 0.59, 0.38)
+	var curb_stone_col: Color = Color(0.64, 0.56, 0.44)
+	var curb_trim_col: Color = COL_WOOD_MID
+	var corner_col: Color = Color(0.78, 0.65, 0.44)
+	var arrow_col: Color = Color(0.99, 0.93, 0.72)
 	var pillar_col: Color = COL_STONE_DARK
 
-	if chasm_type == "lava":
-		road_col = Color(0.50, 0.52, 0.62)
-		road_sec = Color(0.41, 0.43, 0.53)
-		curb_col = Color(0.32, 0.30, 0.39)
-		corner_col = Color(0.38, 0.40, 0.50)
-	elif chasm_type == "canyon":
-		road_col = Color(0.92, 0.77, 0.55)
-		road_sec = Color(0.83, 0.65, 0.42)
-		curb_col = COL_CANYON_DARK
-		corner_col = Color(0.80, 0.62, 0.39)
+	if biome == "onsen":
+		road_col = Color(0.62, 0.64, 0.72)
+		road_sec = Color(0.50, 0.52, 0.62)
+		curb_stone_col = Color(0.42, 0.42, 0.52)
+		curb_trim_col = COL_WOOD_DARK
+		corner_col = Color(0.55, 0.57, 0.66)
+		arrow_col = Color(0.96, 0.93, 0.80)
+	elif biome == "windmill":
+		road_col = Color(0.92, 0.79, 0.57)
+		road_sec = Color(0.82, 0.65, 0.43)
+		curb_stone_col = Color(0.66, 0.38, 0.24)
+		curb_trim_col = COL_CANYON_DARK
+		corner_col = Color(0.86, 0.70, 0.48)
+		arrow_col = Color(1.0, 0.95, 0.76)
 		pillar_col = COL_CANYON_DARK
 
 	var road_mat: ShaderMaterial = _toon(road_col, {
 		"secondary": road_sec,
 		"pattern_mode": 5,
-		"pattern_scale": 0.55,
+		"pattern_scale": 0.50,
 	})
-	var curb_mat: ShaderMaterial = _toon(curb_col)
+	var curb_stone_mat: ShaderMaterial = _toon(curb_stone_col)
+	var curb_trim_mat: ShaderMaterial = _toon(curb_trim_col)
 	var corner_mat: ShaderMaterial = _toon(corner_col)
+	var arrow_mat: ShaderMaterial = _toon(arrow_col, {
+		"emission": arrow_col,
+		"emission_strength": 0.16,
+	})
+	var arrow_base_mat: ShaderMaterial = _toon(curb_stone_col)
 	var pillar_mat: ShaderMaterial = _toon(pillar_col)
 
 	var road_root: Node3D = Node3D.new()
-	road_root.name = "ViaductRoads"
+	road_root.name = "VillageCobbleRoads"
 	root.add_child(road_root)
 
 	var islands: Array = stage.get("islands", [])
+	var chasms: Array = stage.get("chasm_zones", [])
 	var bridges: Array = stage.get("bridges", [])
 	var path_top: Array = get_any(stage, ["path_top", "pathTop"], [])
+	var path_mid: Array = get_any(stage, ["path_mid", "pathMid"], [])
 	var path_bot: Array = get_any(stage, ["path_bot", "pathBot"], [])
-	var all_paths: Array = [path_top, path_bot]
+	var all_paths: Array = [path_top, path_mid, path_bot]
+	var continuous_ground: bool = chasms.is_empty()
 
 	for path_v in all_paths:
 		if not (path_v is Array):
@@ -747,7 +1031,7 @@ static func build_roads(root: Node3D, stage: Dictionary) -> void:
 			if point_in_any_rect(mid, bridges, 0.05):
 				continue
 
-			var on_island: bool = point_in_any_rect(mid, islands, -0.05)
+			var on_island: bool = continuous_ground or point_in_any_rect(mid, islands, -0.05)
 			var angle: float = -atan2(dz, dx)
 
 			var seg: Node3D = Node3D.new()
@@ -756,51 +1040,134 @@ static func build_roads(root: Node3D, stage: Dictionary) -> void:
 			road_root.add_child(seg)
 
 			if on_island:
-				# Thin flush cobblestone paving strip cleanly ABOVE island top y = 0.0 and BELOW road pads y = 0.02!
-				_add_mesh(seg, _box(seg_len, 0.012, road_width * 0.88), road_mat, Vector3(0.0, 0.008, 0.0), Vector3.ZERO, Vector3.ONE, false)
+				# Smooth connected KR cobblestone road slab (top flush at y = 0.025, zero Z-fighting with y = 0.0 ground!)
+				_add_mesh(seg, _box(seg_len + 0.04, 0.022, road_width), road_mat, Vector3(0.0, 0.014, 0.0), Vector3.ZERO, Vector3.ONE, false)
+				# Beveled stone/timber curbs along both edges of the cobblestone road
+				var curb_z: float = road_width * 0.5 + 0.12
+				_add_mesh(seg, _box(seg_len + 0.04, 0.068, 0.24), curb_stone_mat, Vector3(0.0, 0.034, -curb_z), Vector3.ZERO, Vector3.ONE, false)
+				_add_mesh(seg, _box(seg_len + 0.04, 0.068, 0.24), curb_stone_mat, Vector3(0.0, 0.034, curb_z), Vector3.ZERO, Vector3.ONE, false)
+				_add_mesh(seg, _box(seg_len + 0.02, 0.036, 0.14), curb_trim_mat, Vector3(0.0, 0.078, -curb_z), Vector3.ZERO, Vector3.ONE, false)
+				_add_mesh(seg, _box(seg_len + 0.02, 0.036, 0.14), curb_trim_mat, Vector3(0.0, 0.078, curb_z), Vector3.ZERO, Vector3.ONE, false)
+				# Crisp inlaid directional arrow stones pointing along a -> b (+X in local space)
+				if seg_len >= 2.8:
+					var arrow_count: int = maxi(1, int(floor(seg_len / 4.8)))
+					for ai: int in range(arrow_count):
+						var ax: float = -seg_len * 0.5 + ((float(ai) + 0.5) / float(arrow_count)) * seg_len
+						_add_road_arrow_stone(seg, ax, 0.030, arrow_mat, arrow_base_mat)
 			else:
-				# Full Viaduct Road Slab: BoxMesh(len, 0.24, 1.9) centered at y = -0.16 (top at y = -0.04!)
+				# Full Viaduct Road Slab across chasms (width = 2.55, top at y = -0.04)
 				_add_mesh(seg, _box(seg_len, road_h, road_width), road_mat, Vector3(0.0, -0.16, 0.0))
-				# Side curbs placed cleanly outside the 1.9m slab edges
-				_add_mesh(seg, _box(seg_len, 0.14, 0.16), curb_mat, Vector3(0.0, -0.02, -road_width * 0.5 - 0.08), Vector3.ZERO, Vector3.ONE, false)
-				_add_mesh(seg, _box(seg_len, 0.14, 0.16), curb_mat, Vector3(0.0, -0.02, road_width * 0.5 + 0.08), Vector3.ZERO, Vector3.ONE, false)
-				# Stone support viaduct piers down to chasm bed
+				var curb_z: float = road_width * 0.5 + 0.10
+				_add_mesh(seg, _box(seg_len, 0.14, 0.20), curb_stone_mat, Vector3(0.0, -0.02, -curb_z), Vector3.ZERO, Vector3.ONE, false)
+				_add_mesh(seg, _box(seg_len, 0.14, 0.20), curb_stone_mat, Vector3(0.0, -0.02, curb_z), Vector3.ZERO, Vector3.ONE, false)
 				var piers: int = maxi(1, int(floor(seg_len / 4.2)))
 				for p in range(piers):
 					var px: float = -seg_len * 0.5 + ((float(p) + 0.5) / float(piers)) * seg_len
-					_add_mesh(seg, _cyl(0.28, 0.36, 1.85, 8), pillar_mat, Vector3(px, -1.20, 0.0), Vector3.ZERO, Vector3.ONE, false)
+					_add_mesh(seg, _cyl(0.30, 0.38, 1.85, 8), pillar_mat, Vector3(px, -1.20, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
-		# Corner joint cylinders (slightly below segment top so ZERO Z-fighting!)
+		# Smooth rounded waypoint corner joints (recessed cleanly below segment top so ZERO Z-fighting!)
 		for pt in path:
 			var pv: Vector2 = pt_xz(pt)
 			if point_in_any_rect(pv, bridges, 0.0):
 				continue
-			if point_in_any_rect(pv, islands, -0.05):
-				# On-island recessed cobble joint (top at +0.011, cleanly below paving top +0.014!)
-				_add_mesh(road_root, _cyl(road_width * 0.44, road_width * 0.46, 0.010, 14), corner_mat, Vector3(pv.x, 0.006, pv.y), Vector3.ZERO, Vector3.ONE, false)
+			if continuous_ground or point_in_any_rect(pv, islands, -0.05):
+				# Outer rounded stone curb collar (top at 0.018) + inner cobble joint (top at 0.022 < 0.025!)
+				_add_mesh(road_root, _cyl(road_width * 0.5 + 0.22, road_width * 0.5 + 0.25, 0.014, 18), curb_stone_mat, Vector3(pv.x, 0.008, pv.y), Vector3.ZERO, Vector3.ONE, false)
+				_add_mesh(road_root, _cyl(road_width * 0.50, road_width * 0.52, 0.018, 18), corner_mat, Vector3(pv.x, 0.011, pv.y), Vector3.ZERO, Vector3.ONE, false)
 			else:
-				# Viaduct corner cylinder centered at y = -0.175 (height 0.23 -> top at -0.06, below -0.04!)
-				_add_mesh(road_root, _cyl(road_width * 0.5 + 0.05, road_width * 0.5 + 0.10, 0.23, 14), corner_mat, Vector3(pv.x, -0.175, pv.y), Vector3.ZERO, Vector3.ONE, false)
+				_add_mesh(road_root, _cyl(road_width * 0.5 + 0.05, road_width * 0.5 + 0.10, 0.23, 16), corner_mat, Vector3(pv.x, -0.175, pv.y), Vector3.ZERO, Vector3.ONE, false)
 
-	# West Enemy Spawn Archways framing each lane entrance
-	var post_mat: ShaderMaterial = _toon(COL_STONE_DARK)
-	var arch_mat: ShaderMaterial = _toon(COL_CRIMSON)
-	var trim_gold: ShaderMaterial = _toon(COL_GOLD)
+	# Entrance Archways at EVERY unique spawn entrance in stage["spawns"] (fallback: first point of each path)
+	var unique_spawns: Array[Vector2] = []
+	var raw_spawns: Array = stage.get("spawns", [])
+	for sp_v in raw_spawns:
+		var sp: Vector2 = pt_xz(sp_v)
+		if not _is_near_any_pt(sp, unique_spawns, 0.85):
+			unique_spawns.append(sp)
+	if unique_spawns.is_empty():
+		for path_v in all_paths:
+			if path_v is Array and not (path_v as Array).is_empty():
+				var sp: Vector2 = pt_xz((path_v as Array)[0])
+				if not _is_near_any_pt(sp, unique_spawns, 0.85):
+					unique_spawns.append(sp)
+
+	for sp: Vector2 in unique_spawns:
+		var dir: Vector2 = _resolve_spawn_dir(sp, all_paths)
+		var gate: Node3D = _create_spawn_archway(road_width, biome)
+		gate.position = Vector3(sp.x - dir.x * 0.35, 0.0, sp.y - dir.y * 0.35)
+		gate.rotation.y = -atan2(dir.y, dir.x)
+		road_root.add_child(gate)
+
+
+static func _add_road_arrow_stone(
+	seg: Node3D,
+	x_pos: float,
+	y_pos: float,
+	arrow_mat: ShaderMaterial,
+	base_mat: ShaderMaterial
+) -> void:
+	# Recessed dark stone chevron border + crisp bright directional chevron pointing strictly +X
+	var ag: Node3D = Node3D.new()
+	ag.position = Vector3(x_pos, y_pos, 0.0)
+	seg.add_child(ag)
+	_add_mesh(ag, _box(0.46, 0.008, 0.16), base_mat, Vector3(0.02, -0.002, -0.16), Vector3(0.0, -0.68, 0.0), Vector3.ONE, false)
+	_add_mesh(ag, _box(0.46, 0.008, 0.16), base_mat, Vector3(0.02, -0.002, 0.16), Vector3(0.0, 0.68, 0.0), Vector3.ONE, false)
+	_add_mesh(ag, _box(0.42, 0.012, 0.11), arrow_mat, Vector3(0.04, 0.003, -0.15), Vector3(0.0, -0.68, 0.0), Vector3.ONE, false)
+	_add_mesh(ag, _box(0.42, 0.012, 0.11), arrow_mat, Vector3(0.04, 0.003, 0.15), Vector3(0.0, 0.68, 0.0), Vector3.ONE, false)
+	_add_mesh(ag, _box(0.28, 0.012, 0.09), arrow_mat, Vector3(-0.22, 0.003, -0.13), Vector3(0.0, -0.68, 0.0), Vector3.ONE, false)
+	_add_mesh(ag, _box(0.28, 0.012, 0.09), arrow_mat, Vector3(-0.22, 0.003, 0.13), Vector3(0.0, 0.68, 0.0), Vector3.ONE, false)
+
+
+static func _resolve_spawn_dir(sp: Vector2, all_paths: Array) -> Vector2:
+	var best_d: float = 99999.0
+	var best_dir: Vector2 = Vector2(1.0, 0.0)
 	for path_v in all_paths:
 		if not (path_v is Array):
 			continue
 		var path: Array = path_v
-		if path.is_empty():
+		if path.size() < 2:
 			continue
-		var start_pt: Vector2 = pt_xz(path[0])
-		var gate_x: float = start_pt.x - 0.35
-		var gate: Node3D = Node3D.new()
-		gate.position = Vector3(gate_x, 0.0, start_pt.y)
-		_add_mesh(gate, _box(0.38, 1.65, 0.38), post_mat, Vector3(0.0, 0.72, -1.08))
-		_add_mesh(gate, _box(0.38, 1.65, 0.38), post_mat, Vector3(0.0, 0.72, 1.08))
-		_add_mesh(gate, _box(0.46, 0.34, 2.62), arch_mat, Vector3(0.0, 1.60, 0.0))
-		_add_mesh(gate, _box(0.50, 0.08, 2.48), trim_gold, Vector3(0.0, 1.79, 0.0), Vector3.ZERO, Vector3.ONE, false)
-		road_root.add_child(gate)
+		var p0: Vector2 = pt_xz(path[0])
+		var d: float = sp.distance_to(p0)
+		if d < best_d:
+			var delta: Vector2 = pt_xz(path[1]) - p0
+			if delta.length_squared() > 0.001:
+				best_d = d
+				best_dir = delta.normalized()
+	return best_dir
+
+
+static func _create_spawn_archway(road_width: float, biome: String) -> Node3D:
+	var gate: Node3D = Node3D.new()
+	var post_z: float = road_width * 0.5 + 0.30
+	var span: float = post_z * 2.0 + 0.72
+
+	var post_mat: ShaderMaterial = _toon(COL_STONE_DARK if biome != "windmill" else COL_CANYON_DARK)
+	var stone_cap: ShaderMaterial = _toon(COL_STONE_LIGHT)
+	var wood_mat: ShaderMaterial = _toon(COL_WOOD_DARK)
+	var arch_mat: ShaderMaterial = _toon(COL_CRIMSON, { "outline": true, "outline_width": 0.015 })
+	var trim_gold: ShaderMaterial = _toon(COL_GOLD, { "emission": COL_GOLD_EMIT, "emission_strength": 0.24 })
+	var lantern_mat: ShaderMaterial = _toon(Color(1.0, 0.90, 0.44), {
+		"emission": Color(1.0, 0.78, 0.20),
+		"emission_strength": 0.95,
+	})
+
+	var arch_sides: Array[float] = [-1.0, 1.0]
+	for side: float in arch_sides:
+		var pz: float = side * post_z
+		_add_mesh(gate, _box(0.62, 0.36, 0.62), stone_cap, Vector3(0.0, 0.18, pz))
+		_add_mesh(gate, _box(0.46, 1.96, 0.46), post_mat, Vector3(0.0, 1.16, pz))
+		_add_mesh(gate, _box(0.56, 0.14, 0.56), stone_cap, Vector3(0.0, 2.16, pz))
+		# Warm glowing gatehouse lantern sconce facing inward
+		_add_mesh(gate, _box(0.10, 0.08, 0.34), wood_mat, Vector3(0.0, 1.82, pz - side * 0.28), Vector3.ZERO, Vector3.ONE, false)
+		_add_mesh(gate, _cyl(0.10, 0.12, 0.22, 6), lantern_mat, Vector3(0.0, 1.66, pz - side * 0.38), Vector3.ZERO, Vector3.ONE, false)
+
+	# Crimson-and-gold tiled village gatehouse arch header + golden crest shield
+	_add_mesh(gate, _box(0.64, 0.42, span), arch_mat, Vector3(0.0, 2.38, 0.0))
+	_add_mesh(gate, _box(0.76, 0.12, span + 0.16), wood_mat, Vector3(0.0, 2.64, 0.0))
+	_add_mesh(gate, _box(0.54, 0.12, span - 0.18), trim_gold, Vector3(0.0, 2.74, 0.0), Vector3.ZERO, Vector3.ONE, false)
+	_add_mesh(gate, _box(0.68, 0.36, 0.42), trim_gold, Vector3(0.0, 2.40, 0.0), Vector3(PI * 0.25, 0.0, 0.0), Vector3.ONE, false)
+	return gate
 
 
 # === VILLAGE COTTAGE BUILD PLOTS & GREEN DASHED ROAD-BLOCK PADS ===
@@ -853,30 +1220,30 @@ static func build_pads(root: Node3D, stage: Dictionary, animated_props: Array) -
 			"phase": float(idx) * 0.65,
 		})
 
-	# 2) Green Road-Block Pads: translucent marker cleanly at y = 0.02, ring at y = 0.045
+	# 2) Green Road-Block Pads: cleanly above KR cobblestone road top (y = 0.025)
 	var dash_mat: StandardMaterial3D = _make_fx_mat(Color(0.32, 0.90, 0.55, 0.86), true, true, false)
 	var fill_mat: StandardMaterial3D = _make_fx_mat(Color(0.18, 0.77, 0.71, 0.28), true, true, false)
 	var fill_plane: PlaneMesh = PlaneMesh.new()
-	fill_plane.size = Vector2(1.36, 1.36)
+	fill_plane.size = Vector2(1.48, 1.48)
 
 	var road_pads: Array = get_any(stage, ["road_pads", "roadPads"], [])
-	var dash_offsets: Array[float] = [-0.32, 0.32]
+	var dash_offsets: Array[float] = [-0.36, 0.36]
 	for idx in range(road_pads.size()):
 		var pv: Vector2 = pt_xz(road_pads[idx])
 		var g: Node3D = Node3D.new()
 		g.position = Vector3(pv.x, 0.0, pv.y)
 		root.add_child(g)
 
-		_add_mesh(g, fill_plane, fill_mat, Vector3(0.0, 0.02, 0.0), Vector3.ZERO, Vector3.ONE, false)
+		_add_mesh(g, fill_plane, fill_mat, Vector3(0.0, 0.036, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
-		var half: float = 0.72
+		var half: float = 0.78
 		for offset: float in dash_offsets:
-			_add_mesh(g, _box(0.42, 0.02, 0.09), dash_mat, Vector3(offset, 0.03, -half), Vector3.ZERO, Vector3.ONE, false)
-			_add_mesh(g, _box(0.42, 0.02, 0.09), dash_mat, Vector3(offset, 0.03, half), Vector3.ZERO, Vector3.ONE, false)
-			_add_mesh(g, _box(0.09, 0.02, 0.42), dash_mat, Vector3(-half, 0.03, offset), Vector3.ZERO, Vector3.ONE, false)
-			_add_mesh(g, _box(0.09, 0.02, 0.42), dash_mat, Vector3(half, 0.03, offset), Vector3.ZERO, Vector3.ONE, false)
+			_add_mesh(g, _box(0.44, 0.02, 0.09), dash_mat, Vector3(offset, 0.044, -half), Vector3.ZERO, Vector3.ONE, false)
+			_add_mesh(g, _box(0.44, 0.02, 0.09), dash_mat, Vector3(offset, 0.044, half), Vector3.ZERO, Vector3.ONE, false)
+			_add_mesh(g, _box(0.09, 0.02, 0.44), dash_mat, Vector3(-half, 0.044, offset), Vector3.ZERO, Vector3.ONE, false)
+			_add_mesh(g, _box(0.09, 0.02, 0.44), dash_mat, Vector3(half, 0.044, offset), Vector3.ZERO, Vector3.ONE, false)
 
-		var ring_info: Dictionary = _make_ground_ring(g, 0.20, 0.31, Color(0.50, 0.93, 0.60, 0.84), 0.045)
+		var ring_info: Dictionary = _make_ground_ring(g, 0.22, 0.34, Color(0.50, 0.93, 0.60, 0.84), 0.058)
 		animated_props.append({
 			"type": "pad_pulse",
 			"node": ring_info["node"],
@@ -1378,4 +1745,53 @@ static func _create_windmill(animated_props: Array, phase: float) -> Node3D:
 		"speed": 1.35,
 		"phase": phase,
 	})
+	return g
+
+
+static func _create_white_village_fence(length: float = 4.2) -> Node3D:
+	# Charming crisp white painted Animal Village picket fence!
+	var g: Node3D = Node3D.new()
+	var white_mat: ShaderMaterial = _toon(Color(0.97, 0.97, 0.99), { "outline": true, "outline_width": 0.012 })
+	var cap_mat: ShaderMaterial = _toon(COL_WOOD_LIGHT)
+	var picket_count: int = maxi(5, int(round(length / 0.52)))
+	var step: float = length / float(picket_count - 1)
+	for i: int in range(picket_count):
+		var px: float = -length * 0.5 + float(i) * step
+		var is_end: bool = (i == 0 or i == picket_count - 1)
+		var h: float = 0.90 if is_end else 0.76
+		var w: float = 0.16 if is_end else 0.11
+		_add_mesh(g, _box(w, h, 0.10), white_mat, Vector3(px, h * 0.5, 0.0))
+		if is_end:
+			_add_mesh(g, _box(0.20, 0.08, 0.16), cap_mat, Vector3(px, h + 0.04, 0.0), Vector3.ZERO, Vector3.ONE, false)
+		else:
+			_add_mesh(g, _cone(0.075, 0.12, 4), white_mat, Vector3(px, h + 0.06, 0.0), Vector3(0.0, PI * 0.25, 0.0), Vector3.ONE, false)
+	_add_mesh(g, _box(length + 0.08, 0.09, 0.07), white_mat, Vector3(0.0, 0.56, 0.0), Vector3.ZERO, Vector3.ONE, false)
+	_add_mesh(g, _box(length + 0.08, 0.09, 0.07), white_mat, Vector3(0.0, 0.24, 0.0), Vector3.ZERO, Vector3.ONE, false)
+	return g
+
+
+static func _create_flower_bed(scale_val: float = 1.0, seed_idx: int = 0) -> Node3D:
+	# Timber-bordered village flower planter overflowing with bright tulips & blossoms!
+	var g: Node3D = Node3D.new()
+	var wood_mat: ShaderMaterial = _toon(COL_WOOD_MID)
+	var soil_mat: ShaderMaterial = _toon(Color(0.38, 0.24, 0.14))
+	var leaf_mat: ShaderMaterial = _toon(COL_GRASS_LIGHT)
+	var fl_mats: Array[ShaderMaterial] = [
+		_toon(COL_GOLD, { "emission": COL_GOLD_EMIT, "emission_strength": 0.18 }),
+		_toon(COL_PINK),
+		_toon(COL_CRIMSON),
+		_toon(COL_CYAN),
+	]
+	_add_mesh(g, _box(2.10, 0.26, 1.12), wood_mat, Vector3(0.0, 0.13, 0.0))
+	_add_mesh(g, _box(1.90, 0.28, 0.92), soil_mat, Vector3(0.0, 0.15, 0.0), Vector3.ZERO, Vector3.ONE, false)
+	var bush_xs: Array[float] = [-0.62, 0.0, 0.62]
+	for bi: int in range(bush_xs.size()):
+		var bx: float = bush_xs[bi]
+		_add_mesh(g, _sphere(0.32, 10, 8), leaf_mat, Vector3(bx, 0.36, 0.0), Vector3.ZERO, Vector3(1.15, 0.72, 1.05))
+		var fmat: ShaderMaterial = fl_mats[(seed_idx + bi) % fl_mats.size()]
+		var fmat2: ShaderMaterial = fl_mats[(seed_idx + bi + 1) % fl_mats.size()]
+		_add_mesh(g, _sphere(0.11, 8, 7), fmat, Vector3(bx - 0.14, 0.56, 0.12), Vector3.ZERO, Vector3.ONE, false)
+		_add_mesh(g, _sphere(0.10, 8, 7), fmat2, Vector3(bx + 0.14, 0.58, -0.10), Vector3.ZERO, Vector3.ONE, false)
+		_add_mesh(g, _sphere(0.095, 8, 7), fmat, Vector3(bx, 0.64, 0.02), Vector3.ZERO, Vector3.ONE, false)
+	g.scale = Vector3.ONE * scale_val
 	return g

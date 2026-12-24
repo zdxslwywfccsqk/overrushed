@@ -361,11 +361,11 @@ func sync_3d_scene(dt: float) -> void:
 
 	if current_screen == "title":
 		_camera.position = Vector3(
-			sin(_ui_clock * 0.25) * 4.6,
-			28.5,
-			27.0 + cos(_ui_clock * 0.25) * 1.8
+			sin(_ui_clock * 0.22) * 5.0,
+			42.0,
+			29.0 + cos(_ui_clock * 0.22) * 2.0
 		)
-		_camera.look_at(Vector3(0.0, 0.2, 0.2), Vector3.UP)
+		_camera.look_at(Vector3(0.0, 0.0, 0.4), Vector3.UP)
 		for sh_v: Variant in _showcase_heroes:
 			var sh: Dictionary = sh_v as Dictionary
 			var hid: String = String(sh["hero_id"])
@@ -382,8 +382,8 @@ func sync_3d_scene(dt: float) -> void:
 				"hop_arc": 0.0,
 			}, dt, _ui_clock)
 	elif current_screen == "select":
-		_camera.position = Vector3(2.8 + sin(_ui_clock * 0.3) * 1.4, 31.0, 28.0)
-		_camera.look_at(Vector3(2.4, -0.3, 0.4), Vector3.UP)
+		_camera.position = Vector3(4.5 + sin(_ui_clock * 0.25) * 1.5, 44.5, 30.0)
+		_camera.look_at(Vector3(4.2, 0.0, 0.4), Vector3.UP)
 	elif current_screen == "play" and not ctx.state.is_empty():
 		_sync_play_scene(dt)
 
@@ -486,45 +486,54 @@ func _setup_focus_rings() -> void:
 		add_child(ring)
 		_focus_rings.append(ring)
 
-		var lbl: Label3D = ModelFactory.make_label3d("", col.lightened(0.28), Color(0.14, 0.08, 0.20), 0.0052)
-		lbl.visible = false
-		add_child(lbl)
-		_focus_labels.append(lbl)
-
 
 func _build_showcase() -> void:
 	_clear_children(_showcase_root)
 	_showcase_heroes.clear()
 	var poses: Array[Vector3] = [
-		Vector3(-12.2, 0.0, -2.0),
-		Vector3(-8.0, 0.0, 2.0),
-		Vector3(-4.6, 0.0, -0.5),
-		Vector3(6.8, 0.0, -1.8),
-		Vector3(10.8, 0.0, 1.8),
+		Vector3(-9.5, 0.0, -5.5),
+		Vector3(-4.8, 0.0, -4.5),
+		Vector3(0.0, 0.0, -4.0),
+		Vector3(4.8, 0.0, -4.5),
+		Vector3(9.5, 0.0, -5.5),
 	]
 	for i: int in range(GameData.HERO_IDS.size()):
 		var hid: String = String(GameData.HERO_IDS[i])
 		var node: Node3D = ModelFactory.create_hero_node(hid, 1 if i % 2 == 0 else 2)
 		node.position = poses[i]
-		node.scale = Vector3.ONE * 1.18
+		node.scale = Vector3.ONE * 1.08
 		_showcase_root.add_child(node)
 		_showcase_heroes.append({"node": node, "hero_id": hid, "phase": float(i) * 1.3})
 
 
 func _spawn_initial_entities(st: Dictionary) -> void:
 	var islands: Array = st["islands"]
-	var isl0: Dictionary = islands[0]
-	var isl1: Dictionary = islands[mini(1, islands.size() - 1)]
-	var p1_pos := Vector3(
-		(float(isl0["min_x"]) + float(isl0["max_x"])) * 0.5,
-		0.0,
-		(float(isl0["min_z"]) + float(isl0["max_z"])) * 0.5
-	)
-	var p2_pos := Vector3(
-		(float(isl1["min_x"]) + float(isl1["max_x"])) * 0.5,
-		0.0,
-		(float(isl1["min_z"]) + float(isl1["max_z"])) * 0.5
-	)
+	var p1_pos := Vector3(-4.0, 0.0, 2.0)
+	var p2_pos := Vector3(4.0, 0.0, 2.0)
+	if islands.size() >= 2:
+		var isl0: Dictionary = islands[0]
+		var isl1: Dictionary = islands[1]
+		p1_pos = Vector3(
+			(float(isl0["min_x"]) + float(isl0["max_x"])) * 0.5,
+			0.0,
+			(float(isl0["min_z"]) + float(isl0["max_z"])) * 0.5
+		)
+		p2_pos = Vector3(
+			(float(isl1["min_x"]) + float(isl1["max_x"])) * 0.5,
+			0.0,
+			(float(isl1["min_z"]) + float(isl1["max_z"])) * 0.5
+		)
+	else:
+		var sid: int = int(st.get("id", 1))
+		if sid == 1:
+			p1_pos = Vector3(-5.5, 0.0, -5.5)
+			p2_pos = Vector3(5.5, 0.0, -5.5)
+		elif sid == 2:
+			p1_pos = Vector3(-3.5, 0.0, -1.8)
+			p2_pos = Vector3(3.5, 0.0, 1.8)
+		else:
+			p1_pos = Vector3(-2.5, 0.0, 2.0)
+			p2_pos = Vector3(3.0, 0.0, 3.5)
 
 	var p1: Dictionary = HeroSystemRef.make_player(ctx, 1, String(GameData.HERO_IDS[p1_hero_idx]), p1_pos)
 	p1["towers"] = p1_towers.duplicate() if is_two_player else selected_deck.duplicate()
@@ -678,7 +687,7 @@ func _sync_play_scene(dt: float) -> void:
 		var pz: float = float(p["z"])
 		var py: float = NavigationSystemRef.get_surface_y(st, px, pz, p)
 		p_node.position = Vector3(px, py, pz)
-		p_node.scale = Vector3.ONE * 1.18
+		p_node.scale = Vector3.ONE * 0.96
 		p["sleeping"] = float(p["sleep_timer"]) > 0.0
 		p["drowsy"] = clampf(float(p["awake_timer"]) / maxf(1.0, max_aw), 0.0, 1.0) if String(p["hero_id"]) == "koala" else 0.0
 		p["drowsy_max"] = 1.0
@@ -689,11 +698,9 @@ func _sync_play_scene(dt: float) -> void:
 
 		if p_idx < _focus_rings.size():
 			var fr: Node3D = _focus_rings[p_idx]
-			var fl: Label3D = _focus_labels[p_idx]
 			var focus: Dictionary = InteractionSystemRef.find_focus_target(st, p)
 			if focus.is_empty() or float(p["sleep_timer"]) > 0.0:
 				fr.visible = false
-				fl.visible = false
 			else:
 				var fpos: Vector3 = focus["pos"]
 				var frad: float = maxf(0.65, float(focus.get("radius", 1.0)))
@@ -703,18 +710,10 @@ func _sync_play_scene(dt: float) -> void:
 				fr.position = Vector3(fpos.x, fsurf + 0.05, fpos.z)
 				fr.scale = Vector3(frad * pulse, 1.0, frad * pulse)
 				fr.rotation.y = _ui_clock * 1.6
-				var ftxt: String = String(focus.get("label", ""))
-				if ftxt != "":
-					fl.text = ftxt
-					fl.position = Vector3(fpos.x, fsurf + 1.12, fpos.z)
-					fl.visible = true
-				else:
-					fl.visible = false
 	for rem_idx: int in range(players_arr.size(), _focus_rings.size()):
 		_focus_rings[rem_idx].visible = false
-		_focus_labels[rem_idx].visible = false
 
-	# Critter Turrets
+	# Critter Turrets (compact KR proportion: map is ~2.5-3x larger relative to towers!)
 	var heavy_wait: Variant = st["coop"]["heavy_waiting"]
 	for c_v: Variant in st["critters"]:
 		var c: Dictionary = c_v as Dictionary
@@ -724,7 +723,7 @@ func _sync_play_scene(dt: float) -> void:
 		var yoff: float = (0.95 + csurf) if String(c["carried_by"]) != "" else ((1.35 + csurf) if String(c["stolen_by"]) != "" else csurf)
 		var c_node: Node3D = c["node"] as Node3D
 		c_node.position = Vector3(cx, yoff, cz)
-		c_node.scale = Vector3.ONE * 1.14
+		c_node.scale = Vector3.ONE * 0.86
 		var ucost: int = TurretSystemRef.get_upgrade_cost(st, c)
 		var show_upg: int = 0
 		if ucost > 0 and int(st["gold"]) >= ucost:

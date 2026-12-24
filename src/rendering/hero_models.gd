@@ -283,36 +283,10 @@ static func animate_hero(node: Node3D, p: Dictionary, dt: float, t: float) -> vo
 			swim_ring.scale = Vector3(sp, 1.0, sp)
 			awake.position.y = maxf(awake.position.y - 0.14, -0.16)
 
-	# Crisp Chinese StatusTag
+	# Keep 3D StatusTag permanently hidden (all status feedback is delivered via 3D rings, bars, VFX & 2D HiDPI HUD)
 	var tag: Label3D = node.get_node_or_null("StatusTag") as Label3D
 	if tag != null:
-		var explicit_txt: String = str(p.get("status_text", p.get("tag", "")))
-		if explicit_txt != "":
-			tag.text = explicit_txt
-			tag.modulate = p.get("status_color", Color(1.0, 0.96, 0.86)) as Color
-			tag.visible = true
-		elif sleeping:
-			tag.text = "💤 呼呼大睡... 快拍醒!"
-			tag.modulate = Color(0.76, 0.90, 1.0)
-			tag.visible = true
-		elif bool(p.get("coop_carry", p.get("carrying_coop", false))):
-			tag.text = "🤝 双人合抬中!"
-			tag.modulate = Color(1.0, 0.90, 0.42)
-			tag.visible = true
-		elif in_water:
-			tag.text = "🌊 鸭嘴潜泳!"
-			tag.modulate = Color(0.42, 0.96, 1.0)
-			tag.visible = true
-		elif float(p.get("stun_t", 0.0)) > 0.0 or bool(p.get("stunned", false)):
-			tag.text = "💫 眩晕!"
-			tag.modulate = Color(1.0, 0.88, 0.34)
-			tag.visible = true
-		elif hero_id == "koala" and drowsy_ratio >= 0.72:
-			tag.text = "😪 好困...快睡着了!"
-			tag.modulate = Color(1.0, 0.80, 0.88)
-			tag.visible = true
-		else:
-			tag.visible = false
+		tag.visible = false
 
 
 # === INTERNAL HELPERS ===

@@ -17,56 +17,100 @@ static func build_crate_dispenser(st: Dictionary, gives: String) -> Node3D:
 
 	var wood_light: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_WOOD_LIGHT)
 	var wood_dark: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_WOOD_DARK)
-	var trim_col: Color = Color(0.48, 0.30, 0.89) if gives == "raw_berry" else StageTerrainRef.COL_CRIMSON
-	var trim_mat: ShaderMaterial = StageTerrainRef._toon(trim_col)
+	var is_berry: bool = (gives == "raw_berry")
+	var trim_col: Color = Color(0.52, 0.30, 0.94) if is_berry else StageTerrainRef.COL_CRIMSON
+	var trim_mat: ShaderMaterial = StageTerrainRef._toon(trim_col, {
+		"emission": trim_col,
+		"emission_strength": 0.16,
+		"outline": true,
+		"outline_width": 0.015,
+	})
 	var cream_mat: ShaderMaterial = StageTerrainRef._toon(Color(0.99, 0.95, 0.85))
-	var gold_mat: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_GOLD)
+	var gold_mat: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_GOLD, {
+		"specular_strength": 0.78,
+		"specular_shininess": 56.0,
+	})
+	var leaf_mat: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_GRASS_LIGHT)
 
-	# Sturdy wooden village market crate base
-	StageTerrainRef._add_mesh(g, StageTerrainRef._box(1.18, 0.72, 1.18), wood_light, Vector3(0.0, 0.36, 0.0))
-	var post_offsets: Array[float] = [-0.55, 0.55]
+	# Bigger sturdy wooden village market crate base (unmistakable silhouette from 44m camera!)
+	StageTerrainRef._add_mesh(g, StageTerrainRef._box(1.48, 0.84, 1.48), wood_light, Vector3(0.0, 0.42, 0.0))
+	var post_offsets: Array[float] = [-0.68, 0.68]
 	for ox: float in post_offsets:
 		for oz: float in post_offsets:
-			StageTerrainRef._add_mesh(g, StageTerrainRef._box(0.16, 0.84, 0.16), wood_dark, Vector3(ox, 0.42, oz))
-			# Tall slender timber canopy posts rising over the market stall
-			StageTerrainRef._add_mesh(g, StageTerrainRef._cyl(0.055, 0.065, 1.12, 8), wood_dark, Vector3(ox, 1.24, oz))
-	StageTerrainRef._add_mesh(g, StageTerrainRef._box(1.24, 0.16, 1.24), trim_mat, Vector3(0.0, 0.64, 0.0))
+			StageTerrainRef._add_mesh(g, StageTerrainRef._box(0.20, 0.96, 0.20), wood_dark, Vector3(ox, 0.48, oz))
+			# Tall sturdy timber canopy posts rising over the market stall
+			StageTerrainRef._add_mesh(g, StageTerrainRef._cyl(0.068, 0.080, 1.32, 8), wood_dark, Vector3(ox, 1.42, oz))
+	StageTerrainRef._add_mesh(g, StageTerrainRef._box(1.56, 0.22, 1.56), trim_mat, Vector3(0.0, 0.76, 0.0))
 
 	# Horizontal timber awning eaves beams
-	StageTerrainRef._add_mesh(g, StageTerrainRef._box(1.28, 0.08, 0.09), wood_light, Vector3(0.0, 1.72, -0.55))
-	StageTerrainRef._add_mesh(g, StageTerrainRef._box(1.28, 0.08, 0.09), wood_light, Vector3(0.0, 1.72, 0.55))
-	StageTerrainRef._add_mesh(g, StageTerrainRef._box(0.09, 0.08, 1.24), wood_light, Vector3(-0.55, 1.72, 0.0))
-	StageTerrainRef._add_mesh(g, StageTerrainRef._box(0.09, 0.08, 1.24), wood_light, Vector3(0.55, 1.72, 0.0))
+	StageTerrainRef._add_mesh(g, StageTerrainRef._box(1.56, 0.10, 0.11), wood_light, Vector3(0.0, 1.98, -0.68))
+	StageTerrainRef._add_mesh(g, StageTerrainRef._box(1.56, 0.10, 0.11), wood_light, Vector3(0.0, 1.98, 0.68))
+	StageTerrainRef._add_mesh(g, StageTerrainRef._box(0.11, 0.10, 1.52), wood_light, Vector3(-0.68, 1.98, 0.0))
+	StageTerrainRef._add_mesh(g, StageTerrainRef._box(0.11, 0.10, 1.52), wood_light, Vector3(0.68, 1.98, 0.0))
 
-	# Colorful striped village stall canvas awning (5 alternating stripes, pitched roof)
-	var stripe_w: float = 0.29
+	# Bold colorful striped village stall canvas awning (5 alternating stripes, pitched roof)
+	var stripe_w: float = 0.36
 	for si: int in range(5):
 		var sx: float = (float(si) - 2.0) * stripe_w
 		var smat: ShaderMaterial = trim_mat if (si % 2 == 0) else cream_mat
-		StageTerrainRef._add_mesh(g, StageTerrainRef._box(stripe_w * 0.96, 0.08, 0.82), smat, Vector3(sx, 1.94, -0.34), Vector3(0.42, 0.0, 0.0))
-		StageTerrainRef._add_mesh(g, StageTerrainRef._box(stripe_w * 0.96, 0.08, 0.82), smat, Vector3(sx, 1.94, 0.34), Vector3(-0.42, 0.0, 0.0))
-		# Cute scalloped front awning valance tab
-		StageTerrainRef._add_mesh(g, StageTerrainRef._box(stripe_w * 0.86, 0.14, 0.06), smat, Vector3(sx, 1.70, 0.72), Vector3.ZERO, Vector3.ONE, false)
-	StageTerrainRef._add_mesh(g, StageTerrainRef._box(1.52, 0.09, 0.11), gold_mat, Vector3(0.0, 2.12, 0.0))
+		StageTerrainRef._add_mesh(g, StageTerrainRef._box(stripe_w * 0.96, 0.10, 1.02), smat, Vector3(sx, 2.24, -0.42), Vector3(0.42, 0.0, 0.0))
+		StageTerrainRef._add_mesh(g, StageTerrainRef._box(stripe_w * 0.96, 0.10, 1.02), smat, Vector3(sx, 2.24, 0.42), Vector3(-0.42, 0.0, 0.0))
+		# Scalloped front awning valance tab
+		StageTerrainRef._add_mesh(g, StageTerrainRef._box(stripe_w * 0.88, 0.18, 0.08), smat, Vector3(sx, 1.96, 0.88), Vector3.ZERO, Vector3.ONE, false)
+	StageTerrainRef._add_mesh(g, StageTerrainRef._box(1.88, 0.12, 0.14), gold_mat, Vector3(0.0, 2.46, 0.0))
 
-	# Pile of 3D fruit items nestled on top of the crate
+	# Giant iconic 3D Fruit Sign perched atop the awning ridge (100% readable with ZERO text!)
+	var sign_grp: Node3D = Node3D.new()
+	sign_grp.position = Vector3(0.0, 2.86, 0.0)
+	g.add_child(sign_grp)
+	StageTerrainRef._add_mesh(sign_grp, StageTerrainRef._cyl(0.06, 0.08, 0.28, 8), gold_mat, Vector3(0.0, -0.26, 0.0))
+	if is_berry:
+		# Plump glossy 3-berry purple cluster + green crown leaves
+		var berry_hi: ShaderMaterial = StageTerrainRef._toon(Color(0.62, 0.32, 0.98), {
+			"specular_strength": 0.86,
+			"specular_shininess": 68.0,
+			"emission": Color(0.50, 0.22, 0.88),
+			"emission_strength": 0.28,
+			"outline": true,
+			"outline_width": 0.016,
+		})
+		StageTerrainRef._add_mesh(sign_grp, StageTerrainRef._sphere(0.30, 14, 10), berry_hi, Vector3(-0.20, 0.04, 0.08))
+		StageTerrainRef._add_mesh(sign_grp, StageTerrainRef._sphere(0.28, 14, 10), berry_hi, Vector3(0.22, 0.02, -0.06))
+		StageTerrainRef._add_mesh(sign_grp, StageTerrainRef._sphere(0.32, 14, 10), berry_hi, Vector3(0.0, 0.24, 0.0))
+		StageTerrainRef._add_mesh(sign_grp, StageTerrainRef._cone(0.24, 0.16, 6), leaf_mat, Vector3(0.0, 0.56, 0.0))
+	else:
+		# Giant fiery glossy curved red chili pepper + bright green stem
+		var chili_hi: ShaderMaterial = StageTerrainRef._toon(Color(1.0, 0.18, 0.14), {
+			"specular_strength": 0.88,
+			"specular_shininess": 72.0,
+			"emission": Color(0.95, 0.18, 0.08),
+			"emission_strength": 0.34,
+			"outline": true,
+			"outline_width": 0.016,
+		})
+		StageTerrainRef._add_mesh(sign_grp, StageTerrainRef._capsule(0.20, 0.54, 12), chili_hi, Vector3(0.0, 0.14, 0.0), Vector3(0.0, 0.0, -0.62))
+		StageTerrainRef._add_mesh(sign_grp, StageTerrainRef._cone(0.18, 0.42, 10), chili_hi, Vector3(0.36, -0.08, 0.0), Vector3(0.0, 0.0, -1.28))
+		StageTerrainRef._add_mesh(sign_grp, StageTerrainRef._cyl(0.06, 0.14, 0.26, 8), leaf_mat, Vector3(-0.28, 0.42, 0.0), Vector3(0.0, 0.0, 0.52))
+
+	# Overflowing pile of oversized 3D fruit items nestled on top of the crate
 	var offsets: Array = [
-		[Vector3(-0.24, 0.72, -0.18), 0.3],
-		[Vector3(0.24, 0.72, -0.16), -0.4],
-		[Vector3(0.0, 0.76, 0.18), 0.8],
-		[Vector3(-0.18, 0.84, 0.04), 1.4],
-		[Vector3(0.20, 0.82, 0.12), -1.1],
+		[Vector3(-0.34, 0.86, -0.24), 0.3],
+		[Vector3(0.34, 0.86, -0.22), -0.4],
+		[Vector3(0.0, 0.90, 0.26), 0.8],
+		[Vector3(-0.24, 1.00, 0.08), 1.4],
+		[Vector3(0.26, 0.98, 0.16), -1.1],
+		[Vector3(0.0, 1.06, -0.06), 0.2],
 	]
 	for entry_v in offsets:
 		var entry: Array = entry_v
 		var item: Node3D = _create_item_mesh(gives)
 		item.position = entry[0] as Vector3
 		item.rotation.y = float(entry[1])
-		item.scale = Vector3.ONE * 0.86
+		item.scale = Vector3.ONE * 1.12
 		g.add_child(item)
 
-	var default_lbl: String = "浆果谷仓" if gives == "raw_berry" else "红椒库房"
-	var lbl_col: Color = Color(0.86, 0.74, 1.0) if gives == "raw_berry" else Color(1.0, 0.76, 0.72)
+	var default_lbl: String = "浆果谷仓" if is_berry else "红椒库房"
+	var lbl_col: Color = Color(0.86, 0.74, 1.0) if is_berry else Color(1.0, 0.76, 0.72)
 	g.add_child(StageTerrainRef._make_label(str(st.get("label", default_lbl)), 2.52, lbl_col))
 	return g
 
@@ -374,41 +418,45 @@ static func build_slot_house(st: Dictionary) -> Dictionary:
 	StageTerrainRef._add_mesh(g, StageTerrainRef._cone(1.24, 0.56, 4), crimson_mat, Vector3(0.0, 1.56, 0.0), Vector3(0.0, PI * 0.25, 0.0))
 	StageTerrainRef._add_mesh(g, StageTerrainRef._box(1.70, 0.09, 1.54), gold_mat, Vector3(0.0, 1.32, 0.0))
 
-	# 5) Roof Marquee Frame + 3 Spinning 3D Golden Slot-Reel Cylinders (reels_node)
-	StageTerrainRef._add_mesh(g, StageTerrainRef._box(1.36, 0.12, 0.54), crimson_mat, Vector3(0.0, 1.84, 0.0))
-	StageTerrainRef._add_mesh(g, StageTerrainRef._box(0.10, 0.56, 0.52), gold_mat, Vector3(-0.64, 2.12, 0.0))
-	StageTerrainRef._add_mesh(g, StageTerrainRef._box(0.10, 0.56, 0.52), gold_mat, Vector3(0.64, 2.12, 0.0))
-	StageTerrainRef._add_mesh(g, StageTerrainRef._box(1.38, 0.10, 0.54), gold_mat, Vector3(0.0, 2.42, 0.0))
-	# Slot pull-arm on right side of roof marquee
-	StageTerrainRef._add_mesh(g, StageTerrainRef._cyl(0.035, 0.035, 0.42, 8), gold_mat, Vector3(0.76, 2.24, 0.0), Vector3(0.0, 0.0, -0.25))
-	StageTerrainRef._add_mesh(g, StageTerrainRef._sphere(0.10, 10, 8), crimson_mat, Vector3(0.82, 2.46, 0.0))
+	# 5) Bold Roof Marquee Frame + 3 Large Spinning 3D Golden Slot-Reel Cylinders + Giant Cyan Diamond Sign!
+	StageTerrainRef._add_mesh(g, StageTerrainRef._box(1.76, 0.14, 0.68), crimson_mat, Vector3(0.0, 1.90, 0.0))
+	StageTerrainRef._add_mesh(g, StageTerrainRef._box(0.14, 0.74, 0.66), gold_mat, Vector3(-0.84, 2.28, 0.0))
+	StageTerrainRef._add_mesh(g, StageTerrainRef._box(0.14, 0.74, 0.66), gold_mat, Vector3(0.84, 2.28, 0.0))
+	StageTerrainRef._add_mesh(g, StageTerrainRef._box(1.82, 0.14, 0.68), gold_mat, Vector3(0.0, 2.66, 0.0))
+	# Bold Slot pull-arm on right side of roof marquee
+	StageTerrainRef._add_mesh(g, StageTerrainRef._cyl(0.048, 0.048, 0.62, 8), gold_mat, Vector3(0.98, 2.44, 0.0), Vector3(0.0, 0.0, -0.26))
+	StageTerrainRef._add_mesh(g, StageTerrainRef._sphere(0.15, 12, 10), crimson_mat, Vector3(1.08, 2.76, 0.0))
+
+	# Giant Glowing Cyan Diamond Crest perched proudly atop the marquee (unmistakable at 44m!)
+	StageTerrainRef._add_mesh(g, StageTerrainRef._torus(0.46, 0.56, 20, 8), gold_mat, Vector3(0.0, 3.24, 0.0), Vector3(PI * 0.5, 0.0, 0.0))
+	StageTerrainRef._add_mesh(g, StageTerrainRef._octa(0.44), cyan_gem_mat, Vector3(0.0, 3.24, 0.0), Vector3.ZERO, Vector3(1.05, 1.42, 0.58), false)
 
 	var reels_node: Node3D = Node3D.new()
-	reels_node.position = Vector3(0.0, 2.12, 0.0)
+	reels_node.position = Vector3(0.0, 2.28, 0.0)
 	g.add_child(reels_node)
 
 	var pip_mats: Array[ShaderMaterial] = [
 		crimson_mat,
 		cyan_gem_mat,
-		StageTerrainRef._toon(StageTerrainRef.COL_PURPLE, { "emission": StageTerrainRef.COL_PURPLE, "emission_strength": 0.45 }),
-		StageTerrainRef._toon(Color(0.32, 0.90, 0.50), { "emission": Color(0.24, 0.85, 0.42), "emission_strength": 0.45 }),
+		StageTerrainRef._toon(StageTerrainRef.COL_PURPLE, { "emission": StageTerrainRef.COL_PURPLE, "emission_strength": 0.52 }),
+		StageTerrainRef._toon(Color(0.32, 0.90, 0.50), { "emission": Color(0.24, 0.85, 0.42), "emission_strength": 0.52 }),
 	]
-	var reel_xs: Array[float] = [-0.36, 0.0, 0.36]
+	var reel_xs: Array[float] = [-0.48, 0.0, 0.48]
 	var reel_cyls: Array = []
 	for ri: int in range(reel_xs.size()):
 		var r_pivot: Node3D = Node3D.new()
 		r_pivot.position = Vector3(reel_xs[ri], 0.0, 0.0)
 		r_pivot.rotation.x = float(ri) * 1.05
 		reels_node.add_child(r_pivot)
-		StageTerrainRef._add_mesh(r_pivot, StageTerrainRef._cyl(0.21, 0.21, 0.28, 14), gold_mat, Vector3.ZERO, Vector3(0.0, 0.0, PI * 0.5))
-		# 4 vivid emblem pips around each golden reel drum so spinning is unmistakably clear!
+		StageTerrainRef._add_mesh(r_pivot, StageTerrainRef._cyl(0.28, 0.28, 0.36, 16), gold_mat, Vector3.ZERO, Vector3(0.0, 0.0, PI * 0.5))
+		# 4 oversized vivid emblem pips around each golden reel drum so spinning is unmistakably clear!
 		for pi: int in range(4):
 			var ang: float = float(pi) * PI * 0.5
-			var py: float = sin(ang) * 0.215
-			var pz: float = cos(ang) * 0.215
+			var py: float = sin(ang) * 0.288
+			var pz: float = cos(ang) * 0.288
 			StageTerrainRef._add_mesh(
 				r_pivot,
-				StageTerrainRef._box(0.16, 0.08, 0.08),
+				StageTerrainRef._box(0.22, 0.11, 0.11),
 				pip_mats[(ri + pi) % pip_mats.size()],
 				Vector3(0.0, py, pz),
 				Vector3(ang, 0.0, 0.0),
@@ -507,38 +555,39 @@ static func build_arcade_house(st: Dictionary) -> Dictionary:
 	StageTerrainRef._add_mesh(g, StageTerrainRef._torus(0.96, 1.14, 16, 6), gold_mat, Vector3(0.0, 1.54, 0.0))
 	StageTerrainRef._add_mesh(g, StageTerrainRef._sphere(0.14, 10, 8), gold_mat, Vector3(0.0, 2.28, 0.0))
 
-	# 4) Giant Floating/Spinning 3D Golden Die (dice_node) with dark recessed pips!
+	# 4) Giant Unmistakable Floating/Spinning 3D Golden Die (dice_node) with bold dark recessed pips!
+	StageTerrainRef._add_mesh(g, StageTerrainRef._torus(0.46, 0.56, 20, 8), gold_mat, Vector3(0.0, 2.48, 0.0), Vector3.ZERO, Vector3(1.0, 0.32, 1.0), false)
 	var dice_node: Node3D = Node3D.new()
-	dice_node.position = Vector3(0.0, 2.78, 0.0)
+	dice_node.position = Vector3(0.0, 3.16, 0.0)
 	g.add_child(dice_node)
 
-	StageTerrainRef._add_mesh(dice_node, StageTerrainRef._box(0.56, 0.56, 0.56), gold_mat, Vector3.ZERO)
-	# Crisp dark ink pips on all 6 faces (offset ±0.288 strictly proud of ±0.28 cube faces!)
-	var pip_r: float = 0.052
-	var pip_h: float = 0.016
-	var face_off: float = 0.288
+	StageTerrainRef._add_mesh(dice_node, StageTerrainRef._box(0.84, 0.84, 0.84), gold_mat, Vector3.ZERO)
+	# Crisp oversized dark ink pips on all 6 faces (offset ±0.432 strictly proud of ±0.42 cube faces!)
+	var pip_r: float = 0.082
+	var pip_h: float = 0.024
+	var face_off: float = 0.432
 	# Face +Z (2 pips)
-	var pips_2: Array[Vector2] = [Vector2(-0.13, 0.13), Vector2(0.13, -0.13)]
+	var pips_2: Array[Vector2] = [Vector2(-0.20, 0.20), Vector2(0.20, -0.20)]
 	for p2: Vector2 in pips_2:
 		StageTerrainRef._add_mesh(dice_node, StageTerrainRef._cyl(pip_r, pip_r, pip_h, 10), pip_mat, Vector3(p2.x, p2.y, face_off), Vector3(PI * 0.5, 0.0, 0.0), Vector3.ONE, false)
 	# Face -Z (5 pips)
-	var pips_5: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(-0.14, 0.14), Vector2(0.14, 0.14), Vector2(-0.14, -0.14), Vector2(0.14, -0.14)]
+	var pips_5: Array[Vector2] = [Vector2(0.0, 0.0), Vector2(-0.21, 0.21), Vector2(0.21, 0.21), Vector2(-0.21, -0.21), Vector2(0.21, -0.21)]
 	for p5: Vector2 in pips_5:
 		StageTerrainRef._add_mesh(dice_node, StageTerrainRef._cyl(pip_r, pip_r, pip_h, 10), pip_mat, Vector3(p5.x, p5.y, -face_off), Vector3(PI * 0.5, 0.0, 0.0), Vector3.ONE, false)
 	# Face +X (3 pips)
-	var pips_3: Array[Vector2] = [Vector2(-0.14, 0.14), Vector2(0.0, 0.0), Vector2(0.14, -0.14)]
+	var pips_3: Array[Vector2] = [Vector2(-0.21, 0.21), Vector2(0.0, 0.0), Vector2(0.21, -0.21)]
 	for p3: Vector2 in pips_3:
 		StageTerrainRef._add_mesh(dice_node, StageTerrainRef._cyl(pip_r, pip_r, pip_h, 10), pip_mat, Vector3(face_off, p3.y, p3.x), Vector3(0.0, 0.0, PI * 0.5), Vector3.ONE, false)
 	# Face -X (4 pips)
-	var pips_4: Array[Vector2] = [Vector2(-0.13, 0.13), Vector2(0.13, 0.13), Vector2(-0.13, -0.13), Vector2(0.13, -0.13)]
+	var pips_4: Array[Vector2] = [Vector2(-0.20, 0.20), Vector2(0.20, 0.20), Vector2(-0.20, -0.20), Vector2(0.20, -0.20)]
 	for p4: Vector2 in pips_4:
 		StageTerrainRef._add_mesh(dice_node, StageTerrainRef._cyl(pip_r, pip_r, pip_h, 10), pip_mat, Vector3(-face_off, p4.y, p4.x), Vector3(0.0, 0.0, PI * 0.5), Vector3.ONE, false)
 	# Face +Y (6 pips)
-	var pips_6: Array[Vector2] = [Vector2(-0.13, -0.15), Vector2(-0.13, 0.0), Vector2(-0.13, 0.15), Vector2(0.13, -0.15), Vector2(0.13, 0.0), Vector2(0.13, 0.15)]
+	var pips_6: Array[Vector2] = [Vector2(-0.20, -0.22), Vector2(-0.20, 0.0), Vector2(-0.20, 0.22), Vector2(0.20, -0.22), Vector2(0.20, 0.0), Vector2(0.20, 0.22)]
 	for p6: Vector2 in pips_6:
 		StageTerrainRef._add_mesh(dice_node, StageTerrainRef._cyl(pip_r, pip_r, pip_h, 10), pip_mat, Vector3(p6.x, face_off, p6.y), Vector3.ZERO, Vector3.ONE, false)
 	# Face -Y (1 large pip)
-	StageTerrainRef._add_mesh(dice_node, StageTerrainRef._cyl(pip_r * 1.35, pip_r * 1.35, pip_h, 10), pip_mat, Vector3(0.0, -face_off, 0.0), Vector3.ZERO, Vector3.ONE, false)
+	StageTerrainRef._add_mesh(dice_node, StageTerrainRef._cyl(pip_r * 1.40, pip_r * 1.40, pip_h, 10), pip_mat, Vector3(0.0, -face_off, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
 	# 5) Glowing gold floor ring (y = 0.05) + Tag
 	var ring_col: Color = Color(StageTerrainRef.COL_GOLD.r, StageTerrainRef.COL_GOLD.g, StageTerrainRef.COL_GOLD.b, 0.86)
@@ -645,6 +694,7 @@ static func build_baby_dragon(root: Node3D, stage: Dictionary) -> Dictionary:
 	group.position = Vector3(pos.x, 0.0, pos.y)
 	# Local +Z front door faces West-Southwest toward incoming village lanes & camera
 	group.rotation.y = -PI * 0.46
+	group.scale = Vector3.ONE * 1.18
 	root.add_child(group)
 
 	var stone_mid: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_STONE_MID)
@@ -701,8 +751,30 @@ static func build_baby_dragon(root: Node3D, stage: Dictionary) -> Dictionary:
 			Vector3(sin(ra) * 0.92, 0.18, cos(ra) * 0.92),
 			Vector3(0.0, ra, 0.0)
 		)
-	# Cozy treehouse wooden balcony collar around upper trunk
-	StageTerrainRef._add_mesh(body_pivot, StageTerrainRef._torus(0.82, 1.02, 16, 8), wood_dark, Vector3(0.0, 1.68, 0.0))
+	# Cozy treehouse wooden balcony deck & railing posts around upper trunk
+	StageTerrainRef._add_mesh(body_pivot, StageTerrainRef._cyl(1.36, 1.24, 0.14, 12), wood_dark, Vector3(0.0, 1.66, 0.0))
+	StageTerrainRef._add_mesh(body_pivot, StageTerrainRef._torus(1.26, 1.38, 16, 6), wood_door, Vector3(0.0, 1.98, 0.0))
+	for bi: int in range(8):
+		var ba: float = float(bi) * (TAU / 8.0)
+		StageTerrainRef._add_mesh(body_pivot, StageTerrainRef._cyl(0.055, 0.060, 0.34, 6), wood_dark, Vector3(sin(ba) * 1.30, 1.84, cos(ba) * 1.30), Vector3.ZERO, Vector3.ONE, false)
+
+	# Unmistakable cozy timber treehouse cabin perched on the oak balcony with pitched crimson roof!
+	var cabin_wall: ShaderMaterial = StageTerrainRef._toon(Color(0.98, 0.93, 0.80), { "outline": true, "outline_width": 0.015 })
+	var cabin_roof: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_CRIMSON, { "outline": true, "outline_width": 0.016 })
+	StageTerrainRef._add_mesh(body_pivot, StageTerrainRef._box(1.16, 0.72, 1.02), cabin_wall, Vector3(0.0, 2.04, 0.44))
+	StageTerrainRef._add_mesh(body_pivot, StageTerrainRef._box(1.42, 0.14, 0.84), cabin_roof, Vector3(0.0, 2.58, 0.14), Vector3(0.52, 0.0, 0.0))
+	StageTerrainRef._add_mesh(body_pivot, StageTerrainRef._box(1.42, 0.14, 0.84), cabin_roof, Vector3(0.0, 2.58, 0.74), Vector3(-0.52, 0.0, 0.0))
+	StageTerrainRef._add_mesh(body_pivot, StageTerrainRef._box(1.48, 0.10, 0.12), gold_mat, Vector3(0.0, 2.82, 0.44))
+	StageTerrainRef._add_mesh(body_pivot, StageTerrainRef._box(0.36, 0.34, 0.06), wood_dark, Vector3(0.0, 2.08, 0.97), Vector3.ZERO, Vector3.ONE, false)
+	StageTerrainRef._add_mesh(body_pivot, StageTerrainRef._box(0.26, 0.24, 0.05), win_glow, Vector3(0.0, 2.08, 1.00), Vector3.ZERO, Vector3.ONE, false)
+
+	# Charming miniature wooden ladder climbing up the side of the oak trunk to the balcony
+	StageTerrainRef._add_mesh(body_pivot, StageTerrainRef._cyl(0.036, 0.036, 1.56, 6), wood_door, Vector3(0.58, 0.86, 0.88), Vector3(-0.18, 0.0, 0.0), Vector3.ONE, false)
+	StageTerrainRef._add_mesh(body_pivot, StageTerrainRef._cyl(0.036, 0.036, 1.56, 6), wood_door, Vector3(0.84, 0.86, 0.88), Vector3(-0.18, 0.0, 0.0), Vector3.ONE, false)
+	for li: int in range(5):
+		var ly: float = 0.28 + float(li) * 0.30
+		var lz: float = 0.98 - float(li) * 0.055
+		StageTerrainRef._add_mesh(body_pivot, StageTerrainRef._box(0.30, 0.045, 0.045), wood_dark, Vector3(0.71, ly, lz), Vector3.ZERO, Vector3.ONE, false)
 
 	# Charming arched wooden cottage front door + golden doorknob + eaves + doorstep
 	StageTerrainRef._add_mesh(body_pivot, StageTerrainRef._box(0.58, 0.62, 0.14), wood_dark, Vector3(0.0, 0.34, 0.96))
@@ -732,7 +804,7 @@ static func build_baby_dragon(root: Node3D, stage: Dictionary) -> Dictionary:
 
 	# 3) Swaying upper oak boughs (wing_l / wing_r) with hanging glowing golden acorns!
 	var wing_l: Node3D = Node3D.new()
-	wing_l.position = Vector3(-0.88, 1.88, -0.04)
+	wing_l.position = Vector3(-1.02, 2.22, -0.22)
 	StageTerrainRef._add_mesh(wing_l, StageTerrainRef._capsule(0.14, 0.52, 8), bark_mat, Vector3(-0.26, 0.06, 0.0), Vector3(0.0, 0.0, 1.18))
 	StageTerrainRef._add_mesh(wing_l, StageTerrainRef._sphere(0.68, 14, 10), leaf_mid, Vector3(-0.52, 0.34, 0.08), Vector3.ZERO, Vector3(1.12, 0.86, 1.05))
 	StageTerrainRef._add_mesh(wing_l, StageTerrainRef._sphere(0.48, 12, 10), leaf_hi, Vector3(-0.74, 0.54, -0.12))
@@ -741,7 +813,7 @@ static func build_baby_dragon(root: Node3D, stage: Dictionary) -> Dictionary:
 	body_pivot.add_child(wing_l)
 
 	var wing_r: Node3D = Node3D.new()
-	wing_r.position = Vector3(0.88, 1.88, -0.04)
+	wing_r.position = Vector3(1.02, 2.22, -0.22)
 	StageTerrainRef._add_mesh(wing_r, StageTerrainRef._capsule(0.14, 0.52, 8), bark_mat, Vector3(0.26, 0.06, 0.0), Vector3(0.0, 0.0, -1.18))
 	StageTerrainRef._add_mesh(wing_r, StageTerrainRef._sphere(0.68, 14, 10), leaf_mid, Vector3(0.52, 0.34, 0.08), Vector3.ZERO, Vector3(1.12, 0.86, 1.05))
 	StageTerrainRef._add_mesh(wing_r, StageTerrainRef._sphere(0.48, 12, 10), leaf_gold, Vector3(0.74, 0.54, -0.12))
@@ -749,9 +821,9 @@ static func build_baby_dragon(root: Node3D, stage: Dictionary) -> Dictionary:
 	StageTerrainRef._add_mesh(wing_r, StageTerrainRef._cone(0.12, 0.10, 8), wood_dark, Vector3(0.56, -0.02, 0.24), Vector3.ZERO, Vector3.ONE, false)
 	body_pivot.add_child(wing_r)
 
-	# 4) Lush multi-sphere layered emerald-and-golden oak leaf canopy (head_group)
+	# 4) Lush multi-sphere layered emerald-and-golden oak leaf canopy (head_group) towering cleanly above cabin roof!
 	var head_group: Node3D = Node3D.new()
-	head_group.position = Vector3(0.0, 2.08, 0.0)
+	head_group.position = Vector3(0.0, 2.74, -0.20)
 	body_pivot.add_child(head_group)
 
 	StageTerrainRef._add_mesh(head_group, StageTerrainRef._sphere(1.06, 16, 12), leaf_dark, Vector3(0.0, 0.14, -0.06), Vector3.ZERO, Vector3(1.24, 0.84, 1.18))
@@ -781,7 +853,7 @@ static func build_baby_dragon(root: Node3D, stage: Dictionary) -> Dictionary:
 
 	# 5) Golden radiant sanctuary shock-cone (sneeze_cone) for Twin Village Resonance Levers!
 	var sneeze_cone: Node3D = Node3D.new()
-	sneeze_cone.position = Vector3(0.0, -0.46, 0.96)
+	sneeze_cone.position = Vector3(0.0, -0.84, 1.18)
 	var sneeze_outer_mat: StandardMaterial3D = StageTerrainRef._make_fx_mat(Color(1.0, 0.78, 0.22, 0.68), true, true, false, 1.1)
 	var sneeze_core_mat: StandardMaterial3D = StageTerrainRef._make_fx_mat(Color(1.0, 0.97, 0.76, 0.88), true, true, false, 1.3)
 	StageTerrainRef._add_mesh(sneeze_cone, StageTerrainRef._cyl(0.08, 1.08, 3.0, 16), sneeze_outer_mat, Vector3(0.0, 0.0, 1.5), Vector3(-PI * 0.5, 0.0, 0.0), Vector3.ONE, false)
@@ -801,7 +873,7 @@ static func build_baby_dragon(root: Node3D, stage: Dictionary) -> Dictionary:
 		"wing_r": wing_r,
 		"sneeze_cone": sneeze_cone,
 		"tag": tag,
-		"head_base_z": 0.0,
+		"head_base_z": -0.20,
 	}
 
 
@@ -1179,7 +1251,7 @@ static func update_arcade_houses(
 		var dice_node: Node3D = am.get("dice_node", null)
 		if is_instance_valid(dice_node):
 			var spin_spd: float = 11.5 if cd > 0.0 else (1.85 if can_play else 0.95)
-			dice_node.position.y = 2.78 + sin(t * (6.0 if cd > 0.0 else 2.8)) * (0.16 if cd > 0.0 else 0.11)
+			dice_node.position.y = 3.16 + sin(t * (6.0 if cd > 0.0 else 2.8)) * (0.18 if cd > 0.0 else 0.12)
 			dice_node.rotation.y += dt * spin_spd
 			dice_node.rotation.x += dt * spin_spd * 0.72
 			dice_node.rotation.z += dt * spin_spd * 0.44
@@ -1321,6 +1393,8 @@ static func _sync_wok_content(wm: Dictionary, item_kind: String) -> void:
 
 
 static func _set_label_style(lbl: Label3D, text: String, col: Color) -> void:
+	# Permanently keep all station Label3D nodes hidden (ZERO messy 3D billboards on the map!)
+	lbl.visible = false
 	var key: String = "%s|%s" % [text, col.to_html(false)]
 	if lbl.has_meta("_last_lbl") and str(lbl.get_meta("_last_lbl")) == key:
 		return
