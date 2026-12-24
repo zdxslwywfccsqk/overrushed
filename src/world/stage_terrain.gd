@@ -5,24 +5,24 @@ extends RefCounted
 ## Provides the shared Nintendo Toybox palette, toon/FX material builders, primitive mesh helpers,
 ## geometry utilities, and static builders for chasms, islands, outer scenery, roads, pads, and bridges.
 
-# === NINTENDO TOYBOX PALETTE ===
+# === MARIO PARTY / NINTENDO TOYBOX PALETTE (Value-Balanced for Crystal Clarity) ===
 const COL_INK: Color = Color(0.14, 0.08, 0.20)
-const COL_GRASS_LIGHT: Color = Color(0.45, 0.83, 0.35)
+const COL_GRASS_LIGHT: Color = Color(0.32, 0.72, 0.29)
 const COL_GRASS_A: Color = COL_GRASS_LIGHT
-const COL_GRASS_MID: Color = Color(0.32, 0.72, 0.28)
-const COL_GRASS_DARK: Color = Color(0.22, 0.54, 0.23)
-const COL_DIRT_ROAD: Color = Color(0.87, 0.70, 0.48)
-const COL_DIRT_ROAD_ALT: Color = Color(0.79, 0.60, 0.38)
-const COL_DIRT_EDGE: Color = Color(0.74, 0.52, 0.31)
-const COL_WOOD_LIGHT: Color = Color(0.84, 0.60, 0.33)
-const COL_WOOD_MID: Color = Color(0.75, 0.51, 0.27)
-const COL_WOOD_DARK: Color = Color(0.55, 0.33, 0.17)
-const COL_STONE_LIGHT: Color = Color(0.84, 0.86, 0.90)
-const COL_STONE_MID: Color = Color(0.60, 0.64, 0.72)
-const COL_STONE_DARK: Color = Color(0.35, 0.38, 0.47)
-const COL_WATER_DEEP: Color = Color(0.06, 0.36, 0.50)
-const COL_WATER_TOP: Color = Color(0.12, 0.66, 0.84)
-const COL_WATER_FOAM: Color = Color(0.66, 0.95, 1.00)
+const COL_GRASS_MID: Color = Color(0.22, 0.58, 0.23)
+const COL_GRASS_DARK: Color = Color(0.14, 0.42, 0.18)
+const COL_DIRT_ROAD: Color = Color(0.76, 0.54, 0.32)
+const COL_DIRT_ROAD_ALT: Color = Color(0.66, 0.44, 0.25)
+const COL_DIRT_EDGE: Color = Color(0.54, 0.34, 0.18)
+const COL_WOOD_LIGHT: Color = Color(0.78, 0.52, 0.26)
+const COL_WOOD_MID: Color = Color(0.66, 0.41, 0.20)
+const COL_WOOD_DARK: Color = Color(0.45, 0.25, 0.12)
+const COL_STONE_LIGHT: Color = Color(0.76, 0.78, 0.84)
+const COL_STONE_MID: Color = Color(0.50, 0.54, 0.64)
+const COL_STONE_DARK: Color = Color(0.28, 0.31, 0.40)
+const COL_WATER_DEEP: Color = Color(0.05, 0.32, 0.58)
+const COL_WATER_TOP: Color = Color(0.09, 0.50, 0.78)
+const COL_WATER_FOAM: Color = Color(0.38, 0.80, 0.96)
 const COL_LAVA_BED: Color = Color(0.15, 0.04, 0.06)
 const COL_LAVA_CRUST: Color = Color(0.19, 0.07, 0.11)
 const COL_LAVA_ROCK: Color = COL_LAVA_CRUST
@@ -180,16 +180,16 @@ static func _make_label(
 	text: String,
 	y_pos: float,
 	color: Color = Color(1.0, 0.96, 0.88),
-	font_size: int = 40
+	font_size: int = 54
 ) -> Label3D:
 	var lbl: Label3D = Label3D.new()
 	lbl.text = text
 	lbl.position = Vector3(0.0, y_pos, 0.0)
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.no_depth_test = true
-	lbl.pixel_size = 0.0082
+	lbl.pixel_size = 0.0058
 	lbl.font_size = font_size
-	lbl.outline_size = 14
+	lbl.outline_size = 16
 	lbl.modulate = color
 	lbl.outline_modulate = COL_INK
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -871,15 +871,20 @@ static func build_bridges(root: Node3D, stage: Dictionary) -> Dictionary:
 
 # === DECORATIVE BIOME EDGE PROPS (Strictly Outside Walkable Play Zones) ===
 static func _create_toy_pine_tree(scale_val: float = 1.0) -> Node3D:
+	# Plush Mario Party rounded cloud-canopy tree with wooden trunk & glossy apples!
 	var g: Node3D = Node3D.new()
-	var trunk_mat: ShaderMaterial = _toon(COL_WOOD_DARK)
-	var leaf_dark: ShaderMaterial = _toon(COL_GRASS_DARK)
-	var leaf_mid: ShaderMaterial = _toon(COL_GRASS_MID)
-	var leaf_top: ShaderMaterial = _toon(COL_GRASS_LIGHT)
-	_add_mesh(g, _cyl(0.16, 0.24, 0.76, 8), trunk_mat, Vector3(0.0, 0.38, 0.0))
-	_add_mesh(g, _cone(0.88, 1.05, 9), leaf_dark, Vector3(0.0, 1.05, 0.0))
-	_add_mesh(g, _cone(0.68, 0.92, 9), leaf_mid, Vector3(0.0, 1.62, 0.0))
-	_add_mesh(g, _cone(0.44, 0.72, 9), leaf_top, Vector3(0.0, 2.12, 0.0))
+	var trunk_mat: ShaderMaterial = _toon(COL_WOOD_DARK, { "outline": true, "outline_width": 0.014 })
+	var leaf_dark: ShaderMaterial = _toon(COL_GRASS_DARK, { "outline": true, "outline_width": 0.015 })
+	var leaf_mid: ShaderMaterial = _toon(COL_GRASS_MID, { "outline": true, "outline_width": 0.015 })
+	var leaf_top: ShaderMaterial = _toon(COL_GRASS_LIGHT, { "outline": true, "outline_width": 0.014 })
+	var apple_mat: ShaderMaterial = _toon(COL_CRIMSON, { "specular_strength": 0.80, "specular_shininess": 64.0 })
+	_add_mesh(g, _cyl(0.22, 0.30, 0.92, 12), trunk_mat, Vector3(0.0, 0.46, 0.0))
+	_add_mesh(g, _sphere(0.76, 16, 12), leaf_dark, Vector3(0.0, 1.24, 0.0), Vector3.ZERO, Vector3(1.12, 0.88, 1.12))
+	_add_mesh(g, _sphere(0.56, 14, 10), leaf_mid, Vector3(-0.44, 1.38, 0.24))
+	_add_mesh(g, _sphere(0.54, 14, 10), leaf_mid, Vector3(0.44, 1.34, -0.18))
+	_add_mesh(g, _sphere(0.58, 16, 12), leaf_top, Vector3(0.04, 1.82, 0.06), Vector3.ZERO, Vector3(1.06, 0.92, 1.06))
+	_add_mesh(g, _sphere(0.11, 10, 8), apple_mat, Vector3(-0.56, 1.32, 0.56), Vector3.ZERO, Vector3.ONE, false)
+	_add_mesh(g, _sphere(0.11, 10, 8), apple_mat, Vector3(0.52, 1.56, 0.32), Vector3.ZERO, Vector3.ONE, false)
 	g.scale = Vector3.ONE * scale_val
 	return g
 

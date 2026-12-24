@@ -233,7 +233,12 @@ static func build_coop_bell_station(st: Dictionary) -> Dictionary:
 
 	var plinth_mat: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_STONE_LIGHT)
 	var pillar_mat: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_CRIMSON)
-	var roof_mat: ShaderMaterial = StageTerrainRef._toon(Color(0.23, 0.17, 0.35))
+	var roof_mat: ShaderMaterial = StageTerrainRef._toon(Color(0.82, 0.22, 0.30), {
+		"specular_strength": 0.45,
+		"specular_shininess": 48.0,
+		"outline": true,
+		"outline_width": 0.014,
+	})
 	var gold_mat: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_GOLD, {
 		"emission": StageTerrainRef.COL_GOLD_EMIT,
 		"emission_strength": 0.35,
@@ -313,7 +318,7 @@ static func build_summoning_altar(root: Node3D, stage: Dictionary, animated_prop
 
 	var center_crystal: MeshInstance3D = StageTerrainRef._add_mesh(center_g, StageTerrainRef._octa(0.28), purple_mat, Vector3(0.0, 0.68, 0.0), Vector3.ZERO, Vector3(0.85, 1.35, 0.85))
 	animated_props.append({ "type": "float_spin", "node": center_crystal, "base_y": 0.68, "amp": 0.14, "speed": 2.4, "spin": 1.6, "phase": 0.0 })
-	center_g.add_child(StageTerrainRef._make_label("✨ 萌宠召唤祭坛", 1.68, Color(0.92, 0.82, 1.0)))
+	center_g.add_child(StageTerrainRef._make_label("✨ 萌宠召唤祭坛", 2.38, Color(1.0, 0.92, 0.62), 56))
 
 	# 4 Individual Rune Pedestals
 	var slots: Array = StageTerrainRef.get_any(stage, ["altar_slots", "altarSlots"], [])

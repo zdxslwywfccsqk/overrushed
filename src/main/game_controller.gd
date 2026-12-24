@@ -468,8 +468,12 @@ func _spawn_initial_entities(st: Dictionary) -> void:
 			tag.visible = false
 		_altar_preview_root.add_child(prev)
 
-		var lbl: Label3D = ModelFactory.make_label3d("", Color(1.0, 0.96, 0.88), Color(0.14, 0.08, 0.20), 0.0068)
-		lbl.position = Vector3(spos.x, 1.55, spos.z)
+		var lbl: Label3D = ModelFactory.make_label3d("", Color(1.0, 0.96, 0.88), Color(0.14, 0.08, 0.20), 0.0052)
+		var ac_v: Vector3 = st.get("altar_center", spos)
+		var out_dir: Vector2 = Vector2(spos.x - ac_v.x, spos.z - ac_v.z)
+		if out_dir.length() > 0.05:
+			out_dir = out_dir.normalized() * 0.55
+		lbl.position = Vector3(spos.x + out_dir.x, 1.24, spos.z + out_dir.y)
 		_altar_preview_root.add_child(lbl)
 		ctx.state["altar_previews"].append({"kind": kind, "idx": i, "node": prev, "label": lbl})
 
@@ -594,16 +598,18 @@ func _sync_play_scene(dt: float) -> void:
 		var cost: int = TurretSystemRef.get_summon_cost(st, kind)
 		var meta: Dictionary = GameData.get_critter(kind)
 		(ap["label"] as Label3D).text = (
-			"%s 已满" % String(meta["short"])
+			"%s 满" % String(meta["short"])
 			if cost < 0
-			else "%s %dG (%d/%d)" % [String(meta["short"]), cost, owned, int(meta["cap"])]
+			else "%s %dG" % [String(meta["short"]), cost]
 		)
 
 	# Heroes
 	var max_aw: float = 16.0 + float(GameData.get_skill_lv("koala", "caffeine")) * 4.0
 	for p_v: Variant in st["players"]:
 		var p: Dictionary = p_v as Dictionary
-		(p["node"] as Node3D).position = Vector3(float(p["x"]), 0.0, float(p["z"]))
+		var p_node: Node3D = p["node"] as Node3D
+		p_node.position = Vector3(float(p["x"]), 0.0, float(p["z"]))
+		p_node.scale = Vector3.ONE * 1.18
 		p["sleeping"] = float(p["sleep_timer"]) > 0.0
 		p["drowsy"] = clampf(float(p["awake_timer"]) / maxf(1.0, max_aw), 0.0, 1.0) if String(p["hero_id"]) == "koala" else 0.0
 		p["drowsy_max"] = 1.0
@@ -617,7 +623,9 @@ func _sync_play_scene(dt: float) -> void:
 	for c_v: Variant in st["critters"]:
 		var c: Dictionary = c_v as Dictionary
 		var yoff: float = 0.95 if String(c["carried_by"]) != "" else (1.35 if String(c["stolen_by"]) != "" else 0.0)
-		(c["node"] as Node3D).position = Vector3(float(c["x"]), yoff, float(c["z"]))
+		var c_node: Node3D = c["node"] as Node3D
+		c_node.position = Vector3(float(c["x"]), yoff, float(c["z"]))
+		c_node.scale = Vector3.ONE * 1.14
 		var ucost: int = TurretSystemRef.get_upgrade_cost(st, c)
 		var show_upg: int = 0
 		if ucost > 0 and int(st["gold"]) >= ucost:

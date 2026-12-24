@@ -44,21 +44,21 @@ static func _get_outline_mat(outline_col: Color, outline_width: float) -> Shader
 
 static func make_toon_mat(albedo: Color, opts: Dictionary = {}) -> ShaderMaterial:
 	var secondary: Color = opts.get("secondary", albedo.darkened(0.14)) as Color
-	var shadow_tint: Color = opts.get("shadow_tint", Color(0.36, 0.28, 0.56, 1.0)) as Color
-	var sss_color: Color = opts.get("sss_color", Color(1.0, 0.62, 0.52, 1.0)) as Color
-	var sss_strength: float = float(opts.get("sss_strength", 0.24))
-	var rim_color: Color = opts.get("rim_color", Color(1.0, 0.96, 0.86, 1.0)) as Color
-	var rim_strength: float = float(opts.get("rim_strength", 0.40))
-	var rim_power: float = float(opts.get("rim_power", 2.8))
+	var shadow_tint: Color = opts.get("shadow_tint", Color(0.32, 0.26, 0.52, 1.0)) as Color
+	var sss_color: Color = opts.get("sss_color", Color(1.0, 0.58, 0.46, 1.0)) as Color
+	var sss_strength: float = float(opts.get("sss_strength", 0.22))
+	var rim_color: Color = opts.get("rim_color", Color(1.0, 0.96, 0.88, 1.0)) as Color
+	var rim_strength: float = float(opts.get("rim_strength", 0.30))
+	var rim_power: float = float(opts.get("rim_power", 3.4))
 	var specular_strength: float = float(opts.get("specular_strength", 0.22))
-	var specular_shininess: float = float(opts.get("specular_shininess", 36.0))
+	var specular_shininess: float = float(opts.get("specular_shininess", 42.0))
 	var emission: Color = opts.get("emission", Color(0.0, 0.0, 0.0, 1.0)) as Color
 	var emission_strength: float = float(opts.get("emission_strength", 0.0))
 	var pattern_mode: int = int(opts.get("pattern_mode", 0))
 	var pattern_scale: float = float(opts.get("pattern_scale", 0.5))
 	var flow_speed: float = float(opts.get("flow_speed", 0.0))
 	var use_outline: bool = bool(opts.get("outline", false))
-	var outline_width: float = float(opts.get("outline_width", 0.022))
+	var outline_width: float = float(opts.get("outline_width", 0.015))
 	var outline_col: Color = opts.get("outline_color", Color(0.14, 0.08, 0.20, 1.0)) as Color
 	var unique: bool = bool(opts.get("unique", false))
 
