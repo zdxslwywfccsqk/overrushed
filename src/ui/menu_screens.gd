@@ -8,6 +8,7 @@ extends RefCounted
 
 # === PRELOADS ===
 const UiThemeRef = preload("res://src/ui/ui_theme.gd")
+const PortraitLibraryRef = preload("res://src/ui/portrait_library.gd")
 
 
 # === SIGNALS ===
@@ -38,6 +39,14 @@ const DIFFICULTY_OPTIONS: Array = [
 	{"id": "chaos", "label": "🔥 狂暴"},
 ]
 
+const HERO_SHOWCASE_CAPTIONS: Dictionary = {
+	"koala": "考拉",
+	"kangaroo": "袋鼠",
+	"rabbit": "兔魔术师",
+	"capybara": "卡皮巴拉",
+	"platypus": "鸭嘴兽",
+}
+
 
 # === VIEW REFERENCES ===
 var title_root: Control = null
@@ -52,8 +61,8 @@ var _deck_grid: GridContainer = null
 var _btn_mode_2p: Button = null
 var _btn_mode_1p: Button = null
 var _diff_buttons: Dictionary = {}
-var _btn_p1_hero: Button = null
-var _btn_p2_hero: Button = null
+var _p1_picker: Dictionary = {}
+var _p2_picker: Dictionary = {}
 var _btn_start_match: Button = null
 
 
@@ -174,7 +183,52 @@ func _build_title_screen(parent_layer: CanvasLayer) -> void:
 
 	var mid_spacer: Control = Control.new()
 	mid_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vbox.add_child(mid_spacer)
+
+	# 5-Hero Portrait Showcase Strip
+	var hero_strip: HBoxContainer = HBoxContainer.new()
+	hero_strip.alignment = BoxContainer.ALIGNMENT_CENTER
+	hero_strip.add_theme_constant_override("separation", 14)
+	hero_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for raw_hid: Variant in GameData.HERO_IDS:
+		var hid: String = String(raw_hid)
+		var hero_meta: Dictionary = GameData.get_hero(hid)
+		var hero_col: VBoxContainer = VBoxContainer.new()
+		hero_col.alignment = BoxContainer.ALIGNMENT_CENTER
+		hero_col.add_theme_constant_override("separation", 4)
+		hero_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		var tex: Texture2D = PortraitLibraryRef.get_hero_texture(hid)
+		var portrait_card: PanelContainer = PortraitLibraryRef.make_portrait_card(
+			tex,
+			64,
+			UiThemeRef.GOLD,
+			16,
+			3
+		)
+		hero_col.add_child(portrait_card)
+
+		var cap_text: String = String(HERO_SHOWCASE_CAPTIONS.get(hid, String(hero_meta["short"])))
+		var cap_pill: Dictionary = UiThemeRef.make_pill(
+			cap_text,
+			UiThemeRef.CREAM_LIGHT,
+			UiThemeRef.PANEL_DARK,
+			11
+		)
+		var cap_panel: PanelContainer = cap_pill["panel"]
+		cap_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		cap_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cap_panel.add_theme_stylebox_override(
+			"panel",
+			UiThemeRef.make_style(UiThemeRef.PANEL_DARK, UiThemeRef.INK_DARK, 10, 2, 8, 2)
+		)
+		var cap_lbl: Label = cap_pill["label"]
+		cap_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hero_col.add_child(cap_panel)
+
+		hero_strip.add_child(hero_col)
+	vbox.add_child(hero_strip)
 
 	# Co-op Highlights Strip
 	var strip: HBoxContainer = HBoxContainer.new()
@@ -266,15 +320,15 @@ func _build_select_screen(parent_layer: CanvasLayer) -> void:
 
 	# Right Setup Panel
 	var pane: PanelContainer = PanelContainer.new()
-	pane.custom_minimum_size = Vector2(430.0, 0.0)
+	pane.custom_minimum_size = Vector2(452.0, 0.0)
 	pane.add_theme_stylebox_override(
 		"panel",
-		UiThemeRef.make_style(UiThemeRef.CREAM_BG, UiThemeRef.INK_DARK, 22, 4, 15, 13)
+		UiThemeRef.make_style(UiThemeRef.CREAM_BG, UiThemeRef.INK_DARK, 22, 4, 15, 12)
 	)
 	hbox.add_child(pane)
 
 	var pv: VBoxContainer = VBoxContainer.new()
-	pv.add_theme_constant_override("separation", 9)
+	pv.add_theme_constant_override("separation", 7)
 	pane.add_child(pv)
 
 	_lbl_stage_title = Label.new()
@@ -350,7 +404,7 @@ func _build_select_screen(parent_layer: CanvasLayer) -> void:
 	# Hero selector
 	var hero_hdr_row: HBoxContainer = HBoxContainer.new()
 	var hero_hdr_lbl: Label = Label.new()
-	hero_hdr_lbl.text = "4. 出战 3D 英雄（点击切换）"
+	hero_hdr_lbl.text = "4. 出战 3D 英雄（◀ / ▶ 切换）"
 	hero_hdr_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hero_hdr_lbl.add_theme_font_size_override("font_size", 13)
 	hero_hdr_lbl.add_theme_color_override("font_color", UiThemeRef.TEXT_MUTED)
@@ -361,20 +415,11 @@ func _build_select_screen(parent_layer: CanvasLayer) -> void:
 	hero_hdr_row.add_child(btn_skills)
 	pv.add_child(hero_hdr_row)
 
-	var hero_pick_row: HBoxContainer = HBoxContainer.new()
-	hero_pick_row.add_theme_constant_override("separation", 8)
-
-	_btn_p1_hero = UiThemeRef.make_btn("P1 · 考拉", UiThemeRef.HERO_BTN_DARK, UiThemeRef.P1_CYAN_LIGHT, 14)
-	_btn_p1_hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_btn_p1_hero.pressed.connect(func() -> void: hero_cycled.emit(1, 1))
-
-	_btn_p2_hero = UiThemeRef.make_btn("P2 · 袋鼠", UiThemeRef.HERO_BTN_DARK, UiThemeRef.P2_PINK_LIGHT, 14)
-	_btn_p2_hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_btn_p2_hero.pressed.connect(func() -> void: hero_cycled.emit(2, 1))
-
-	hero_pick_row.add_child(_btn_p1_hero)
-	hero_pick_row.add_child(_btn_p2_hero)
-	pv.add_child(hero_pick_row)
+	var hero_pick_col: VBoxContainer = VBoxContainer.new()
+	hero_pick_col.add_theme_constant_override("separation", 6)
+	_p1_picker = _build_hero_picker_row(hero_pick_col, 1, UiThemeRef.P1_CYAN, UiThemeRef.P1_CYAN_LIGHT)
+	_p2_picker = _build_hero_picker_row(hero_pick_col, 2, UiThemeRef.P2_PINK, UiThemeRef.P2_PINK_LIGHT)
+	pv.add_child(hero_pick_col)
 
 	var pane_spacer: Control = Control.new()
 	pane_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -386,6 +431,76 @@ func _build_select_screen(parent_layer: CanvasLayer) -> void:
 
 
 # === SELECT SCREEN REFRESH HELPERS ===
+func _build_hero_picker_row(
+	parent: VBoxContainer,
+	player_num: int,
+	accent_col: Color,
+	label_col: Color
+) -> Dictionary:
+	var panel: PanelContainer = PanelContainer.new()
+	panel.add_theme_stylebox_override(
+		"panel",
+		UiThemeRef.make_style(UiThemeRef.HERO_BTN_DARK, accent_col, 14, 3, 8, 5)
+	)
+	parent.add_child(panel)
+
+	var row: HBoxContainer = HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	panel.add_child(row)
+
+	var btn_prev: Button = UiThemeRef.make_btn("◀", UiThemeRef.BTN_DARK, accent_col, 14)
+	btn_prev.custom_minimum_size = Vector2(36.0, 44.0)
+	_apply_compact_btn_style(btn_prev, UiThemeRef.BTN_DARK, accent_col, 10, 2, 6, 4)
+	btn_prev.pressed.connect(func() -> void: hero_cycled.emit(player_num, -1))
+	row.add_child(btn_prev)
+
+	var portrait_card: PanelContainer = PortraitLibraryRef.make_portrait_card(
+		null,
+		52,
+		accent_col,
+		14,
+		3
+	)
+	row.add_child(portrait_card)
+
+	var info_col: VBoxContainer = VBoxContainer.new()
+	info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	info_col.add_theme_constant_override("separation", 2)
+	info_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(info_col)
+
+	var lbl_name: Label = Label.new()
+	lbl_name.add_theme_font_size_override("font_size", 14)
+	lbl_name.add_theme_color_override("font_color", label_col)
+	lbl_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	lbl_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_col.add_child(lbl_name)
+
+	var lbl_meta: Label = Label.new()
+	lbl_meta.add_theme_font_size_override("font_size", 12)
+	lbl_meta.add_theme_color_override("font_color", UiThemeRef.GOLD_BRIGHT)
+	lbl_meta.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	lbl_meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_col.add_child(lbl_meta)
+
+	var btn_next: Button = UiThemeRef.make_btn("▶", UiThemeRef.BTN_DARK, accent_col, 14)
+	btn_next.custom_minimum_size = Vector2(36.0, 44.0)
+	_apply_compact_btn_style(btn_next, UiThemeRef.BTN_DARK, accent_col, 10, 2, 6, 4)
+	btn_next.pressed.connect(func() -> void: hero_cycled.emit(player_num, 1))
+	row.add_child(btn_next)
+
+	return {
+		"panel": panel,
+		"portrait": portrait_card,
+		"name": lbl_name,
+		"meta": lbl_meta,
+		"btn_prev": btn_prev,
+		"btn_next": btn_next,
+	}
+
+
 func _refresh_stage_cards(selected_stage: int) -> void:
 	UiThemeRef.clear_children(_stage_cards)
 	for raw_sid: Variant in GameData.STAGE_IDS:
@@ -393,15 +508,65 @@ func _refresh_stage_cards(selected_stage: int) -> void:
 		var stage: Dictionary = GameData.get_stage(sid)
 		var stars: int = GameData.get_best_stars(sid)
 		var star_txt: String = "★".repeat(stars) + "☆".repeat(3 - stars)
-		var bg: Color = UiThemeRef.GOLD_CARD if selected_stage == sid else UiThemeRef.CREAM_LIGHT
-		var btn: Button = UiThemeRef.make_btn(
-			"第 %d 关 · %s\n%s · %s" % [sid, String(stage["short_name"]), String(stage["waves_label"]), star_txt],
-			bg,
-			UiThemeRef.INK_DARK,
-			14
-		)
+		var is_sel: bool = (selected_stage == sid)
+		var bg: Color = UiThemeRef.GOLD_CARD if is_sel else UiThemeRef.CREAM_LIGHT
+
+		var btn: Button = UiThemeRef.make_btn("", bg, UiThemeRef.INK_DARK, 14)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(210.0, 68.0)
+		_apply_compact_btn_style(btn, bg, UiThemeRef.INK_DARK, 16, 3, 8, 6)
 		btn.pressed.connect(func() -> void: stage_selected.emit(sid))
+
+		var card_margin: MarginContainer = MarginContainer.new()
+		card_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+		card_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_margin.add_theme_constant_override("margin_left", 10)
+		card_margin.add_theme_constant_override("margin_right", 10)
+		card_margin.add_theme_constant_override("margin_top", 6)
+		card_margin.add_theme_constant_override("margin_bottom", 6)
+		btn.add_child(card_margin)
+
+		var row: HBoxContainer = HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_BEGIN
+		row.add_theme_constant_override("separation", 10)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_margin.add_child(row)
+
+		var boss_card: PanelContainer = PortraitLibraryRef.make_portrait_card(
+			PortraitLibraryRef.get_stage_boss_texture(sid),
+			50,
+			UiThemeRef.GOLD if is_sel else UiThemeRef.INK_DARK,
+			12,
+			3
+		)
+		row.add_child(boss_card)
+
+		var info_col: VBoxContainer = VBoxContainer.new()
+		info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		info_col.add_theme_constant_override("separation", 2)
+		info_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(info_col)
+
+		var lbl_title: Label = Label.new()
+		lbl_title.text = "第 %d 关 · %s" % [sid, String(stage["short_name"])]
+		lbl_title.add_theme_font_size_override("font_size", 14)
+		lbl_title.add_theme_color_override("font_color", UiThemeRef.INK_DARK)
+		lbl_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		lbl_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		info_col.add_child(lbl_title)
+
+		var lbl_sub: Label = Label.new()
+		lbl_sub.text = "%s · %s" % [star_txt, String(stage["waves_label"])]
+		lbl_sub.add_theme_font_size_override("font_size", 12)
+		lbl_sub.add_theme_color_override(
+			"font_color",
+			UiThemeRef.CRIMSON_TEXT if is_sel else UiThemeRef.TEXT_SUB
+		)
+		lbl_sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		lbl_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		info_col.add_child(lbl_sub)
+
 		_stage_cards.add_child(btn)
 
 
@@ -426,21 +591,52 @@ func _refresh_deck_grid(selected_deck: Array) -> void:
 		var cid: String = String(raw_cid)
 		var critter: Dictionary = GameData.get_critter(cid)
 		var picked: bool = selected_deck.has(cid)
-		var heavy_tag: String = "[重炮]" if bool(critter["heavy"]) else ""
 		var bg: Color = UiThemeRef.GOLD_PICK if picked else Color(1.0, 0.97, 0.90)
-		var btn: Button = UiThemeRef.make_btn(
-			"%s %s\n%s %dG" % [
-				String(critter["emoji"]),
-				String(critter["short"]),
-				heavy_tag,
-				int(critter["cost"]),
-			],
-			bg,
-			UiThemeRef.INK_DARK,
-			12
-		)
+		var frame_border: Color = UiThemeRef.CRIMSON if picked else UiThemeRef.INK_DARK
+
+		var btn: Button = UiThemeRef.make_btn("", bg, UiThemeRef.INK_DARK, 12)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(124.0, 98.0)
+		_apply_compact_btn_style(btn, bg, UiThemeRef.INK_DARK, 14, 3, 6, 6)
 		btn.pressed.connect(func() -> void: deck_toggled.emit(cid))
+
+		var card_margin: MarginContainer = MarginContainer.new()
+		card_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+		card_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_margin.add_theme_constant_override("margin_left", 6)
+		card_margin.add_theme_constant_override("margin_right", 6)
+		card_margin.add_theme_constant_override("margin_top", 6)
+		card_margin.add_theme_constant_override("margin_bottom", 6)
+		btn.add_child(card_margin)
+
+		var col: VBoxContainer = VBoxContainer.new()
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_theme_constant_override("separation", 4)
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_margin.add_child(col)
+
+		var portrait_card: PanelContainer = PortraitLibraryRef.make_portrait_card(
+			PortraitLibraryRef.get_critter_texture(cid),
+			52,
+			frame_border,
+			12,
+			3
+		)
+		col.add_child(portrait_card)
+
+		var badge_prefix: String = "✓ " if picked else ""
+		var lbl: Label = Label.new()
+		lbl.text = "%s%s %dG" % [badge_prefix, String(critter["short"]), int(critter["cost"])]
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.add_theme_font_size_override("font_size", 12)
+		lbl.add_theme_color_override(
+			"font_color",
+			UiThemeRef.CRIMSON_TEXT if picked else UiThemeRef.INK_DARK
+		)
+		lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(lbl)
+
 		_deck_grid.add_child(btn)
 
 
@@ -463,17 +659,68 @@ func _refresh_difficulty_buttons(difficulty: String) -> void:
 
 
 func _refresh_hero_buttons(p1_hero_id: String, p2_hero_id: String, is_two_player: bool) -> void:
-	var h1: Dictionary = GameData.get_hero(p1_hero_id)
-	var h2: Dictionary = GameData.get_hero(p2_hero_id)
-	var pr1: Dictionary = GameData.get_hero_progress(String(h1["id"]))
-	var pr2: Dictionary = GameData.get_hero_progress(String(h2["id"]))
-	_btn_p1_hero.text = "%s P1·%s (Lv.%d)" % [String(h1["emoji"]), String(h1["short"]), int(pr1["level"])]
-	_btn_p2_hero.text = "%s P2·%s (Lv.%d)" % [String(h2["emoji"]), String(h2["short"]), int(pr2["level"])]
-	_btn_p2_hero.disabled = not is_two_player
+	_update_hero_picker_row(_p1_picker, 1, p1_hero_id, true)
+	_update_hero_picker_row(_p2_picker, 2, p2_hero_id, is_two_player)
 	_btn_start_match.text = "⚔️ 双人协作守卫工坊！" if is_two_player else "⚔️ 单人试玩工坊！"
+
+
+func _update_hero_picker_row(
+	picker: Dictionary,
+	player_num: int,
+	hero_id: String,
+	enabled: bool
+) -> void:
+	if picker.is_empty():
+		return
+	var meta: Dictionary = GameData.get_hero(hero_id)
+	var pr: Dictionary = GameData.get_hero_progress(String(meta["id"]))
+	var lv: int = int(pr["level"])
+	var pts: int = int(pr["points"])
+
+	PortraitLibraryRef.set_card_texture(
+		picker["portrait"] as PanelContainer,
+		PortraitLibraryRef.get_hero_texture(hero_id)
+	)
+	var lbl_name: Label = picker["name"]
+	var lbl_meta: Label = picker["meta"]
+	var btn_prev: Button = picker["btn_prev"]
+	var btn_next: Button = picker["btn_next"]
+	var panel: PanelContainer = picker["panel"]
+
+	if enabled:
+		lbl_name.text = "P%d · %s" % [player_num, String(meta["name"])]
+		lbl_meta.text = "Lv.%d  ·  ⭐ %d 技能点" % [lv, pts]
+		lbl_meta.add_theme_color_override(
+			"font_color",
+			UiThemeRef.GOLD_BRIGHT if pts > 0 else UiThemeRef.TEXT_SOFT_LIGHT
+		)
+		panel.modulate = Color.WHITE
+	else:
+		lbl_name.text = "P%d · %s（单人模式未启用）" % [player_num, String(meta["short"])]
+		lbl_meta.text = "Lv.%d  ·  切换双人模式即可出战" % lv
+		lbl_meta.add_theme_color_override("font_color", UiThemeRef.TEXT_SOFT_LIGHT)
+		panel.modulate = Color(1.0, 1.0, 1.0, 0.48)
+
+	btn_prev.disabled = not enabled
+	btn_next.disabled = not enabled
 
 
 func _apply_toggle_style(btn: Button, bg: Color) -> void:
 	btn.add_theme_stylebox_override("normal", UiThemeRef.make_style(bg, UiThemeRef.INK_DARK, 14, 3, 10, 7))
 	btn.add_theme_stylebox_override("hover", UiThemeRef.make_style(bg.lightened(0.08), UiThemeRef.INK_DARK, 14, 3, 10, 7))
 	btn.add_theme_stylebox_override("pressed", UiThemeRef.make_style(bg.darkened(0.08), UiThemeRef.INK_DARK, 14, 3, 10, 7))
+
+
+func _apply_compact_btn_style(
+	btn: Button,
+	bg: Color,
+	border: Color,
+	radius: int,
+	border_w: int,
+	pad_h: int,
+	pad_v: int
+) -> void:
+	btn.add_theme_stylebox_override("normal", UiThemeRef.make_style(bg, border, radius, border_w, pad_h, pad_v))
+	btn.add_theme_stylebox_override("hover", UiThemeRef.make_style(bg.lightened(0.08), border, radius, border_w, pad_h, pad_v))
+	btn.add_theme_stylebox_override("pressed", UiThemeRef.make_style(bg.darkened(0.08), border, radius, border_w, pad_h, pad_v))
+	btn.add_theme_stylebox_override("disabled", UiThemeRef.make_style(bg.darkened(0.06), border, radius, border_w, pad_h, pad_v))

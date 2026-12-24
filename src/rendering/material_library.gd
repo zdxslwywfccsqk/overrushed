@@ -44,10 +44,14 @@ static func _get_outline_mat(outline_col: Color, outline_width: float) -> Shader
 
 static func make_toon_mat(albedo: Color, opts: Dictionary = {}) -> ShaderMaterial:
 	var secondary: Color = opts.get("secondary", albedo.darkened(0.14)) as Color
-	var shadow_tint: Color = opts.get("shadow_tint", Color(0.30, 0.24, 0.48, 1.0)) as Color
+	var shadow_tint: Color = opts.get("shadow_tint", Color(0.36, 0.28, 0.56, 1.0)) as Color
+	var sss_color: Color = opts.get("sss_color", Color(1.0, 0.62, 0.52, 1.0)) as Color
+	var sss_strength: float = float(opts.get("sss_strength", 0.24))
 	var rim_color: Color = opts.get("rim_color", Color(1.0, 0.96, 0.86, 1.0)) as Color
-	var rim_strength: float = float(opts.get("rim_strength", 0.32))
-	var rim_power: float = float(opts.get("rim_power", 3.2))
+	var rim_strength: float = float(opts.get("rim_strength", 0.40))
+	var rim_power: float = float(opts.get("rim_power", 2.8))
+	var specular_strength: float = float(opts.get("specular_strength", 0.22))
+	var specular_shininess: float = float(opts.get("specular_shininess", 36.0))
 	var emission: Color = opts.get("emission", Color(0.0, 0.0, 0.0, 1.0)) as Color
 	var emission_strength: float = float(opts.get("emission_strength", 0.0))
 	var pattern_mode: int = int(opts.get("pattern_mode", 0))
@@ -60,13 +64,17 @@ static func make_toon_mat(albedo: Color, opts: Dictionary = {}) -> ShaderMateria
 
 	var cache_key: String = ""
 	if not unique:
-		cache_key = "%s|%s|%s|%s|%.2f|%.2f|%s|%.2f|%d|%.2f|%.2f|%d|%s|%.3f" % [
+		cache_key = "%s|%s|%s|%s|%.2f|%s|%.2f|%.2f|%.2f|%.1f|%s|%.2f|%d|%.2f|%.2f|%d|%s|%.3f" % [
 			albedo.to_html(true),
 			secondary.to_html(true),
 			shadow_tint.to_html(true),
+			sss_color.to_html(true),
+			sss_strength,
 			rim_color.to_html(true),
 			rim_strength,
 			rim_power,
+			specular_strength,
+			specular_shininess,
 			emission.to_html(true),
 			emission_strength,
 			pattern_mode,
@@ -84,9 +92,13 @@ static func make_toon_mat(albedo: Color, opts: Dictionary = {}) -> ShaderMateria
 	mat.set_shader_parameter("albedo_color", albedo)
 	mat.set_shader_parameter("secondary_color", secondary)
 	mat.set_shader_parameter("shadow_tint", shadow_tint)
+	mat.set_shader_parameter("sss_color", sss_color)
+	mat.set_shader_parameter("sss_strength", sss_strength)
 	mat.set_shader_parameter("rim_color", rim_color)
 	mat.set_shader_parameter("rim_strength", rim_strength)
 	mat.set_shader_parameter("rim_power", rim_power)
+	mat.set_shader_parameter("specular_strength", specular_strength)
+	mat.set_shader_parameter("specular_shininess", specular_shininess)
 	mat.set_shader_parameter("emission_color", emission)
 	mat.set_shader_parameter("emission_strength", emission_strength)
 	mat.set_shader_parameter("pattern_mode", pattern_mode)
@@ -266,25 +278,115 @@ static func add_star_mesh(
 	return s
 
 
+static func add_contact_shadow(parent: Node3D, radius: float = 0.56) -> MeshInstance3D:
+	var outer_mat: StandardMaterial3D = make_alpha_mat(Color(0.16, 0.09, 0.26, 0.28), Color.BLACK, 0.0, true, false)
+	outer_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	outer_mat.render_priority = 0
+	var disc: MeshInstance3D = add_mesh(
+		parent,
+		cyl(radius, radius, 0.006, 24),
+		outer_mat,
+		Vector3(0.0, 0.015, 0.0),
+		Vector3.ZERO,
+		Vector3.ONE,
+		false
+	)
+	disc.name = "ContactShadow"
+
+	var inner_mat: StandardMaterial3D = make_alpha_mat(Color(0.11, 0.06, 0.20, 0.28), Color.BLACK, 0.0, true, false)
+	inner_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	inner_mat.render_priority = 1
+	add_mesh(
+		disc,
+		cyl(radius * 0.68, radius * 0.68, 0.006, 20),
+		inner_mat,
+		Vector3(0.0, 0.002, 0.0),
+		Vector3.ZERO,
+		Vector3.ONE,
+		false
+	)
+	return disc
+
+
 static func add_cute_eyes(
 	head: Node3D,
 	z_off: float,
 	y_off: float,
 	x_sep: float,
 	eye_r: float = 0.048,
-	blush_col: Color = Color(0.98, 0.56, 0.64)
+	blush_col: Color = Color(0.98, 0.56, 0.64),
+	show_brows: bool = true
 ) -> void:
-	var eye_mat: ShaderMaterial = make_toon_mat(Color(0.10, 0.06, 0.15), {"rim_strength": 0.12})
-	var shine_mat: ShaderMaterial = make_toon_mat(
-		Color(1.0, 1.0, 1.0),
-		{"emission": Color(1.0, 1.0, 1.0), "emission_strength": 0.65, "rim_strength": 0.0}
-	)
-	var blush_mat: ShaderMaterial = make_toon_mat(blush_col, {"rim_strength": 0.10})
+	# Nintendo Double-Catchlight Glossy Eyes (dark espresso-indigo iris + dual catchlights + rosy blushes)
+	var eye_mat: ShaderMaterial = make_toon_mat(Color(0.09, 0.06, 0.16), {
+		"sss_strength": 0.08,
+		"rim_strength": 0.16,
+		"specular_strength": 0.72,
+		"specular_shininess": 64.0,
+	})
+	var shine_mat: ShaderMaterial = make_toon_mat(Color(1.0, 1.0, 1.0), {
+		"emission": Color(1.0, 1.0, 1.0),
+		"emission_strength": 0.95,
+		"rim_strength": 0.0,
+		"sss_strength": 0.0,
+		"specular_strength": 0.0,
+	})
+	var blush_mat: ShaderMaterial = make_toon_mat(blush_col, {
+		"sss_strength": 0.34,
+		"rim_strength": 0.10,
+		"specular_strength": 0.08,
+	})
+	var brow_mat: ShaderMaterial = make_toon_mat(Color(0.22, 0.14, 0.22), {
+		"sss_strength": 0.16,
+		"rim_strength": 0.14,
+		"specular_strength": 0.12,
+	})
 	var sides: Array[float] = [-1.0, 1.0]
 	for side: float in sides:
-		add_mesh(head, sphere(eye_r, eye_r * 2.2, 8, 12), eye_mat, Vector3(side * x_sep, y_off, z_off), Vector3.ZERO, Vector3(0.95, 1.10, 0.65), false)
-		add_mesh(head, sphere(eye_r * 0.36, -1.0, 6, 8), shine_mat, Vector3(side * x_sep + 0.015, y_off + eye_r * 0.35, z_off + eye_r * 0.52), Vector3.ZERO, Vector3.ONE, false)
-		add_mesh(head, sphere(eye_r * 0.92, eye_r * 1.15, 6, 10), blush_mat, Vector3(side * (x_sep + 0.065), y_off - 0.055, z_off - 0.025), Vector3.ZERO, Vector3(1.15, 0.65, 0.45), false)
+		var cx: float = side * x_sep
+		# Glossy dark espresso-indigo iris sphere
+		add_mesh(head, sphere(eye_r, eye_r * 2.2, 10, 14), eye_mat, Vector3(cx, y_off, z_off), Vector3.ZERO, Vector3(0.96, 1.12, 0.68), false)
+		# Large bright white upper-left catchlight
+		add_mesh(
+			head,
+			sphere(eye_r * 0.36, -1.0, 8, 10),
+			shine_mat,
+			Vector3(cx + eye_r * 0.28, y_off + eye_r * 0.36, z_off + eye_r * 0.56),
+			Vector3.ZERO,
+			Vector3(1.0, 1.08, 0.72),
+			false
+		)
+		# Tiny secondary lower-right catchlight
+		add_mesh(
+			head,
+			sphere(eye_r * 0.18, -1.0, 6, 8),
+			shine_mat,
+			Vector3(cx - eye_r * 0.26, y_off - eye_r * 0.30, z_off + eye_r * 0.54),
+			Vector3.ZERO,
+			Vector3(1.0, 1.0, 0.72),
+			false
+		)
+		# Soft rosy oval cheek blush
+		add_mesh(
+			head,
+			sphere(eye_r * 0.94, eye_r * 1.16, 8, 12),
+			blush_mat,
+			Vector3(side * (x_sep + eye_r * 1.35), y_off - eye_r * 1.15, z_off - eye_r * 0.45),
+			Vector3.ZERO,
+			Vector3(1.20, 0.62, 0.44),
+			false
+		)
+		# Subtle cute curved eyebrow arch
+		if show_brows:
+			add_mesh(
+				head,
+				cap(eye_r * 0.18, eye_r * 1.12, 8),
+				brow_mat,
+				Vector3(cx, y_off + eye_r * 1.56, z_off - eye_r * 0.08),
+				Vector3(0.0, -side * 0.18, PI * 0.5 - side * 0.22),
+				Vector3(1.0, 1.0, 0.65),
+				false
+			)
 
 
 # === PRIMITIVE MESH FACTORIES ===
@@ -295,7 +397,7 @@ static func box(size: Vector3) -> BoxMesh:
 	return m
 
 
-static func sphere(radius: float, height: float = -1.0, rings: int = 12, radial: int = 18) -> SphereMesh:
+static func sphere(radius: float, height: float = -1.0, rings: int = 14, radial: int = 20) -> SphereMesh:
 	var m: SphereMesh = SphereMesh.new()
 	m.radius = radius
 	m.height = height if height > 0.0 else radius * 2.0

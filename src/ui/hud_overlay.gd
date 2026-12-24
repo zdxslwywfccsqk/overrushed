@@ -8,6 +8,7 @@ extends RefCounted
 
 # === PRELOADS ===
 const UiThemeRef = preload("res://src/ui/ui_theme.gd")
+const PortraitLibraryRef = preload("res://src/ui/portrait_library.gd")
 
 
 # === SIGNALS ===
@@ -39,7 +40,9 @@ var _panel_wave_banner: PanelContainer = null
 var _lbl_wb_title: Label = null
 var _lbl_wb_sub: Label = null
 var _panel_coop_alert: PanelContainer = null
+var _coop_alert_boss_card: PanelContainer = null
 var _lbl_coop_alert: Label = null
+var _active_alert_boss_kind: String = ""
 
 var _p1_card: Dictionary = {}
 var _p2_card: Dictionary = {}
@@ -259,15 +262,37 @@ func _build_wave_banner(parent: VBoxContainer) -> void:
 
 
 func _build_coop_alert(parent: VBoxContainer) -> void:
-	var alert_pill: Dictionary = UiThemeRef.make_pill("", UiThemeRef.INK_DARK, UiThemeRef.GOLD_ALERT, 14)
-	_panel_coop_alert = alert_pill["panel"]
+	_panel_coop_alert = PanelContainer.new()
 	_panel_coop_alert.visible = false
 	_panel_coop_alert.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_panel_coop_alert.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel_coop_alert.add_theme_stylebox_override(
 		"panel",
-		UiThemeRef.make_style(UiThemeRef.GOLD_ALERT, UiThemeRef.INK_DARK, 20, 3, 18, 6)
+		UiThemeRef.make_style(UiThemeRef.GOLD_ALERT, UiThemeRef.INK_DARK, 20, 3, 14, 6)
 	)
-	_lbl_coop_alert = alert_pill["label"]
+
+	var alert_row: HBoxContainer = HBoxContainer.new()
+	alert_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	alert_row.add_theme_constant_override("separation", 10)
+	alert_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel_coop_alert.add_child(alert_row)
+
+	_coop_alert_boss_card = PortraitLibraryRef.make_portrait_card(
+		null,
+		38,
+		UiThemeRef.GOLD,
+		10,
+		2
+	)
+	_coop_alert_boss_card.visible = false
+	alert_row.add_child(_coop_alert_boss_card)
+
+	_lbl_coop_alert = Label.new()
+	_lbl_coop_alert.add_theme_font_size_override("font_size", 14)
+	_lbl_coop_alert.add_theme_color_override("font_color", UiThemeRef.INK_DARK)
+	_lbl_coop_alert.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alert_row.add_child(_lbl_coop_alert)
+
 	parent.add_child(_panel_coop_alert)
 
 
@@ -308,53 +333,99 @@ func _add_hud_chip(parent: HBoxContainer, text: String, bg: Color, fg: Color) ->
 
 func _build_hero_hud_card(parent: HBoxContainer, border_col: Color) -> Dictionary:
 	var panel: PanelContainer = PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_theme_stylebox_override(
 		"panel",
-		UiThemeRef.make_style(UiThemeRef.PANEL_DARK_STRONG, border_col, 15, 3, 12, 6)
+		UiThemeRef.make_style(UiThemeRef.PANEL_DARK_STRONG, border_col, 16, 3, 10, 7)
 	)
+
+	var row: HBoxContainer = HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(row)
+
+	var portrait_card: PanelContainer = PortraitLibraryRef.make_portrait_card(
+		null,
+		56,
+		border_col,
+		14,
+		3
+	)
+	row.add_child(portrait_card)
+
 	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	vbox.add_theme_constant_override("separation", 2)
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(vbox)
 
 	var name_lbl: Label = Label.new()
 	name_lbl.add_theme_font_size_override("font_size", 13)
 	name_lbl.add_theme_color_override("font_color", UiThemeRef.GOLD_BRIGHT)
+	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var sub_lbl: Label = Label.new()
-	sub_lbl.add_theme_font_size_override("font_size", 11)
-	sub_lbl.add_theme_color_override("font_color", UiThemeRef.TEXT_SOFT_LIGHT)
+	var skills_lbl: Label = Label.new()
+	skills_lbl.add_theme_font_size_override("font_size", 11)
+	skills_lbl.add_theme_color_override("font_color", UiThemeRef.TEXT_SOFT_LIGHT)
+	skills_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var status_lbl: Label = Label.new()
+	status_lbl.add_theme_font_size_override("font_size", 11)
+	status_lbl.add_theme_color_override("font_color", border_col.lightened(0.35))
+	status_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	vbox.add_child(name_lbl)
-	vbox.add_child(sub_lbl)
-	panel.add_child(vbox)
+	vbox.add_child(skills_lbl)
+	vbox.add_child(status_lbl)
 	parent.add_child(panel)
 	return {
 		"panel": panel,
+		"portrait": portrait_card,
+		"hero_id": "",
 		"name": name_lbl,
-		"sub": sub_lbl,
+		"skills": skills_lbl,
+		"status": status_lbl,
+		"accent_col": border_col.lightened(0.35),
 	}
 
 
 # === PRIVATE UPDATERS ===
 func _update_coop_alert(state: Dictionary, coop: Dictionary) -> void:
-	var boss_shielded: bool = false
+	var shielded_boss_kind: String = ""
 	var enemies: Array = state.get("enemies", [])
 	for raw_enemy: Variant in enemies:
 		var enemy: Dictionary = raw_enemy
 		if bool(enemy.get("is_boss", false)) and float(enemy.get("coop_shield_hp", 0.0)) > 0.0:
-			boss_shielded = true
+			shielded_boss_kind = String(enemy.get("kind", "boss"))
 			break
 
 	var alert: String = ""
+	var show_boss_portrait: bool = false
 	var bell_left: float = float(coop.get("bell_left_timer", 0.0))
 	var bell_right: float = float(coop.get("bell_right_timer", 0.0))
 	if bell_left > 0.0 and bell_right <= 0.0:
 		alert = "🔔 左侧共鸣钟已响 (%.1fs)！队友快敲右侧钟楼破盾！" % bell_left
+		show_boss_portrait = (shielded_boss_kind != "")
 	elif bell_right > 0.0 and bell_left <= 0.0:
 		alert = "🔔 右侧共鸣钟已响 (%.1fs)！队友快敲左侧钟楼破盾！" % bell_right
+		show_boss_portrait = (shielded_boss_kind != "")
 	elif coop.get("heavy_waiting", null) is Dictionary:
 		alert = "🤝 队友正在等合抬重炮！快跑过去按 F / K 一起抬！"
-	elif boss_shielded:
+		show_boss_portrait = false
+	elif shielded_boss_kind != "":
 		alert = "🛡️ Boss 开启双人共鸣护盾！同步敲两侧钟楼，或接力抛投合成🌟合体弹破盾！"
+		show_boss_portrait = true
 
+	if show_boss_portrait and shielded_boss_kind != _active_alert_boss_kind:
+		PortraitLibraryRef.set_card_texture(
+			_coop_alert_boss_card,
+			PortraitLibraryRef.get_boss_texture(shielded_boss_kind)
+		)
+		_active_alert_boss_kind = shielded_boss_kind
+
+	if _coop_alert_boss_card != null:
+		_coop_alert_boss_card.visible = show_boss_portrait
 	_panel_coop_alert.visible = (alert != "")
 	_lbl_coop_alert.text = alert
 
@@ -370,6 +441,13 @@ func _update_hero_cards(players: Array) -> void:
 
 		var player: Dictionary = players[idx]
 		var hero_id: String = String(player.get("hero_id", "koala"))
+		if String(card.get("hero_id", "")) != hero_id:
+			PortraitLibraryRef.set_card_texture(
+				card["portrait"] as PanelContainer,
+				PortraitLibraryRef.get_hero_texture(hero_id)
+			)
+			card["hero_id"] = hero_id
+
 		var meta: Dictionary = GameData.get_hero(hero_id)
 		var progress: Dictionary = GameData.get_hero_progress(hero_id)
 
@@ -379,8 +457,7 @@ func _update_hero_cards(players: Array) -> void:
 		var pts_tag: String = "(+%d点)" % points if points > 0 else ""
 
 		var name_lbl: Label = card["name"]
-		name_lbl.text = "%s %s Lv.%d %s" % [
-			String(meta["emoji"]),
+		name_lbl.text = "%s Lv.%d %s" % [
 			String(player.get("name", "")),
 			int(progress.get("level", 1)),
 			pts_tag,
@@ -396,12 +473,19 @@ func _update_hero_cards(players: Array) -> void:
 			"%s就绪" % key_ult if ult_cd <= 0.0 else "%s %ds" % [key_ult, ceili(ult_cd)]
 		)
 
+		var skills_lbl: Label = card["skills"]
+		skills_lbl.text = "[%s]  [%s]" % [sk_txt, ult_txt]
+
 		var holding: Variant = player.get("holding", null)
 		var status_txt: String = String(meta["role"])
+		var status_col: Color = card["accent_col"]
 		if holding is Dictionary and String(holding.get("kind", "")) == "combo_core":
-			status_txt = "🌟手持合体弹!"
+			status_txt = "🌟 手持合体弹!"
+			status_col = UiThemeRef.GOLD_BRIGHT
 		elif float(player.get("sleep_timer", 0.0)) > 0.0:
-			status_txt = "💤熟睡中!"
+			status_txt = "💤 熟睡中! 队友快拍醒"
+			status_col = UiThemeRef.P2_PINK_LIGHT
 
-		var sub_lbl: Label = card["sub"]
-		sub_lbl.text = "[%s]  [%s]  ·  %s" % [sk_txt, ult_txt, status_txt]
+		var status_lbl: Label = card["status"]
+		status_lbl.text = status_txt
+		status_lbl.add_theme_color_override("font_color", status_col)

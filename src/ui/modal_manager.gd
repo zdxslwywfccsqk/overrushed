@@ -8,6 +8,7 @@ extends RefCounted
 
 # === PRELOADS ===
 const UiThemeRef = preload("res://src/ui/ui_theme.gd")
+const PortraitLibraryRef = preload("res://src/ui/portrait_library.gd")
 
 
 # === SIGNALS ===
@@ -45,6 +46,10 @@ var modal_end: Control = null
 
 var _active_hall_hero: String = "koala"
 var _hall_tabs: HBoxContainer = null
+var _hall_portrait_card: PanelContainer = null
+var _lbl_hall_title: Label = null
+var _lbl_hall_lv_xp: Label = null
+var _lbl_hall_pts: Label = null
 var _lbl_hall_info: Label = null
 var _hall_skill_list: VBoxContainer = null
 
@@ -98,32 +103,104 @@ func refresh_hero_hall(hero_id: String) -> void:
 		var hid: String = String(raw_hid)
 		var meta_tab: Dictionary = GameData.get_hero(hid)
 		var pr_tab: Dictionary = GameData.get_hero_progress(hid)
-		var bg_tab: Color = UiThemeRef.GOLD if hid == _active_hall_hero else UiThemeRef.CREAM_LIGHT
-		var btn_tab: Button = UiThemeRef.make_btn(
-			"%s %s Lv.%d (%d点)" % [
-				String(meta_tab["emoji"]),
-				String(meta_tab["short"]),
-				int(pr_tab["level"]),
-				int(pr_tab["points"]),
-			],
-			bg_tab,
-			UiThemeRef.INK_DARK,
-			13
+		var is_active: bool = (hid == _active_hall_hero)
+		var bg_tab: Color = UiThemeRef.GOLD if is_active else UiThemeRef.CREAM_LIGHT
+
+		var btn_tab: Button = UiThemeRef.make_btn("", bg_tab, UiThemeRef.INK_DARK, 13)
+		btn_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn_tab.custom_minimum_size = Vector2(148.0, 48.0)
+		btn_tab.add_theme_stylebox_override(
+			"normal",
+			UiThemeRef.make_style(bg_tab, UiThemeRef.INK_DARK, 14, 3, 6, 4)
+		)
+		btn_tab.add_theme_stylebox_override(
+			"hover",
+			UiThemeRef.make_style(bg_tab.lightened(0.08), UiThemeRef.INK_DARK, 14, 3, 6, 4)
+		)
+		btn_tab.add_theme_stylebox_override(
+			"pressed",
+			UiThemeRef.make_style(bg_tab.darkened(0.08), UiThemeRef.INK_DARK, 14, 3, 6, 4)
 		)
 		btn_tab.pressed.connect(func() -> void:
 			refresh_hero_hall(hid)
 			hero_tab_selected.emit(hid)
 		)
+
+		var tab_margin: MarginContainer = MarginContainer.new()
+		tab_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+		tab_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tab_margin.add_theme_constant_override("margin_left", 8)
+		tab_margin.add_theme_constant_override("margin_right", 8)
+		tab_margin.add_theme_constant_override("margin_top", 4)
+		tab_margin.add_theme_constant_override("margin_bottom", 4)
+		btn_tab.add_child(tab_margin)
+
+		var tab_row: HBoxContainer = HBoxContainer.new()
+		tab_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		tab_row.add_theme_constant_override("separation", 8)
+		tab_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tab_margin.add_child(tab_row)
+
+		var tab_portrait: PanelContainer = PortraitLibraryRef.make_portrait_card(
+			PortraitLibraryRef.get_hero_texture(hid),
+			32,
+			UiThemeRef.CRIMSON if is_active else UiThemeRef.INK_DARK,
+			8,
+			2
+		)
+		tab_row.add_child(tab_portrait)
+
+		var tab_col: VBoxContainer = VBoxContainer.new()
+		tab_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tab_col.add_theme_constant_override("separation", 0)
+		tab_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tab_row.add_child(tab_col)
+
+		var lbl_tab_name: Label = Label.new()
+		lbl_tab_name.text = String(meta_tab["short"])
+		lbl_tab_name.add_theme_font_size_override("font_size", 13)
+		lbl_tab_name.add_theme_color_override("font_color", UiThemeRef.INK_DARK)
+		lbl_tab_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tab_col.add_child(lbl_tab_name)
+
+		var tab_pts: int = int(pr_tab["points"])
+		var lbl_tab_lv: Label = Label.new()
+		lbl_tab_lv.text = "Lv.%d%s" % [
+			int(pr_tab["level"]),
+			" · %d点" % tab_pts if tab_pts > 0 else "",
+		]
+		lbl_tab_lv.add_theme_font_size_override("font_size", 11)
+		lbl_tab_lv.add_theme_color_override(
+			"font_color",
+			UiThemeRef.CRIMSON_TEXT if is_active else UiThemeRef.TEXT_SUB
+		)
+		lbl_tab_lv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tab_col.add_child(lbl_tab_lv)
+
 		_hall_tabs.add_child(btn_tab)
 
 	var meta: Dictionary = GameData.get_hero(_active_hall_hero)
 	var pr: Dictionary = GameData.get_hero_progress(_active_hall_hero)
+	var hero_lv: int = int(pr["level"])
+	var cur_xp: int = int(pr.get("xp", 0))
+	var xp_req: int = GameData.xp_required(hero_lv)
+	var xp_str: String = "MAX" if xp_req <= 0 else "%d / %d" % [cur_xp, xp_req]
 	var avail_pts: int = int(pr["points"])
-	_lbl_hall_info.text = "%s · %s | Lv.%d / 5 | 可用技能点：%d 点\n核心被动：%s\n%s" % [
-		String(meta["name"]),
+
+	PortraitLibraryRef.set_card_texture(
+		_hall_portrait_card,
+		PortraitLibraryRef.get_hero_texture(_active_hall_hero)
+	)
+	_lbl_hall_title.text = "%s · %s" % [String(meta["name"]), String(meta["title"])]
+	_lbl_hall_pts.text = "⭐ 可用 %d 点" % avail_pts
+	_lbl_hall_lv_xp.text = "%s  |  Lv.%d / %d  |  XP %s" % [
 		String(meta["role"]),
-		int(pr["level"]),
-		avail_pts,
+		hero_lv,
+		GameData.MAX_HERO_LEVEL,
+		xp_str,
+	]
+	_lbl_hall_info.text = "核心被动【%s】：%s\n%s" % [
+		String(meta["passive_name"]),
 		String(meta["passive_desc"]),
 		String(meta["coop_desc"]),
 	]
@@ -276,7 +353,7 @@ func _build_hero_hall_modal(parent_layer: CanvasLayer) -> void:
 		parent_layer,
 		"HeroHallModal",
 		"🦸 五大 3D 动物英雄 · KR 5 格技能树",
-		Vector2(880.0, 580.0)
+		Vector2(880.0, 620.0)
 	)
 	modal_heroes = shell["root"]
 	var body: VBoxContainer = shell["body"]
@@ -286,11 +363,85 @@ func _build_hero_hall_modal(parent_layer: CanvasLayer) -> void:
 	_hall_tabs.add_theme_constant_override("separation", 6)
 	body.add_child(_hall_tabs)
 
+	# Luxury Bio Header Card
+	var bio_panel: PanelContainer = PanelContainer.new()
+	bio_panel.add_theme_stylebox_override(
+		"panel",
+		UiThemeRef.make_style(UiThemeRef.CREAM_LIGHT, UiThemeRef.INK_DARK, 18, 3, 14, 12)
+	)
+	body.add_child(bio_panel)
+
+	var bio_row: HBoxContainer = HBoxContainer.new()
+	bio_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	bio_row.add_theme_constant_override("separation", 16)
+	bio_panel.add_child(bio_row)
+
+	_hall_portrait_card = PortraitLibraryRef.make_portrait_card(
+		null,
+		108,
+		UiThemeRef.GOLD,
+		20,
+		4
+	)
+	bio_row.add_child(_hall_portrait_card)
+
+	var bio_right: VBoxContainer = VBoxContainer.new()
+	bio_right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bio_right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bio_right.add_theme_constant_override("separation", 5)
+	bio_row.add_child(bio_right)
+
+	var title_row: HBoxContainer = HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 8)
+	bio_right.add_child(title_row)
+
+	_lbl_hall_title = Label.new()
+	_lbl_hall_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lbl_hall_title.add_theme_font_size_override("font_size", 18)
+	_lbl_hall_title.add_theme_color_override("font_color", UiThemeRef.CRIMSON_TEXT)
+	_lbl_hall_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title_row.add_child(_lbl_hall_title)
+
+	var pts_pill: Dictionary = UiThemeRef.make_pill(
+		"⭐ 可用 0 点",
+		UiThemeRef.INK_DARK,
+		UiThemeRef.GOLD,
+		13
+	)
+	var pts_panel: PanelContainer = pts_pill["panel"]
+	pts_panel.add_theme_stylebox_override(
+		"panel",
+		UiThemeRef.make_style(UiThemeRef.GOLD, UiThemeRef.INK_DARK, 12, 2, 10, 4)
+	)
+	_lbl_hall_pts = pts_pill["label"]
+	title_row.add_child(pts_panel)
+
+	var btn_reset: Button = UiThemeRef.make_btn("🔄 免费洗点", UiThemeRef.CREAM_BTN, UiThemeRef.INK_DARK, 13)
+	btn_reset.add_theme_stylebox_override(
+		"normal",
+		UiThemeRef.make_style(UiThemeRef.CREAM_BTN, UiThemeRef.INK_DARK, 12, 2, 10, 4)
+	)
+	btn_reset.add_theme_stylebox_override(
+		"hover",
+		UiThemeRef.make_style(UiThemeRef.CREAM_BTN.lightened(0.08), UiThemeRef.INK_DARK, 12, 2, 10, 4)
+	)
+	btn_reset.add_theme_stylebox_override(
+		"pressed",
+		UiThemeRef.make_style(UiThemeRef.CREAM_BTN.darkened(0.08), UiThemeRef.INK_DARK, 12, 2, 10, 4)
+	)
+	btn_reset.pressed.connect(func() -> void: skill_reset_requested.emit(_active_hall_hero))
+	title_row.add_child(btn_reset)
+
+	_lbl_hall_lv_xp = Label.new()
+	_lbl_hall_lv_xp.add_theme_font_size_override("font_size", 13)
+	_lbl_hall_lv_xp.add_theme_color_override("font_color", UiThemeRef.TEXT_MUTED)
+	bio_right.add_child(_lbl_hall_lv_xp)
+
 	_lbl_hall_info = Label.new()
 	_lbl_hall_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_hall_info.add_theme_font_size_override("font_size", 13)
-	_lbl_hall_info.add_theme_color_override("font_color", UiThemeRef.TEXT_MUTED)
-	body.add_child(_lbl_hall_info)
+	_lbl_hall_info.add_theme_color_override("font_color", UiThemeRef.TEXT_BODY)
+	bio_right.add_child(_lbl_hall_info)
 
 	_hall_skill_list = VBoxContainer.new()
 	_hall_skill_list.add_theme_constant_override("separation", 6)
@@ -300,16 +451,12 @@ func _build_hero_hall_modal(parent_layer: CanvasLayer) -> void:
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_theme_constant_override("separation", 12)
 
-	var btn_reset: Button = UiThemeRef.make_btn("🔄 免费洗点", UiThemeRef.CREAM_BTN, UiThemeRef.INK_DARK, 15)
-	btn_reset.pressed.connect(func() -> void: skill_reset_requested.emit(_active_hall_hero))
-
 	var btn_ok: Button = UiThemeRef.make_btn("✅ 完成加点", UiThemeRef.CRIMSON, Color.WHITE, 15)
 	btn_ok.pressed.connect(func() -> void:
 		modal_heroes.visible = false
 		hero_hall_closed.emit()
 	)
 
-	actions.add_child(btn_reset)
 	actions.add_child(btn_ok)
 	body.add_child(actions)
 
