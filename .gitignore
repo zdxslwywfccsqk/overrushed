@@ -1,8 +1,12 @@
+# Godot 4+ specific ignores
+.godot/
+.import/
+export_presets.cfg
+*.translation
+
+# OS / temporary files
 .DS_Store
 Thumbs.db
-desktop.ini
 *.tmp
 *.bak
 *.log
-.vscode/
-.idea/

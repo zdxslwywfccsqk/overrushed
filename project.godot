@@ -1,0 +1,31 @@
+; Engine configuration file.
+; OverRushed v1.0 — Nintendo-Style 2.5D Co-op Tower Defense (Godot 4)
+
+config_version=5
+
+[application]
+
+config/name="OverRushed · 活体魔兽工坊 (Godot 4)"
+config/description="Nintendo-style 2.5D Mandatory 2-Player Dynamic Co-op Tower Defense"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.4", "Forward Plus")
+
+[autoload]
+
+GameData="*res://scripts/game_data.gd"
+SoundFX="*res://scripts/sound_fx.gd"
+ModelFactory="*res://scripts/model_factory.gd"
+
+[display]
+
+window/size/viewport_width=1440
+window/size/viewport_height=840
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+environment/defaults/default_clear_color=Color(0.36, 0.76, 0.92, 1)
