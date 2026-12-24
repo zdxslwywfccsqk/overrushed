@@ -1,6 +1,6 @@
 class_name HudOverlay
 extends RefCounted
-## In-match HUD overlay and screen-space 3D floating combat text manager for OverRushed v3.0.
+## In-match HUD overlay and screen-space 3D floating combat text manager for OverRushed v3.2.
 ##
 ## Owns `floaters_container` and `play_root` Controls under the UI CanvasLayer.
 ## Displays Dual Economy (Gold + Gems), active Slot Buffs, per-player 2-tower hotkeys,
@@ -582,5 +582,5 @@ func _format_player_towers(
 		parts.append("%s建%s(%dG)" % [keys[i], cname, cost])
 
 	if parts.is_empty():
-		return "%s/%s 空屋舍原地建塔" % [key_t1, key_t2]
+		return "%s/%s 空屋舍原地建工匠防御塔" % [key_t1, key_t2]
 	return " / ".join(parts)

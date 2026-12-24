@@ -28,8 +28,8 @@ signal start_match_pressed
 
 # === CONSTANTS ===
 const COOP_TIPS: Array = [
-	"🏠 屋舍原地建塔 · 每人限带 2 塔",
-	"🎰 晶钻老虎机 3 滚轮抽逆天增益",
+	"🏠 工匠防御塔原地建 · 每人限带 2 塔",
+	"🎰 晶钻老虎机 · 局内全强化 3 滚轮",
 	"🎲 幸运游艺屋 50G 博盲盒/白嫖塔",
 	"🔔 双钟破石盾 · R+O 双雄合击",
 ]
@@ -155,7 +155,7 @@ func _build_title_screen(parent_layer: CanvasLayer) -> void:
 	# Top bar
 	var top_bar: HBoxContainer = HBoxContainer.new()
 	var ver_pill: Dictionary = UiThemeRef.make_pill(
-		"✨ OverRushed v3.0 · 动物村防卫战 · Godot 4 任天堂 2.5D",
+		"✨ OverRushed v3.2 · 动物村防卫战 · Godot 4 任天堂 2.5D",
 		UiThemeRef.GOLD_BRIGHT,
 		UiThemeRef.PANEL_DARK,
 		14
@@ -190,7 +190,7 @@ func _build_title_screen(parent_layer: CanvasLayer) -> void:
 	logo_box.add_child(logo_lbl)
 
 	var sub_pill: Dictionary = UiThemeRef.make_pill(
-		"动物村防卫战：石精来袭！· 屋舍建塔 × 晶钻老虎机 × 非对称双人协作",
+		"动物村防卫战：石精来袭！· 工匠防御塔 × 晶钻老虎机 × 非对称双人协作",
 		Color.WHITE,
 		UiThemeRef.CRIMSON_BANNER,
 		17
@@ -366,7 +366,7 @@ func _build_select_screen(parent_layer: CanvasLayer) -> void:
 	pv.add_child(_lbl_stage_desc)
 
 	_lbl_deck_hdr = Label.new()
-	_lbl_deck_hdr.text = "1. 屋舍防御塔非对称配置（P1 / P2 各选 2 塔）"
+	_lbl_deck_hdr.text = "1. 工匠防御塔非对称配置（P1 / P2 各选 2 座屋舍防御塔）"
 	_lbl_deck_hdr.add_theme_font_size_override("font_size", 13)
 	_lbl_deck_hdr.add_theme_color_override("font_color", UiThemeRef.TEXT_MUTED)
 	pv.add_child(_lbl_deck_hdr)
@@ -644,9 +644,9 @@ func _refresh_stage_info(selected_stage: int, is_two_player: bool, deck_count: i
 		start_gems,
 	]
 	if is_two_player:
-		_lbl_deck_hdr.text = "1. 屋舍防御塔非对称配置（每人限带 2 塔 · 点击下方切换配置）"
+		_lbl_deck_hdr.text = "1. 工匠防御塔非对称配置（每人限带 2 塔 · 点击下方切换配置）"
 	else:
-		_lbl_deck_hdr.text = "1. 出战屋舍防御塔 (最多选 4 种 · 已选 %d/4)" % deck_count
+		_lbl_deck_hdr.text = "1. 出战工匠防御塔 (最多选 4 种 · 已选 %d/4)" % deck_count
 
 
 func _refresh_tower_tabs(is_two_player: bool, p1_count: int, p2_count: int) -> void:

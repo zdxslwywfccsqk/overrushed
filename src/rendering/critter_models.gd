@@ -1,24 +1,30 @@
 class_name CritterModels
 extends RefCounted
-## Procedural 3D model builders and animation controllers for all 6 living defense critters.
-## Includes Frog, Dragon, Slime, Hedgehog, Greed Frog, Turtle, Lv.2/Lv.3 upgrade
-## crowns, co-op lifting handles, and elemental hazard/overdrive VFX attachments.
+## Procedural 3D model builders and animation controllers for all 6 Nintendo
+## Kingdom Rush miniature village architectural defense towers.
+## Includes Acorn Slingshot Watchtower (frog), Chili Mortar Hearth Cannon (dragon),
+## Frost-Acid Alchemy Tower (slime), Windmill Tesla Spire (hedgehog), Royal Coin
+## Vault Cannon (greedfrog), Oak Palisade Barricade (turtle), Lv.2/Lv.3 upgrade
+## crowns, heavy co-op lifting handles, and elemental hazard/overdrive VFX.
 
 const MatLib = preload("res://src/rendering/material_library.gd")
 
 
 # === PUBLIC API ===
 
+## Builds a complete 3D architectural defense tower node for `kind` with all
+## required gameplay child nodes (`BodyGroup`, `CrownLv2`, `CrownLv3`,
+## `FireGroup`, `IceCube`, `ComboAura`, `AimRing`, `Bar`, `Tag`).
 static func create_critter_node(kind: String) -> Node3D:
 	var root: Node3D = Node3D.new()
 	root.name = "Critter_%s" % kind
 	root.set_meta("kind", kind)
 
-	MatLib.add_contact_shadow(root, 0.72)
+	MatLib.add_contact_shadow(root, 0.62)
 
-	# Sculpted Nintendo tabletop figurine stone/brass turf base trim (all placed critters except turtle)
+	# Miniature cobblestone-and-brass village turf plinth for pad-mounted towers
 	if kind != "turtle":
-		var base_r: float = 0.68 if (kind == "dragon" or kind == "greedfrog") else 0.58
+		var base_r: float = 0.64 if (kind == "dragon" or kind == "greedfrog") else 0.56
 		var base_trim: Node3D = _build_base_trim(base_r)
 		base_trim.name = "BaseTrim"
 		root.add_child(base_trim)
@@ -27,48 +33,56 @@ static func create_critter_node(kind: String) -> Node3D:
 	body_grp.name = "BodyGroup"
 	root.add_child(body_grp)
 
-	var crown_y: float = 1.05
-	var bar_y: float = 1.62
-	var tag_y: float = 1.94
+	var crown_y: float = 1.50
+	var bar_y: float = 2.00
+	var tag_y: float = 2.30
 
 	match kind:
 		"frog":
-			_build_critter_frog(body_grp)
-			crown_y = 0.98
+			_build_tower_slingshot(body_grp)
+			crown_y = 1.50
+			bar_y = 1.98
+			tag_y = 2.28
 		"dragon":
-			_build_critter_dragon(body_grp)
-			crown_y = 1.24
-			bar_y = 1.82
-			tag_y = 2.15
+			_build_tower_mortar(body_grp)
+			crown_y = 1.54
+			bar_y = 2.04
+			tag_y = 2.34
 		"slime":
-			_build_critter_slime(root, body_grp)
-			crown_y = 1.08
+			_build_tower_alchemy(root, body_grp)
+			crown_y = 1.54
+			bar_y = 2.02
+			tag_y = 2.32
 		"hedgehog":
-			_build_critter_hedgehog(body_grp)
-			crown_y = 1.04
+			_build_tower_tesla(body_grp)
+			crown_y = 1.62
+			bar_y = 2.10
+			tag_y = 2.40
 		"greedfrog":
-			_build_critter_greedfrog(body_grp)
-			crown_y = 1.24
-			bar_y = 1.82
-			tag_y = 2.15
+			_build_tower_vault_cannon(body_grp)
+			crown_y = 1.56
+			bar_y = 2.06
+			tag_y = 2.36
 		"turtle":
-			_build_critter_turtle(root, body_grp)
-			crown_y = 1.22
-			bar_y = 1.78
-			tag_y = 2.10
+			_build_tower_palisade(root, body_grp)
+			crown_y = 1.54
+			bar_y = 2.00
+			tag_y = 2.30
 		_:
-			_build_critter_frog(body_grp)
+			_build_tower_slingshot(body_grp)
 
-	# Upgrade Crowns (Lv.2 Silver-Gold / Lv.3 Grand Royal Ruby-Gold)
+	# Upgrade Crowns (Lv.2 Silver-Gold Pennant & Star Ring / Lv.3 Grand Royal Golden Crown & Ruby Finial)
 	var crown2: Node3D = _build_crown_lv2()
 	crown2.name = "CrownLv2"
 	crown2.position = Vector3(0.0, crown_y, 0.0)
+	crown2.set_meta("base_y", crown_y)
 	crown2.visible = false
 	body_grp.add_child(crown2)
 
 	var crown3: Node3D = _build_crown_lv3()
 	crown3.name = "CrownLv3"
 	crown3.position = Vector3(0.0, crown_y + 0.04, 0.0)
+	crown3.set_meta("base_y", crown_y + 0.04)
 	crown3.visible = false
 	body_grp.add_child(crown3)
 
@@ -86,20 +100,48 @@ static func create_critter_node(kind: String) -> Node3D:
 	)
 	for i: int in range(6):
 		var ang: float = float(i) * TAU / 6.0
-		var r: float = 0.42
-		MatLib.add_mesh(fire_grp, MatLib.cyl(0.015, 0.12, 0.48, 8), f_outer, Vector3(cos(ang) * r, 0.56, sin(ang) * r), Vector3(sin(ang) * 0.18, 0.0, -cos(ang) * 0.18), Vector3.ONE, false)
-		MatLib.add_mesh(fire_grp, MatLib.cyl(0.010, 0.075, 0.34, 8), f_inner, Vector3(cos(ang) * (r * 0.72), 0.62, sin(ang) * (r * 0.72)), Vector3.ZERO, Vector3.ONE, false)
+		var r: float = 0.44
+		MatLib.add_mesh(
+			fire_grp,
+			MatLib.cyl(0.015, 0.12, 0.52, 8),
+			f_outer,
+			Vector3(cos(ang) * r, 0.62, sin(ang) * r),
+			Vector3(sin(ang) * 0.18, 0.0, -cos(ang) * 0.18),
+			Vector3.ONE,
+			false
+		)
+		MatLib.add_mesh(
+			fire_grp,
+			MatLib.cyl(0.010, 0.075, 0.36, 8),
+			f_inner,
+			Vector3(cos(ang) * (r * 0.72), 0.68, sin(ang) * (r * 0.72)),
+			Vector3.ZERO,
+			Vector3.ONE,
+			false
+		)
 	root.add_child(fire_grp)
 
-	# IceCube (frozen hazard VFX — translucent glossy block)
+	# IceCube (frozen hazard VFX — translucent glossy crystal encasement)
 	var ice_cube: Node3D = Node3D.new()
 	ice_cube.name = "IceCube"
 	ice_cube.visible = false
-	var ice_mat: StandardMaterial3D = MatLib.make_alpha_mat(Color(0.58, 0.92, 1.0, 0.54), Color(0.36, 0.84, 1.0), 0.45, false, true)
-	var ice_rim: StandardMaterial3D = MatLib.make_alpha_mat(Color(0.86, 0.98, 1.0, 0.82), Color(0.70, 0.96, 1.0), 0.85, true, false)
-	MatLib.add_mesh(ice_cube, MatLib.box(Vector3(1.18, 1.18, 1.18)), ice_mat, Vector3(0.0, 0.59, 0.0), Vector3(0.0, 0.12, 0.0), Vector3.ONE, false)
-	MatLib.add_mesh(ice_cube, MatLib.box(Vector3(0.36, 0.36, 0.36)), ice_rim, Vector3(-0.38, 1.08, 0.32), Vector3(0.4, 0.5, 0.3), Vector3.ONE, false)
-	MatLib.add_mesh(ice_cube, MatLib.box(Vector3(0.28, 0.28, 0.28)), ice_rim, Vector3(0.40, 0.22, -0.36), Vector3(-0.3, 0.4, 0.2), Vector3.ONE, false)
+	var ice_mat: StandardMaterial3D = MatLib.make_alpha_mat(
+		Color(0.58, 0.92, 1.0, 0.54),
+		Color(0.36, 0.84, 1.0),
+		0.45,
+		false,
+		true
+	)
+	var ice_rim: StandardMaterial3D = MatLib.make_alpha_mat(
+		Color(0.86, 0.98, 1.0, 0.82),
+		Color(0.70, 0.96, 1.0),
+		0.85,
+		true,
+		false
+	)
+	MatLib.add_mesh(ice_cube, MatLib.box(Vector3(1.22, 1.38, 1.22)), ice_mat, Vector3(0.0, 0.69, 0.0), Vector3(0.0, 0.12, 0.0), Vector3.ONE, false)
+	MatLib.add_mesh(ice_cube, MatLib.box(Vector3(0.36, 0.36, 0.36)), ice_rim, Vector3(-0.38, 1.24, 0.32), Vector3(0.4, 0.5, 0.3), Vector3.ONE, false)
+	MatLib.add_mesh(ice_cube, MatLib.box(Vector3(0.28, 0.28, 0.28)), ice_rim, Vector3(0.40, 0.26, -0.36), Vector3(-0.3, 0.4, 0.2), Vector3.ONE, false)
 	root.add_child(ice_cube)
 
 	# ComboAura (overdrive swirling rings + floating star gems)
@@ -112,11 +154,11 @@ static func create_critter_node(kind: String) -> Node3D:
 		Color(1.0, 0.92, 0.34),
 		{"emission": Color(1.0, 0.86, 0.24), "emission_strength": 1.6}
 	)
-	MatLib.add_mesh(combo_aura, MatLib.torus(0.68, 0.78, 24, 8), ca_gold, Vector3(0.0, 0.16, 0.0), Vector3(0.18, 0.0, 0.0), Vector3.ONE, false)
-	MatLib.add_mesh(combo_aura, MatLib.torus(0.64, 0.73, 24, 8), ca_pink, Vector3(0.0, 0.52, 0.0), Vector3(-0.35, 0.0, 0.25), Vector3.ONE, false)
+	MatLib.add_mesh(combo_aura, MatLib.torus(0.68, 0.78, 24, 8), ca_gold, Vector3(0.0, 0.18, 0.0), Vector3(0.18, 0.0, 0.0), Vector3.ONE, false)
+	MatLib.add_mesh(combo_aura, MatLib.torus(0.64, 0.73, 24, 8), ca_pink, Vector3(0.0, 0.62, 0.0), Vector3(-0.35, 0.0, 0.25), Vector3.ONE, false)
 	for i: int in range(4):
 		var ang: float = float(i) * PI * 0.5
-		MatLib.add_star_mesh(combo_aura, ca_star, Vector3(cos(ang) * 0.74, 0.58 + float(i % 2) * 0.26, sin(ang) * 0.74), 0.095)
+		MatLib.add_star_mesh(combo_aura, ca_star, Vector3(cos(ang) * 0.74, 0.70 + float(i % 2) * 0.30, sin(ang) * 0.74), 0.095)
 	root.add_child(combo_aura)
 
 	# AimRing (ground targeting / selection ring)
@@ -125,12 +167,13 @@ static func create_critter_node(kind: String) -> Node3D:
 	aim_ring.visible = false
 	root.add_child(aim_ring)
 
-	# Bar + crisp Chinese Tag
+	# 3D Ammo / HP / Hazard Bar
 	var bar: Node3D = MatLib.make_3d_bar(1.15, 0.14, Color(0.46, 0.92, 0.58))
 	bar.name = "Bar"
 	bar.position = Vector3(0.0, bar_y, 0.0)
 	root.add_child(bar)
 
+	# 3D Tag kept permanently hidden (zero pixelated 3D text; feedback via 3D rings, bars & 2D HUD)
 	var tag: Label3D = MatLib.make_label3d("", Color(1.0, 0.96, 0.86), Color(0.14, 0.08, 0.20), 0.0085)
 	tag.name = "Tag"
 	tag.position = Vector3(0.0, tag_y, 0.0)
@@ -140,6 +183,9 @@ static func create_critter_node(kind: String) -> Node3D:
 	return root
 
 
+## Animates a tower node each frame: rotating `TurretHead` toward aim, tactile
+## recoil kickback, dynamic alchemy color shifting, Tesla coil plasma animation,
+## chimney smoke bob, palisade bell ringing, upgrade crowns, and status VFX.
 static func animate_critter(node: Node3D, c: Dictionary, dt: float, t: float, upgrade_cost: int) -> void:
 	if node == null:
 		return
@@ -149,19 +195,29 @@ static func animate_critter(node: Node3D, c: Dictionary, dt: float, t: float, up
 
 	var kind: String = str(c.get("kind", c.get("type", node.get_meta("kind", "frog"))))
 	var lv: int = int(c.get("level", c.get("lv", 1)))
+	var id_phase: float = float(c.get("id", 0)) * 0.7
 
-	# Lv.1 / 2 / 3 scale & crowns
-	var lv_scale: float = 1.0 + clampi(lv - 1, 0, 2) * 0.11
+	# Lv.1 / 2 / 3 scale & animated crowns
+	var lv_scale: float = 1.0 + clampi(lv - 1, 0, 2) * 0.10
 	var crown2: Node3D = body_grp.get_node_or_null("CrownLv2") as Node3D
 	var crown3: Node3D = body_grp.get_node_or_null("CrownLv3") as Node3D
 	if crown2 != null:
 		crown2.visible = (lv == 2)
+		if crown2.visible:
+			crown2.rotation.y = t * 1.15 + id_phase
+			var base_y2: float = float(crown2.get_meta("base_y", crown2.position.y))
+			crown2.position.y = base_y2 + sin(t * 3.0 + id_phase) * 0.028
 	if crown3 != null:
 		crown3.visible = (lv >= 3)
+		if crown3.visible:
+			crown3.rotation.y = t * 1.05 + id_phase
+			var base_y3: float = float(crown3.get_meta("base_y", crown3.position.y))
+			crown3.position.y = base_y3 + sin(t * 3.2 + id_phase) * 0.032
 
-	# Aim yaw rotation
+	# Aim yaw rotation — swivel TurretHead while keeping stone-and-timber tower base grounded
+	var turret_head: Node3D = body_grp.get_node_or_null("TurretHead") as Node3D
 	var has_aim: bool = false
-	var target_yaw: float = body_grp.rotation.y
+	var target_yaw: float = turret_head.rotation.y if turret_head != null else body_grp.rotation.y
 	if c.has("aim_yaw"):
 		target_yaw = float(c["aim_yaw"])
 		has_aim = true
@@ -177,54 +233,111 @@ static func animate_critter(node: Node3D, c: Dictionary, dt: float, t: float, up
 		if absf(fx) + absf(fz) > 0.01:
 			target_yaw = atan2(fx, fz)
 			has_aim = true
+
 	if has_aim:
-		body_grp.rotation.y = lerp_angle(body_grp.rotation.y, target_yaw, clampf(dt * 12.0, 0.0, 1.0))
+		if turret_head != null:
+			turret_head.rotation.y = lerp_angle(turret_head.rotation.y, target_yaw, clampf(dt * 14.0, 0.0, 1.0))
+		elif kind != "turtle" and kind != "slime" and kind != "hedgehog":
+			body_grp.rotation.y = lerp_angle(body_grp.rotation.y, target_yaw, clampf(dt * 12.0, 0.0, 1.0))
 
-	# Recoil squash-stretch + lively idle breathing
+	# Crisp architectural recoil kickback & subtle toybox pop
 	var recoil: float = clampf(float(c.get("recoil", c.get("fire_anim", 0.0))), 0.0, 1.0)
-	var idle_b: float = sin(t * 4.0 + float(c.get("id", 0)) * 0.7) * 0.035
-	var sx: float = lv_scale * (1.0 + recoil * 0.16 - idle_b * 0.4)
-	var sy: float = lv_scale * (1.0 + recoil * 0.12 + idle_b)
-	var sz: float = lv_scale * (1.0 - recoil * 0.24 - idle_b * 0.4)
+	var sx: float = lv_scale * (1.0 + recoil * 0.09)
+	var sy: float = lv_scale * (1.0 - recoil * 0.08)
+	var sz: float = lv_scale * (1.0 + recoil * 0.09)
 	body_grp.scale = Vector3(sx, sy, sz)
-	body_grp.position.z = -recoil * 0.16
+	body_grp.position = Vector3.ZERO
 
-	# Slime dynamic jelly color shift (Frost cyan / Acid lime / Combo purple-gold!) + rotating star core
+	if turret_head != null:
+		var base_ty: float = float(turret_head.get_meta("base_y", turret_head.position.y))
+		var yaw: float = turret_head.rotation.y
+		var kick: float = recoil * 0.13
+		turret_head.position = Vector3(-sin(yaw) * kick, base_ty + recoil * 0.03, -cos(yaw) * kick)
+		var pouch: Node3D = turret_head.get_node_or_null("SlingshotPouch") as Node3D
+		if pouch != null:
+			pouch.position.z = -0.18 + recoil * 0.24
+
+	# Dragon mortar chimney smoke puffs gentle rise & bob
+	if kind == "dragon":
+		var smoke: Node3D = body_grp.get_node_or_null("SmokePuffs") as Node3D
+		if smoke != null:
+			smoke.position.y = sin(t * 2.8 + id_phase) * 0.038
+			smoke.rotation.y = sin(t * 1.4 + id_phase) * 0.15
+
+	# Slime Alchemy Tower — dynamic Frost-Cyan / Acid-Lime / Combo Purple-Gold crystal tank & rotating spires
 	if kind == "slime":
 		var star_core: Node3D = body_grp.get_node_or_null("StarCore") as Node3D
 		if star_core != null:
-			star_core.rotation.y = t * 1.85
-			star_core.rotation.z = sin(t * 2.4) * 0.22
-			star_core.position.y = 0.42 + sin(t * 3.2) * 0.045
-		if node.has_meta("slime_mat"):
+			star_core.rotation.y = t * 1.90 + id_phase
+			star_core.position.y = 1.12 + sin(t * 3.0 + id_phase) * 0.035
+		if node.has_meta("slime_mat") and node.has_meta("slime_core_mat"):
 			var smat: StandardMaterial3D = node.get_meta("slime_mat") as StandardMaterial3D
 			var cmat: StandardMaterial3D = node.get_meta("slime_core_mat") as StandardMaterial3D
+			var spire_mat: StandardMaterial3D = (
+				node.get_meta("slime_crystal_mat") as StandardMaterial3D
+				if node.has_meta("slime_crystal_mat")
+				else null
+			)
 			var mode: String = str(c.get("mode", c.get("element", c.get("ammo_type", "frost")))).to_lower()
-			var is_combo_s: bool = bool(c.get("combo", c.get("overdrive", float(c.get("combo_t", 0.0)) > 0.0))) or mode == "combo"
+			var is_combo_s: bool = (
+				bool(c.get("combo", c.get("overdrive", float(c.get("combo_t", 0.0)) > 0.0)))
+				or mode == "combo"
+			)
 			if is_combo_s:
-				smat.albedo_color = Color(0.76, 0.34, 1.0, 0.78)
+				smat.albedo_color = Color(0.76, 0.34, 1.0, 0.72)
 				smat.emission = Color(1.0, 0.76, 0.24)
-				smat.emission_energy_multiplier = 0.85
-				cmat.albedo_color = Color(1.0, 0.86, 0.28, 0.78)
+				smat.emission_energy_multiplier = 0.88
+				cmat.albedo_color = Color(1.0, 0.86, 0.28, 0.82)
+				cmat.emission = Color(1.0, 0.82, 0.22)
+				cmat.emission_energy_multiplier = 1.10
+				if spire_mat != null:
+					spire_mat.albedo_color = Color(0.96, 0.76, 1.0, 0.88)
+					spire_mat.emission = Color(1.0, 0.78, 0.26)
 			elif mode.contains("acid") or mode.contains("berry") or mode.contains("poison"):
-				smat.albedo_color = Color(0.50, 0.96, 0.24, 0.76)
-				smat.emission = Color(0.45, 0.92, 0.20)
-				smat.emission_energy_multiplier = 0.55
-				cmat.albedo_color = Color(0.80, 1.0, 0.42, 0.74)
+				smat.albedo_color = Color(0.46, 0.96, 0.24, 0.70)
+				smat.emission = Color(0.42, 0.92, 0.18)
+				smat.emission_energy_multiplier = 0.58
+				cmat.albedo_color = Color(0.80, 1.0, 0.40, 0.78)
+				cmat.emission = Color(0.68, 1.0, 0.28)
+				cmat.emission_energy_multiplier = 0.85
+				if spire_mat != null:
+					spire_mat.albedo_color = Color(0.74, 1.0, 0.44, 0.86)
+					spire_mat.emission = Color(0.56, 0.98, 0.24)
 			else:
-				smat.albedo_color = Color(0.28, 0.88, 1.0, 0.74)
+				smat.albedo_color = Color(0.28, 0.88, 1.0, 0.68)
 				smat.emission = Color(0.22, 0.82, 1.0)
-				smat.emission_energy_multiplier = 0.45
-				cmat.albedo_color = Color(0.70, 0.96, 1.0, 0.70)
+				smat.emission_energy_multiplier = 0.48
+				cmat.albedo_color = Color(0.72, 0.97, 1.0, 0.74)
+				cmat.emission = Color(0.46, 0.92, 1.0)
+				cmat.emission_energy_multiplier = 0.78
+				if spire_mat != null:
+					spire_mat.albedo_color = Color(0.76, 0.97, 1.0, 0.86)
+					spire_mat.emission = Color(0.44, 0.92, 1.0)
 
-	# Turtle alarm bell jiggle
+	# Hedgehog Windmill Tesla Spire — levitating golden plasma orb, crackling arcs & windmill vane
+	if kind == "hedgehog":
+		var orb: Node3D = body_grp.get_node_or_null("TeslaOrb") as Node3D
+		if orb != null:
+			orb.position.y = 1.40 + sin(t * 4.6 + id_phase) * 0.032
+			var op: float = 1.0 + sin(t * 9.0 + id_phase) * 0.07 + recoil * 0.22
+			orb.scale = Vector3.ONE * op
+		var sparks: Node3D = body_grp.get_node_or_null("SparkRings") as Node3D
+		if sparks != null:
+			sparks.rotation.y = t * (4.2 + recoil * 8.0) + id_phase
+			sparks.rotation.x = sin(t * 3.1 + id_phase) * 0.35
+		var vane: Node3D = body_grp.get_node_or_null("WindVane") as Node3D
+		if vane != null:
+			vane.rotation.z = t * (2.2 + recoil * 5.0) + id_phase
+
+	# Turtle Oak Palisade Barricade — brass alarm bell swing
 	if kind == "turtle" and node.has_meta("bell_cup"):
 		var bell_cup: Node3D = node.get_meta("bell_cup") as Node3D
 		var ring_t: float = float(c.get("ring_t", c.get("bell_t", 0.0)))
-		if ring_t > 0.01:
-			bell_cup.rotation.z = sin(t * 36.0) * 0.48
+		var is_grumpy: bool = bool(c.get("grumpy", false))
+		if ring_t > 0.01 or is_grumpy:
+			bell_cup.rotation.z = sin(t * 34.0 + id_phase) * 0.46
 		else:
-			bell_cup.rotation.z = lerpf(bell_cup.rotation.z, 0.0, clampf(dt * 10.0, 0.0, 1.0))
+			bell_cup.rotation.z = lerpf(bell_cup.rotation.z, sin(t * 2.2 + id_phase) * 0.04, clampf(dt * 8.0, 0.0, 1.0))
 
 	# Fire, Ice, Combo, AimRing VFX
 	var on_fire: bool = bool(c.get("on_fire", c.get("burning", float(c.get("fire_t", 0.0)) > 0.0)))
@@ -297,7 +410,7 @@ static func animate_critter(node: Node3D, c: Dictionary, dt: float, t: float, up
 		else:
 			bar.visible = false
 
-	# Keep 3D Tag permanently hidden (all feedback is delivered via 3D rings, bars, VFX & 2D HiDPI HUD)
+	# Keep 3D Tag permanently hidden (zero pixelated 3D text)
 	var tag: Label3D = node.get_node_or_null("Tag") as Label3D
 	if tag != null:
 		tag.visible = false
@@ -305,676 +418,1060 @@ static func animate_critter(node: Node3D, c: Dictionary, dt: float, t: float, up
 			tag.text = ""
 
 
-# === FIGURINE BASE TRIM, CROWNS & LIFTING HANDLES ===
+# === ARCHITECTURAL PLINTH, UPGRADE CROWNS & LIFTING HANDLES ===
 
+## Builds the beveled stone-and-brass miniature diorama foundation collar.
 static func _build_base_trim(radius: float) -> Node3D:
 	var base: Node3D = Node3D.new()
-	base.position = Vector3(0.0, 0.04, 0.0)
-	var stone_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.82, 0.78, 0.72), {
+	base.position = Vector3(0.0, 0.036, 0.0)
+	var stone_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.78, 0.74, 0.68), {
 		"outline": true,
 		"outline_width": 0.015,
-		"sss_strength": 0.16,
+		"sss_strength": 0.14,
 		"specular_strength": 0.24,
 	})
 	var brass_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.94, 0.76, 0.26), {
 		"outline": true,
 		"outline_width": 0.012,
-		"specular_strength": 0.72,
-		"specular_shininess": 58.0,
+		"specular_strength": 0.76,
+		"specular_shininess": 60.0,
 	})
-	var turf_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.36, 0.78, 0.34), {
-		"sss_strength": 0.30,
+	var turf_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.34, 0.74, 0.32), {
+		"sss_strength": 0.26,
 		"specular_strength": 0.10,
 	})
-	# Subtle beveled stone plinth + brass Amiibo bezel + plush turf top pad
-	MatLib.add_mesh(base, MatLib.cyl(radius * 0.96, radius * 1.04, 0.055, 22), stone_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
-	MatLib.add_mesh(base, MatLib.torus(radius * 0.92, radius * 1.01, 24, 8), brass_mat, Vector3(0.0, 0.014, 0.0), Vector3.ZERO, Vector3(1.0, 0.45, 1.0), false)
-	MatLib.add_mesh(base, MatLib.cyl(radius * 0.88, radius * 0.90, 0.022, 20), turf_mat, Vector3(0.0, 0.024, 0.0), Vector3.ZERO, Vector3.ONE, false)
+	MatLib.add_mesh(base, MatLib.cyl(radius * 0.96, radius * 1.05, 0.06, 8), stone_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+	MatLib.add_mesh(base, MatLib.torus(radius * 0.92, radius * 1.01, 24, 8), brass_mat, Vector3(0.0, 0.018, 0.0), Vector3.ZERO, Vector3(1.0, 0.45, 1.0), false)
+	MatLib.add_mesh(base, MatLib.cyl(radius * 0.88, radius * 0.90, 0.024, 16), turf_mat, Vector3(0.0, 0.028, 0.0), Vector3.ZERO, Vector3.ONE, false)
 	return base
 
 
+## Builds Lv.2 Upgrade Badge: crisp Silver-Gold Pennant & Star Ring.
 static func _build_crown_lv2() -> Node3D:
 	var c: Node3D = Node3D.new()
-	var mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.96, 0.84, 0.36), {
+	var silver_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.90, 0.94, 0.98), {
 		"outline": true,
-		"outline_width": 0.014,
-		"emission": Color(1.0, 0.82, 0.25),
-		"emission_strength": 0.35,
-		"specular_strength": 0.76,
-		"specular_shininess": 62.0,
-	})
-	MatLib.add_mesh(c, MatLib.torus(0.14, 0.20, 16, 8), mat)
-	for i: int in range(4):
-		var ang: float = float(i) * PI * 0.5
-		MatLib.add_mesh(c, MatLib.cyl(0.008, 0.055, 0.16, 8), mat, Vector3(cos(ang) * 0.17, 0.09, sin(ang) * 0.17))
-	return c
-
-
-static func _build_crown_lv3() -> Node3D:
-	var c: Node3D = Node3D.new()
-	var gold: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.84, 0.20), {
-		"outline": true,
-		"outline_width": 0.015,
-		"emission": Color(1.0, 0.78, 0.16),
-		"emission_strength": 0.55,
-		"specular_strength": 0.80,
-		"specular_shininess": 64.0,
-	})
-	var ruby: ShaderMaterial = MatLib.make_toon_mat(Color(0.98, 0.18, 0.32), {
-		"emission": Color(1.0, 0.20, 0.36),
-		"emission_strength": 0.90,
-		"specular_strength": 0.82,
+		"outline_width": 0.013,
+		"emission": Color(0.78, 0.88, 1.0),
+		"emission_strength": 0.28,
+		"specular_strength": 0.84,
 		"specular_shininess": 68.0,
 	})
-	MatLib.add_mesh(c, MatLib.torus(0.17, 0.24, 18, 8), gold)
-	MatLib.add_mesh(c, MatLib.sphere(0.17, 0.18, 10, 14), ruby, Vector3(0.0, 0.06, 0.0))
-	for i: int in range(6):
-		var ang: float = float(i) * TAU / 6.0
-		MatLib.add_mesh(c, MatLib.cyl(0.010, 0.062, 0.22, 8), gold, Vector3(cos(ang) * 0.20, 0.12, sin(ang) * 0.20))
-		MatLib.add_mesh(c, MatLib.sphere(0.036, -1.0, 8, 10), ruby, Vector3(cos(ang) * 0.20, 0.24, sin(ang) * 0.20))
+	var gold_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.84, 0.24), {
+		"outline": true,
+		"outline_width": 0.013,
+		"emission": Color(1.0, 0.80, 0.20),
+		"emission_strength": 0.48,
+		"specular_strength": 0.82,
+		"specular_shininess": 66.0,
+	})
+	var pennant_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.18, 0.56, 0.96), {
+		"outline": true,
+		"outline_width": 0.012,
+		"emission": Color(0.20, 0.60, 1.0),
+		"emission_strength": 0.35,
+		"specular_strength": 0.40,
+	})
+	# Crisp silver outer ring + gold inner bezel
+	MatLib.add_mesh(c, MatLib.torus(0.20, 0.27, 22, 8), silver_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.72, 1.0), false)
+	MatLib.add_mesh(c, MatLib.torus(0.16, 0.20, 20, 8), gold_mat, Vector3(0.0, 0.022, 0.0), Vector3.ZERO, Vector3(1.0, 0.65, 1.0), false)
+	# 4 gleaming golden stars perched at cardinal compass points
+	for i: int in range(4):
+		var ang: float = float(i) * PI * 0.5
+		MatLib.add_star_mesh(c, gold_mat, Vector3(cos(ang) * 0.24, 0.075, sin(ang) * 0.24), 0.072)
+	# Heraldic silver-and-gold pennant mast rising on the +X rim
+	MatLib.add_mesh(c, MatLib.cyl(0.018, 0.022, 0.34, 8), silver_mat, Vector3(0.23, 0.18, 0.0), Vector3.ZERO, Vector3.ONE, false)
+	MatLib.add_mesh(c, MatLib.sphere(0.036, -1.0, 8, 10), gold_mat, Vector3(0.23, 0.36, 0.0), Vector3.ZERO, Vector3.ONE, false)
+	MatLib.add_mesh(
+		c,
+		MatLib.prism(Vector3(0.13, 0.24, 0.026)),
+		pennant_mat,
+		Vector3(0.35, 0.27, 0.0),
+		Vector3(0.0, 0.0, -PI * 0.5),
+		Vector3.ONE,
+		false
+	)
+	MatLib.add_mesh(
+		c,
+		MatLib.box(Vector3(0.16, 0.032, 0.032)),
+		gold_mat,
+		Vector3(0.32, 0.27, 0.0),
+		Vector3.ZERO,
+		Vector3.ONE,
+		false
+	)
 	return c
 
 
-static func _add_lifting_handles(parent: Node3D, half_w: float, y_pos: float) -> void:
-	var brass_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.88, 0.68, 0.24), {
+## Builds Lv.3 Upgrade Badge: Grand Royal Golden Turret Crown & Ruby Finial.
+static func _build_crown_lv3() -> Node3D:
+	var c: Node3D = Node3D.new()
+	var gold_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.84, 0.18), {
 		"outline": true,
-		"outline_width": 0.018,
-		"rim_strength": 0.55,
-		"specular_strength": 0.74,
-		"specular_shininess": 60.0,
+		"outline_width": 0.015,
+		"emission": Color(1.0, 0.78, 0.14),
+		"emission_strength": 0.60,
+		"specular_strength": 0.86,
+		"specular_shininess": 70.0,
 	})
-	var wood_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.56, 0.32, 0.14), {
+	var velvet_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.84, 0.10, 0.24), {
 		"outline": true,
-		"outline_width": 0.018,
-		"sss_strength": 0.22,
+		"outline_width": 0.012,
+		"sss_strength": 0.32,
+		"specular_strength": 0.22,
+	})
+	var ruby_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.16, 0.32), {
+		"outline": true,
+		"outline_width": 0.012,
+		"emission": Color(1.0, 0.18, 0.36),
+		"emission_strength": 1.15,
+		"specular_strength": 0.88,
+		"specular_shininess": 72.0,
+	})
+	# Heavy royal golden turret crown band + crimson velvet inner dome
+	MatLib.add_mesh(c, MatLib.torus(0.22, 0.31, 24, 10), gold_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.85, 1.0), false)
+	MatLib.add_mesh(c, MatLib.cyl(0.24, 0.26, 0.10, 18), gold_mat, Vector3(0.0, 0.05, 0.0), Vector3.ZERO, Vector3.ONE, false)
+	MatLib.add_mesh(c, MatLib.sphere(0.21, 0.22, 12, 16), velvet_mat, Vector3(0.0, 0.10, 0.0), Vector3.ZERO, Vector3.ONE, false)
+	# 6 tall golden crown spires tipped with glowing ruby orbs
+	for i: int in range(6):
+		var ang: float = float(i) * TAU / 6.0
+		var r: float = 0.25
+		MatLib.add_mesh(
+			c,
+			MatLib.cyl(0.012, 0.068, 0.24, 8),
+			gold_mat,
+			Vector3(sin(ang) * r, 0.17, cos(ang) * r),
+			Vector3(0.16, ang, 0.0),
+			Vector3.ONE,
+			false
+		)
+		MatLib.add_mesh(
+			c,
+			MatLib.sphere(0.044, -1.0, 8, 10),
+			ruby_mat,
+			Vector3(sin(ang) * (r + 0.02), 0.30, cos(ang) * (r + 0.02)),
+			Vector3.ZERO,
+			Vector3.ONE,
+			false
+		)
+	# Grand Royal Ruby Finial chalice + faceted glowing ruby crystal apex
+	MatLib.add_mesh(c, MatLib.cyl(0.085, 0.045, 0.11, 12), gold_mat, Vector3(0.0, 0.24, 0.0), Vector3.ZERO, Vector3.ONE, false)
+	MatLib.add_mesh(c, MatLib.octa(0.125), ruby_mat, Vector3(0.0, 0.39, 0.0), Vector3.ZERO, Vector3(0.82, 1.38, 0.82), false)
+	MatLib.add_star_mesh(c, gold_mat, Vector3(0.0, 0.56, 0.0), 0.068)
+	return c
+
+
+## Adds sturdy brass-and-oak co-op carry handles to heavy towers (Mortar & Vault Cannon).
+static func _add_lifting_handles(parent: Node3D, half_w: float, y_pos: float) -> void:
+	var brass_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.92, 0.72, 0.24), {
+		"outline": true,
+		"outline_width": 0.016,
+		"rim_strength": 0.55,
+		"specular_strength": 0.78,
+		"specular_shininess": 62.0,
+	})
+	var wood_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.54, 0.30, 0.14), {
+		"outline": true,
+		"outline_width": 0.016,
+		"sss_strength": 0.20,
 		"specular_strength": 0.26,
 	})
 	var sides: Array[float] = [-1.0, 1.0]
 	for side: float in sides:
 		var x_base: float = side * half_w
-		var x_bar: float = side * (half_w + 0.15)
-		MatLib.add_mesh(parent, MatLib.cyl(0.036, 0.036, 0.20, 10), brass_mat, Vector3(x_base + side * 0.07, y_pos, 0.15), Vector3(0.0, 0.0, PI * 0.5))
-		MatLib.add_mesh(parent, MatLib.cyl(0.036, 0.036, 0.20, 10), brass_mat, Vector3(x_base + side * 0.07, y_pos, -0.15), Vector3(0.0, 0.0, PI * 0.5))
-		MatLib.add_mesh(parent, MatLib.cyl(0.048, 0.048, 0.44, 12), wood_mat, Vector3(x_bar, y_pos, 0.0), Vector3(PI * 0.5, 0.0, 0.0))
-		MatLib.add_mesh(parent, MatLib.sphere(0.058, -1.0, 10, 12), brass_mat, Vector3(x_bar, y_pos, 0.21))
-		MatLib.add_mesh(parent, MatLib.sphere(0.058, -1.0, 10, 12), brass_mat, Vector3(x_bar, y_pos, -0.21))
+		var x_bar: float = side * (half_w + 0.14)
+		MatLib.add_mesh(parent, MatLib.cyl(0.032, 0.032, 0.18, 10), brass_mat, Vector3(x_base + side * 0.06, y_pos, 0.14), Vector3(0.0, 0.0, PI * 0.5))
+		MatLib.add_mesh(parent, MatLib.cyl(0.032, 0.032, 0.18, 10), brass_mat, Vector3(x_base + side * 0.06, y_pos, -0.14), Vector3(0.0, 0.0, PI * 0.5))
+		MatLib.add_mesh(parent, MatLib.cyl(0.044, 0.044, 0.42, 12), wood_mat, Vector3(x_bar, y_pos, 0.0), Vector3(PI * 0.5, 0.0, 0.0))
+		MatLib.add_mesh(parent, MatLib.sphere(0.054, -1.0, 10, 12), brass_mat, Vector3(x_bar, y_pos, 0.20))
+		MatLib.add_mesh(parent, MatLib.sphere(0.054, -1.0, 10, 12), brass_mat, Vector3(x_bar, y_pos, -0.20))
 
 
-# === CRITTER MODEL BUILDERS ===
+# === 6 VILLAGE ARCHITECTURAL DEFENSE TOWERS ===
 
-static func _build_critter_frog(body_grp: Node3D) -> void:
-	var green_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.24, 0.78, 0.36), {
-		"outline": true,
-		"sss_strength": 0.26,
-		"specular_strength": 0.34,
-		"specular_shininess": 42.0,
-	})
-	var cheek_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.46, 0.90, 0.44), {
+## 1. `frog` — 橡果弹弓塔 (Acorn Slingshot Watchtower)
+## Octagonal stone-and-timber watchtower with emerald-tiled eaves & rotating
+## giant sculpted Y-shaped oak slingshot loaded with a glowing emerald acorn.
+static func _build_tower_slingshot(body_grp: Node3D) -> void:
+	var stone_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.84, 0.80, 0.72), {
 		"outline": true,
 		"outline_width": 0.016,
+		"sss_strength": 0.16,
+		"specular_strength": 0.20,
+	})
+	var stone_dark_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.64, 0.60, 0.54), {
+		"outline": true,
+		"outline_width": 0.015,
+		"specular_strength": 0.22,
+	})
+	var oak_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.56, 0.34, 0.16), {
+		"outline": true,
+		"outline_width": 0.016,
+		"sss_strength": 0.20,
+		"specular_strength": 0.36,
+		"specular_shininess": 44.0,
+	})
+	var oak_light_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.72, 0.48, 0.24), {
+		"outline": true,
+		"outline_width": 0.015,
 		"sss_strength": 0.22,
-		"specular_strength": 0.62,
-		"specular_shininess": 56.0,
-	})
-	var belly_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.96, 0.93, 0.66), {
-		"outline": true,
-		"outline_width": 0.016,
-		"sss_strength": 0.32,
-		"specular_strength": 0.14,
-	})
-	var collar_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.92, 0.18, 0.24), {
-		"outline": true,
-		"outline_width": 0.014,
-		"specular_strength": 0.32,
-	})
-	var dark_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.09, 0.06, 0.16), {
-		"specular_strength": 0.72,
-		"specular_shininess": 64.0,
-	})
-	var shine_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 1.0, 1.0), {
-		"emission": Color(1.0, 1.0, 1.0),
-		"emission_strength": 0.95,
-		"rim_strength": 0.0,
-		"sss_strength": 0.0,
-	})
-	var white_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 1.0, 1.0), {
-		"outline": true,
-		"outline_width": 0.015,
-		"specular_strength": 0.50,
-		"specular_shininess": 52.0,
-	})
-	var gold_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.84, 0.22), {
-		"outline": true,
-		"outline_width": 0.015,
-		"specular_strength": 0.76,
-		"specular_shininess": 62.0,
-	})
-	var lily_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.20, 0.72, 0.34), {
-		"outline": true,
-		"outline_width": 0.015,
 		"specular_strength": 0.44,
 		"specular_shininess": 48.0,
 	})
-	var lotus_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.62, 0.78), {
+	var emerald_tile_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.16, 0.68, 0.38), {
 		"outline": true,
-		"outline_width": 0.012,
-		"sss_color": Color(1.0, 0.70, 0.84),
-		"sss_strength": 0.34,
-		"specular_strength": 0.38,
-	})
-
-	# Plump squatting toad body + cream belly
-	MatLib.add_mesh(body_grp, MatLib.sphere(0.44, 0.74, 14, 20), green_mat, Vector3(0.0, 0.38, 0.0), Vector3.ZERO, Vector3(1.12, 0.92, 1.08))
-	MatLib.add_mesh(body_grp, MatLib.sphere(0.32, 0.46, 12, 16), belly_mat, Vector3(0.0, 0.28, 0.22), Vector3.ZERO, Vector3(1.0, 0.95, 0.65))
-	# Red collar + gleaming gold bell under chin!
-	MatLib.add_mesh(body_grp, MatLib.torus(0.34, 0.42, 20, 8), collar_mat, Vector3(0.0, 0.26, 0.08), Vector3(0.24, 0.0, 0.0), Vector3(1.06, 0.72, 1.02))
-	MatLib.add_mesh(body_grp, MatLib.sphere(0.088, -1.0, 12, 16), gold_mat, Vector3(0.0, 0.20, 0.48))
-	MatLib.add_mesh(body_grp, MatLib.torus(0.068, 0.092, 14, 6), gold_mat, Vector3(0.0, 0.20, 0.48), Vector3.ZERO, Vector3(1.0, 0.45, 1.0))
-	# Puffed glossy inflatable cannon cheeks + legs
-	var sides: Array[float] = [-1.0, 1.0]
-	for side: float in sides:
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.21, -1.0, 12, 16), cheek_mat, Vector3(side * 0.38, 0.42, 0.22))
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.18, 0.24, 10, 14), green_mat, Vector3(side * 0.42, 0.15, -0.14), Vector3.ZERO, Vector3(0.95, 0.75, 1.25))
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.12, 0.16, 10, 12), green_mat, Vector3(side * 0.30, 0.11, 0.34), Vector3.ZERO, Vector3(1.1, 0.6, 1.2))
-	# Cannon-mouth nozzle facing +Z
-	MatLib.add_mesh(body_grp, MatLib.cyl(0.20, 0.24, 0.26, 16), green_mat, Vector3(0.0, 0.46, 0.45), Vector3(PI * 0.5, 0.0, 0.0))
-	MatLib.add_mesh(body_grp, MatLib.torus(0.16, 0.22, 18, 8), gold_mat, Vector3(0.0, 0.46, 0.57), Vector3(PI * 0.5, 0.0, 0.0))
-	MatLib.add_mesh(body_grp, MatLib.cyl(0.15, 0.15, 0.08, 14), dark_mat, Vector3(0.0, 0.46, 0.56), Vector3(PI * 0.5, 0.0, 0.0), Vector3.ONE, false)
-	# Big bulging glossy Nintendo double-catchlight frog eyes on top
-	for side: float in sides:
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.155, -1.0, 12, 16), green_mat, Vector3(side * 0.22, 0.76, 0.14))
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.115, -1.0, 10, 14), white_mat, Vector3(side * 0.22, 0.77, 0.23))
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.060, -1.0, 10, 12), dark_mat, Vector3(side * 0.22, 0.77, 0.32), Vector3.ZERO, Vector3.ONE, false)
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.022, -1.0, 8, 10), shine_mat, Vector3(side * 0.22 + 0.018, 0.795, 0.365), Vector3.ZERO, Vector3.ONE, false)
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.011, -1.0, 6, 8), shine_mat, Vector3(side * 0.22 - 0.018, 0.748, 0.362), Vector3.ZERO, Vector3.ONE, false)
-	# Tilted lilypad beret with a pink lotus bud on top!
-	var beret: Node3D = Node3D.new()
-	beret.position = Vector3(-0.04, 0.84, 0.02)
-	beret.rotation = Vector3(-0.14, 0.12, 0.22)
-	MatLib.add_mesh(beret, MatLib.cyl(0.28, 0.26, 0.048, 18), lily_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1.08, 1.0, 1.02))
-	MatLib.add_mesh(beret, MatLib.sphere(0.20, 0.08, 10, 14), lily_mat, Vector3(0.0, 0.032, 0.0))
-	# Sculpted pink lotus bud perched on beret
-	for pi: int in range(5):
-		var pang: float = float(pi) * TAU / 5.0
-		MatLib.add_mesh(
-			beret,
-			MatLib.sphere(0.056, 0.12, 8, 10),
-			lotus_mat,
-			Vector3(cos(pang) * 0.048, 0.105, sin(pang) * 0.048),
-			Vector3(sin(pang) * 0.32, 0.0, -cos(pang) * 0.32),
-			Vector3(0.85, 1.05, 0.65)
-		)
-	MatLib.add_mesh(beret, MatLib.sphere(0.042, -1.0, 8, 10), gold_mat, Vector3(0.0, 0.115, 0.0))
-	body_grp.add_child(beret)
-
-
-static func _build_critter_dragon(body_grp: Node3D) -> void:
-	var red_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.88, 0.18, 0.18), {
-		"outline": true,
-		"sss_strength": 0.28,
-		"specular_strength": 0.26,
-	})
-	var cream_plate_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.98, 0.91, 0.72), {
-		"outline": true,
-		"outline_width": 0.014,
-		"sss_strength": 0.24,
-		"specular_strength": 0.32,
-	})
-	var gold_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.98, 0.82, 0.24), {
-		"outline": true,
-		"outline_width": 0.016,
-		"specular_strength": 0.76,
-		"specular_shininess": 62.0,
-	})
-	var brass_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.88, 0.68, 0.24), {
-		"outline": true,
-		"outline_width": 0.014,
-		"specular_strength": 0.72,
+		"outline_width": 0.015,
+		"sss_strength": 0.20,
+		"specular_strength": 0.66,
 		"specular_shininess": 58.0,
 	})
-	var chili_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.98, 0.16, 0.12), {
+	var brass_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.95, 0.76, 0.24), {
 		"outline": true,
-		"outline_width": 0.012,
-		"specular_strength": 0.78,
-		"specular_shininess": 64.0,
-	})
-	var stem_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.24, 0.80, 0.30), {
-		"outline": true,
-		"outline_width": 0.010,
-		"specular_strength": 0.45,
-	})
-	var furnace_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.52, 0.08), {
-		"emission": Color(1.0, 0.46, 0.06),
-		"emission_strength": 1.35,
-	})
-	var dark_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.20, 0.14, 0.18), {
-		"outline": true,
-		"outline_width": 0.014,
-		"specular_strength": 0.50,
-	})
-	var eye_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.92, 0.26), {
-		"emission": Color(1.0, 0.86, 0.20),
-		"emission_strength": 0.82,
-		"specular_strength": 0.70,
-		"specular_shininess": 60.0,
-	})
-
-	# Chunky heavy dragon body + layered cream belly armor plates + glowing furnace belly grate
-	MatLib.add_mesh(body_grp, MatLib.sphere(0.48, 0.86, 14, 20), red_mat, Vector3(0.0, 0.46, 0.0), Vector3.ZERO, Vector3(1.12, 1.0, 1.08))
-	# Layered cream belly armor plates
-	var plate_ys: Array[float] = [0.22, 0.36, 0.52, 0.64]
-	for pi: int in range(plate_ys.size()):
-		var py: float = plate_ys[pi]
-		var pw: float = 0.36 - absf(float(pi) - 1.5) * 0.045
-		MatLib.add_mesh(body_grp, MatLib.sphere(pw, 0.15, 10, 14), cream_plate_mat, Vector3(0.0, py, 0.32), Vector3(0.18, 0.0, 0.0), Vector3(1.15, 0.72, 0.55))
-	# Brass chef-collar trim around neck + glossy chili pepper accent
-	MatLib.add_mesh(body_grp, MatLib.torus(0.28, 0.36, 20, 8), brass_mat, Vector3(0.0, 0.72, 0.08), Vector3(0.18, 0.0, 0.0), Vector3(1.05, 0.78, 1.0))
-	# Glowing ember throat glow under jaw
-	MatLib.add_mesh(body_grp, MatLib.sphere(0.16, 0.14, 10, 12), furnace_mat, Vector3(0.0, 0.72, 0.34), Vector3.ZERO, Vector3(1.05, 0.78, 0.82), false)
-	# Glossy chili accent tucked onto brass chef collar
-	var chili: Node3D = Node3D.new()
-	chili.position = Vector3(-0.26, 0.68, 0.33)
-	chili.rotation = Vector3(0.28, -0.35, 0.62)
-	MatLib.add_mesh(chili, MatLib.cyl(0.014, 0.046, 0.18, 10), chili_mat, Vector3(0.0, -0.05, 0.0))
-	MatLib.add_mesh(chili, MatLib.sphere(0.046, -1.0, 8, 10), chili_mat, Vector3(0.0, 0.04, 0.0))
-	MatLib.add_mesh(chili, MatLib.cyl(0.012, 0.022, 0.055, 8), stem_mat, Vector3(0.0, 0.085, 0.0), Vector3(0.0, 0.0, -0.25))
-	body_grp.add_child(chili)
-	# Molten furnace belly bars
-	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.32, 0.26, 0.08)), furnace_mat, Vector3(0.0, 0.38, 0.47), Vector3.ZERO, Vector3.ONE, false)
-	var grate_xs: Array[float] = [-0.09, 0.0, 0.09]
-	for x_bar: float in grate_xs:
-		MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.032, 0.28, 0.10)), dark_mat, Vector3(x_bar, 0.38, 0.48), Vector3.ZERO, Vector3.ONE, false)
-
-	# Dragon head + snout + gleaming curved gold horns + fierce golden eyes
-	MatLib.add_mesh(body_grp, MatLib.sphere(0.30, 0.50, 14, 18), red_mat, Vector3(0.0, 0.88, 0.18), Vector3.ZERO, Vector3(1.06, 0.92, 1.12))
-	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.32, 0.22, 0.32)), red_mat, Vector3(0.0, 0.84, 0.46))
-	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.24, 0.09, 0.14)), furnace_mat, Vector3(0.0, 0.78, 0.58), Vector3.ZERO, Vector3.ONE, false)
-	var sides: Array[float] = [-1.0, 1.0]
-	for side: float in sides:
-		# Gleaming curved two-segment gold horns
-		MatLib.add_mesh(body_grp, MatLib.cyl(0.052, 0.082, 0.20, 12), gold_mat, Vector3(side * 0.19, 1.08, 0.10), Vector3(-0.28, 0.0, -side * 0.32))
-		MatLib.add_mesh(body_grp, MatLib.cyl(0.014, 0.052, 0.20, 10), gold_mat, Vector3(side * 0.26, 1.24, 0.02), Vector3(-0.62, 0.0, -side * 0.14))
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.062, -1.0, 10, 12), eye_mat, Vector3(side * 0.15, 0.93, 0.42), Vector3.ZERO, Vector3.ONE, false)
-		MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.36, 0.28, 0.06)), red_mat, Vector3(side * 0.52, 0.68, -0.22), Vector3(0.18, -side * 0.42, side * 0.26))
-		MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.26, 0.18, 0.07)), gold_mat, Vector3(side * 0.48, 0.65, -0.21), Vector3(0.18, -side * 0.42, side * 0.26), Vector3.ONE, false)
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.16, 0.20, 10, 14), red_mat, Vector3(side * 0.32, 0.12, 0.14), Vector3.ZERO, Vector3(1.0, 0.7, 1.35))
-
-	# Flame tail
-	MatLib.add_mesh(body_grp, MatLib.cyl(0.06, 0.14, 0.46, 12), red_mat, Vector3(0.0, 0.24, -0.58), Vector3(1.25, 0.0, 0.0))
-	MatLib.add_mesh(body_grp, MatLib.cyl(0.015, 0.10, 0.26, 8), furnace_mat, Vector3(0.0, 0.34, -0.82), Vector3(-0.35, 0.0, 0.0), Vector3.ONE, false)
-
-	# Twin brass side lifting handles (双人抬杠!)
-	_add_lifting_handles(body_grp, 0.54, 0.46)
-
-
-static func _build_critter_slime(root: Node3D, body_grp: Node3D) -> void:
-	var jelly_mat: StandardMaterial3D = MatLib.make_alpha_mat(Color(0.28, 0.88, 1.0, 0.68), Color(0.20, 0.82, 1.0), 0.42, false, false)
-	jelly_mat.roughness = 0.08
-	var mid_jelly_mat: StandardMaterial3D = MatLib.make_alpha_mat(Color(0.56, 0.94, 1.0, 0.36), Color(0.42, 0.90, 1.0), 0.55, false, false)
-	mid_jelly_mat.roughness = 0.10
-	var core_mat: StandardMaterial3D = MatLib.make_alpha_mat(Color(0.68, 0.96, 1.0, 0.62), Color(0.55, 0.94, 1.0), 0.72, false, false)
-	var bubble_mat: StandardMaterial3D = MatLib.make_alpha_mat(Color(0.94, 0.99, 1.0, 0.80), Color(0.88, 0.99, 1.0), 0.68, true, false)
-	var shard_mat: StandardMaterial3D = MatLib.make_alpha_mat(Color(0.76, 0.97, 1.0, 0.84), Color(0.58, 0.94, 1.0), 0.88, false, false)
-	shard_mat.roughness = 0.08
-	var star_core_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.90, 0.28), {
-		"emission": Color(1.0, 0.84, 0.20),
-		"emission_strength": 1.45,
+		"outline_width": 0.013,
 		"specular_strength": 0.82,
 		"specular_shininess": 66.0,
 	})
-	var cork_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.76, 0.54, 0.32), {
+	var band_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.92, 0.18, 0.24), {
 		"outline": true,
-		"outline_width": 0.018,
-		"sss_strength": 0.28,
-		"specular_strength": 0.14,
+		"outline_width": 0.012,
+		"sss_strength": 0.26,
+		"specular_strength": 0.56,
+		"specular_shininess": 52.0,
 	})
-	var brass_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.88, 0.68, 0.24), {
+	var leather_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.42, 0.22, 0.11), {
+		"outline": true,
+		"outline_width": 0.013,
+		"specular_strength": 0.34,
+	})
+	var acorn_glow_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.24, 0.96, 0.48), {
+		"outline": true,
+		"outline_width": 0.013,
+		"emission": Color(0.18, 0.90, 0.42),
+		"emission_strength": 0.92,
+		"specular_strength": 0.84,
+		"specular_shininess": 68.0,
+	})
+	var dark_slit_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.14, 0.10, 0.18))
+
+	# Octagonal carved stone foundation plinth + tapered stone-and-plaster watchtower shaft
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.48, 0.54, 0.16, 8), stone_dark_mat, Vector3(0.0, 0.10, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.38, 0.44, 0.50, 8), stone_mat, Vector3(0.0, 0.42, 0.0))
+
+	# 4 heavy oak timber corner beams + diagonal village cross-bracing
+	for ci: int in range(4):
+		var c_ang: float = float(ci) * PI * 0.5 + PI * 0.25
+		var cx: float = cos(c_ang) * 0.41
+		var cz: float = sin(c_ang) * 0.41
+		MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.095, 0.56, 0.095)), oak_mat, Vector3(cx, 0.42, cz), Vector3(0.0, -c_ang, 0.0))
+		MatLib.add_mesh(body_grp, MatLib.sphere(0.032, -1.0, 8, 10), brass_mat, Vector3(cos(c_ang) * 0.45, 0.26, sin(c_ang) * 0.45), Vector3.ZERO, Vector3.ONE, false)
+		MatLib.add_mesh(body_grp, MatLib.sphere(0.032, -1.0, 8, 10), brass_mat, Vector3(cos(c_ang) * 0.43, 0.56, sin(c_ang) * 0.43), Vector3.ZERO, Vector3.ONE, false)
+
+	# Miniature arched timber watchtower door (+Z) & side arrow-slit embrasures
+	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.22, 0.30, 0.08)), stone_dark_mat, Vector3(0.0, 0.29, 0.40))
+	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.16, 0.26, 0.06)), oak_mat, Vector3(0.0, 0.27, 0.43))
+	MatLib.add_mesh(body_grp, MatLib.sphere(0.024, -1.0, 8, 10), brass_mat, Vector3(0.045, 0.27, 0.465), Vector3.ZERO, Vector3.ONE, false)
+	for si: int in range(3):
+		var s_ang: float = float(si + 1) * PI * 0.5
+		MatLib.add_mesh(
+			body_grp,
+			MatLib.box(Vector3(0.055, 0.16, 0.04)),
+			dark_slit_mat,
+			Vector3(sin(s_ang) * 0.40, 0.44, cos(s_ang) * 0.40),
+			Vector3(0.0, s_ang, 0.0),
+			Vector3.ONE,
+			false
+		)
+
+	# Emerald-glazed tiled eaves skirt + timber parapet crow's nest deck
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.44, 0.58, 0.15, 8), emerald_tile_mat, Vector3(0.0, 0.69, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.torus(0.49, 0.56, 16, 8), brass_mat, Vector3(0.0, 0.63, 0.0), Vector3.ZERO, Vector3(1.0, 0.42, 1.0), false)
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.45, 0.45, 0.06, 8), oak_light_mat, Vector3(0.0, 0.77, 0.0))
+	# 8 miniature wooden parapet merlons around the watchtower platform
+	for mi: int in range(8):
+		var m_ang: float = float(mi) * TAU / 8.0
+		MatLib.add_mesh(
+			body_grp,
+			MatLib.box(Vector3(0.12, 0.11, 0.065)),
+			oak_mat,
+			Vector3(sin(m_ang) * 0.41, 0.83, cos(m_ang) * 0.41),
+			Vector3(0.0, m_ang, 0.0)
+		)
+
+	# Rotating TurretHead — giant sculpted Y-shaped oak slingshot facing +Z
+	var turret_head: Node3D = Node3D.new()
+	turret_head.name = "TurretHead"
+	turret_head.position = Vector3(0.0, 0.78, 0.0)
+	turret_head.set_meta("base_y", 0.78)
+	body_grp.add_child(turret_head)
+
+	# Brass swivel pedestal & oak slingshot stem
+	MatLib.add_mesh(turret_head, MatLib.cyl(0.22, 0.26, 0.08, 16), brass_mat, Vector3(0.0, 0.04, 0.0))
+	MatLib.add_mesh(turret_head, MatLib.cyl(0.085, 0.105, 0.22, 12), oak_light_mat, Vector3(0.0, 0.17, 0.06))
+	MatLib.add_mesh(turret_head, MatLib.torus(0.075, 0.108, 16, 8), brass_mat, Vector3(0.0, 0.25, 0.06))
+
+	# Giant Y-shaped oak fork arms curving outward left (-X) and right (+X)
+	var sides: Array[float] = [-1.0, 1.0]
+	for side: float in sides:
+		# Lower angled fork branch
+		MatLib.add_mesh(
+			turret_head,
+			MatLib.cyl(0.062, 0.078, 0.30, 12),
+			oak_light_mat,
+			Vector3(side * 0.14, 0.34, 0.09),
+			Vector3(0.12, 0.0, -side * 0.76)
+		)
+		# Upper vertical fork prong + brass tip ferrule cap
+		MatLib.add_mesh(
+			turret_head,
+			MatLib.cyl(0.056, 0.064, 0.28, 12),
+			oak_light_mat,
+			Vector3(side * 0.26, 0.52, 0.12),
+			Vector3(0.08, 0.0, -side * 0.12)
+		)
+		MatLib.add_mesh(turret_head, MatLib.cyl(0.066, 0.066, 0.075, 12), brass_mat, Vector3(side * 0.28, 0.62, 0.13))
+		MatLib.add_mesh(turret_head, MatLib.sphere(0.064, -1.0, 10, 12), oak_mat, Vector3(side * 0.28, 0.67, 0.13))
+		# Taut crimson elastic band stretching from fork tip back to the leather pouch
+		MatLib.add_mesh(
+			turret_head,
+			MatLib.cyl(0.024, 0.024, 0.43, 8),
+			band_mat,
+			Vector3(side * 0.14, 0.575, -0.025),
+			Vector3(1.36, side * 0.73, 0.0)
+		)
+
+	# Leather pouch + gleaming glowing emerald acorn/berry loaded in the cup!
+	var pouch: Node3D = Node3D.new()
+	pouch.name = "SlingshotPouch"
+	pouch.position = Vector3(0.0, 0.53, -0.18)
+	turret_head.add_child(pouch)
+
+	MatLib.add_mesh(pouch, MatLib.sphere(0.115, 0.16, 10, 14), leather_mat, Vector3(0.0, -0.01, -0.06), Vector3.ZERO, Vector3(1.25, 1.0, 0.58))
+	# Glowing emerald acorn berry nestled inside the leather cup
+	MatLib.add_mesh(pouch, MatLib.sphere(0.125, 0.24, 12, 16), acorn_glow_mat, Vector3(0.0, 0.02, 0.04), Vector3(0.18, 0.0, 0.0), Vector3(0.95, 1.12, 0.95))
+	# Sculpted oak acorn cap & tiny stem
+	MatLib.add_mesh(pouch, MatLib.sphere(0.132, 0.11, 10, 14), oak_mat, Vector3(0.0, 0.115, 0.02), Vector3(0.18, 0.0, 0.0))
+	MatLib.add_mesh(pouch, MatLib.cyl(0.016, 0.024, 0.075, 8), oak_mat, Vector3(0.0, 0.185, 0.01), Vector3(0.25, 0.0, 0.15))
+
+
+## 2. `dragon` — 铁锅火炮塔 (Chili Mortar Hearth Cannon)
+## Chunky red-brick & carved stone hearth fortress with glowing firebox grate,
+## cute smoking brick side chimney, and heavy rotating cast-iron & brass mortar
+## cannon banded with gold rivets and a mini red-pepper crest.
+static func _build_tower_mortar(body_grp: Node3D) -> void:
+	var brick_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.78, 0.26, 0.20), {
+		"outline": true,
+		"outline_width": 0.016,
+		"sss_strength": 0.18,
+		"specular_strength": 0.20,
+	})
+	var stone_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.76, 0.72, 0.66), {
+		"outline": true,
+		"outline_width": 0.016,
+		"specular_strength": 0.22,
+	})
+	var iron_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.20, 0.21, 0.26), {
+		"outline": true,
+		"outline_width": 0.016,
+		"specular_strength": 0.72,
+		"specular_shininess": 58.0,
+	})
+	var brass_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.96, 0.78, 0.24), {
 		"outline": true,
 		"outline_width": 0.014,
-		"specular_strength": 0.74,
-		"specular_shininess": 60.0,
+		"specular_strength": 0.84,
+		"specular_shininess": 68.0,
+	})
+	var wood_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.48, 0.26, 0.13), {
+		"outline": true,
+		"outline_width": 0.014,
+		"specular_strength": 0.28,
+	})
+	var firebox_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.50, 0.08), {
+		"emission": Color(1.0, 0.44, 0.05),
+		"emission_strength": 1.60,
+	})
+	var chili_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.98, 0.14, 0.12), {
+		"outline": true,
+		"outline_width": 0.012,
+		"specular_strength": 0.82,
+		"specular_shininess": 66.0,
+	})
+	var stem_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.22, 0.82, 0.30), {
+		"outline": true,
+		"outline_width": 0.010,
+		"specular_strength": 0.48,
+	})
+	var smoke_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.94, 0.93, 0.96), {
+		"outline": true,
+		"outline_width": 0.011,
+		"sss_strength": 0.30,
+		"specular_strength": 0.14,
 	})
 
-	# Multi-layered crystal-clear jelly dome + inner refractive halo + rotating glowing golden star core
-	var dome: MeshInstance3D = MatLib.add_mesh(body_grp, MatLib.sphere(0.52, 0.92, 18, 24), jelly_mat, Vector3(0.0, 0.42, 0.0), Vector3.ZERO, Vector3(1.08, 0.94, 1.08))
-	dome.name = "SlimeDome"
-	MatLib.add_mesh(body_grp, MatLib.sphere(0.41, 0.72, 14, 18), mid_jelly_mat, Vector3(0.0, 0.40, 0.0), Vector3.ZERO, Vector3(1.04, 0.92, 1.04), false)
-	var core: MeshInstance3D = MatLib.add_mesh(body_grp, MatLib.sphere(0.24, 0.42, 12, 16), core_mat, Vector3(0.0, 0.36, 0.0), Vector3.ZERO, Vector3.ONE, false)
-	core.name = "SlimeCore"
-	var star_core: Node3D = MatLib.add_star_mesh(body_grp, star_core_mat, Vector3(0.0, 0.42, 0.0), 0.145)
-	star_core.name = "StarCore"
+	# Heavy beveled carved-stone bastion plinth + chunky red-brick hearth tower body
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.56, 0.62, 0.18, 8), stone_mat, Vector3(0.0, 0.11, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.47, 0.53, 0.52, 8), brick_mat, Vector3(0.0, 0.44, 0.0))
+	# Forged iron belly band + 4 stone corner quoins
+	MatLib.add_mesh(body_grp, MatLib.torus(0.46, 0.52, 20, 8), iron_mat, Vector3(0.0, 0.46, 0.0), Vector3.ZERO, Vector3(1.0, 0.55, 1.0))
+	for qi: int in range(4):
+		var q_ang: float = float(qi) * PI * 0.5 + PI * 0.25
+		MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.14, 0.50, 0.14)), stone_mat, Vector3(cos(q_ang) * 0.46, 0.44, sin(q_ang) * 0.46), Vector3(0.0, -q_ang, 0.0))
+		MatLib.add_mesh(body_grp, MatLib.sphere(0.032, -1.0, 8, 10), brass_mat, Vector3(cos(q_ang) * 0.52, 0.46, sin(q_ang) * 0.52), Vector3.ZERO, Vector3.ONE, false)
 
-	# Suspended internal bubbles of varied sizes
+	# Glowing warm orange furnace firebox grate built into front (+Z) hearth arch
+	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.36, 0.32, 0.11)), stone_mat, Vector3(0.0, 0.32, 0.47))
+	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.40, 0.065, 0.16)), stone_mat, Vector3(0.0, 0.17, 0.50))
+	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.28, 0.23, 0.07)), firebox_mat, Vector3(0.0, 0.32, 0.50), Vector3.ZERO, Vector3.ONE, false)
+	var grate_xs: Array[float] = [-0.085, 0.0, 0.085]
+	for gx: float in grate_xs:
+		MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.028, 0.25, 0.085)), iron_mat, Vector3(gx, 0.32, 0.515), Vector3.ZERO, Vector3.ONE, false)
+
+	# Cute smoking brick side chimney (-X flank) + stylized bobbing smoke puffs
+	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.20, 0.68, 0.20)), brick_mat, Vector3(-0.50, 0.56, -0.10))
+	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.25, 0.07, 0.25)), stone_mat, Vector3(-0.50, 0.92, -0.10))
+	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.14, 0.05, 0.14)), iron_mat, Vector3(-0.50, 0.96, -0.10), Vector3.ZERO, Vector3.ONE, false)
+	var smoke_puffs: Node3D = Node3D.new()
+	smoke_puffs.name = "SmokePuffs"
+	MatLib.add_mesh(smoke_puffs, MatLib.sphere(0.088, -1.0, 10, 12), smoke_mat, Vector3(-0.50, 1.07, -0.10), Vector3.ZERO, Vector3.ONE, false)
+	MatLib.add_mesh(smoke_puffs, MatLib.sphere(0.115, -1.0, 10, 12), smoke_mat, Vector3(-0.55, 1.22, -0.13), Vector3.ZERO, Vector3.ONE, false)
+	MatLib.add_mesh(smoke_puffs, MatLib.sphere(0.072, -1.0, 8, 10), smoke_mat, Vector3(-0.46, 1.34, -0.09), Vector3.ZERO, Vector3.ONE, false)
+	body_grp.add_child(smoke_puffs)
+
+	# Crenellated sandstone artillery rim + brass turntable gear
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.54, 0.50, 0.10, 12), stone_mat, Vector3(0.0, 0.74, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.torus(0.34, 0.42, 20, 8), brass_mat, Vector3(0.0, 0.80, 0.0), Vector3.ZERO, Vector3(1.0, 0.45, 1.0))
+
+	# Twin heavy brass-and-oak co-op lifting handles
+	_add_lifting_handles(body_grp, 0.56, 0.42)
+
+	# Rotating TurretHead — heavy gleaming cast-iron & brass mortar cannon facing +Z
+	var turret_head: Node3D = Node3D.new()
+	turret_head.name = "TurretHead"
+	turret_head.position = Vector3(0.0, 0.80, 0.0)
+	turret_head.set_meta("base_y", 0.80)
+	body_grp.add_child(turret_head)
+
+	# Oak mortar gun carriage + twin spoked iron-and-brass carriage wheels
+	MatLib.add_mesh(turret_head, MatLib.box(Vector3(0.46, 0.12, 0.44)), wood_mat, Vector3(0.0, 0.08, -0.02))
+	var sides: Array[float] = [-1.0, 1.0]
+	for side: float in sides:
+		MatLib.add_mesh(turret_head, MatLib.box(Vector3(0.08, 0.24, 0.36)), wood_mat, Vector3(side * 0.24, 0.22, -0.04))
+		MatLib.add_mesh(turret_head, MatLib.torus(0.09, 0.145, 16, 8), iron_mat, Vector3(side * 0.31, 0.16, 0.06), Vector3(0.0, 0.0, PI * 0.5))
+		MatLib.add_mesh(turret_head, MatLib.sphere(0.062, -1.0, 10, 12), brass_mat, Vector3(side * 0.32, 0.16, 0.06))
+
+	# Heavy cast-iron mortar barrel pitched upward (~32 deg) toward +Z
+	var barrel: Node3D = Node3D.new()
+	barrel.position = Vector3(0.0, 0.32, 0.02)
+	barrel.rotation = Vector3(-0.56, 0.0, 0.0)
+	turret_head.add_child(barrel)
+
+	# Cast-iron pot-bellied mortar cylinder + rounded breech dome & brass cascabel orb
+	MatLib.add_mesh(barrel, MatLib.cyl(0.24, 0.27, 0.50, 18), iron_mat, Vector3(0.0, 0.0, 0.14), Vector3(PI * 0.5, 0.0, 0.0))
+	MatLib.add_mesh(barrel, MatLib.sphere(0.26, -1.0, 14, 18), iron_mat, Vector3(0.0, 0.0, -0.12))
+	MatLib.add_mesh(barrel, MatLib.sphere(0.082, -1.0, 10, 12), brass_mat, Vector3(0.0, 0.0, -0.39))
+
+	# Two gleaming brass reinforcing bands studded with gold rivets!
+	var band_zs: Array[float] = [-0.02, 0.22]
+	for bz: float in band_zs:
+		MatLib.add_mesh(barrel, MatLib.torus(0.23, 0.275, 20, 8), brass_mat, Vector3(0.0, 0.0, bz), Vector3(PI * 0.5, 0.0, 0.0))
+		for ri: int in range(8):
+			var r_ang: float = float(ri) * TAU / 8.0
+			MatLib.add_mesh(
+				barrel,
+				MatLib.sphere(0.028, -1.0, 8, 10),
+				brass_mat,
+				Vector3(cos(r_ang) * 0.275, sin(r_ang) * 0.275, bz),
+				Vector3.ZERO,
+				Vector3.ONE,
+				false
+			)
+
+	# Flared brass muzzle lip + glowing magma ember deep inside the bore!
+	MatLib.add_mesh(barrel, MatLib.torus(0.19, 0.275, 20, 10), brass_mat, Vector3(0.0, 0.0, 0.40), Vector3(PI * 0.5, 0.0, 0.0))
+	MatLib.add_mesh(barrel, MatLib.cyl(0.18, 0.18, 0.06, 16), iron_mat, Vector3(0.0, 0.0, 0.36), Vector3(PI * 0.5, 0.0, 0.0), Vector3.ONE, false)
+	MatLib.add_mesh(barrel, MatLib.sphere(0.145, -1.0, 12, 16), firebox_mat, Vector3(0.0, 0.0, 0.36), Vector3.ZERO, Vector3(1.0, 1.0, 0.65), false)
+
+	# Mini red-pepper crest perched proudly on the front of the mortar carriage!
+	var chili: Node3D = Node3D.new()
+	chili.position = Vector3(0.0, 0.14, 0.26)
+	chili.rotation = Vector3(0.18, 0.0, 0.72)
+	MatLib.add_mesh(chili, MatLib.cyl(0.016, 0.056, 0.22, 10), chili_mat, Vector3(0.0, -0.05, 0.0))
+	MatLib.add_mesh(chili, MatLib.sphere(0.056, -1.0, 10, 12), chili_mat, Vector3(0.0, 0.05, 0.0))
+	MatLib.add_mesh(chili, MatLib.cyl(0.014, 0.024, 0.065, 8), stem_mat, Vector3(0.0, 0.105, 0.0), Vector3(0.0, 0.0, -0.25))
+	MatLib.add_mesh(chili, MatLib.torus(0.036, 0.052, 12, 6), brass_mat, Vector3(0.0, 0.02, 0.0))
+	turret_head.add_child(chili)
+
+
+## 3. `slime` — 炼金喷泉塔 (Frost-Acid Alchemy Tower)
+## Carved warm ivory-stone & brass village alchemy tower with miniature arched
+## alcoves, copper spouts, translucent crystal glass tank (`slime_mat` &
+## `slime_core_mat` preserved), bubbling cauldron, and rotating crystal spires.
+static func _build_tower_alchemy(root: Node3D, body_grp: Node3D) -> void:
+	var ivory_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.95, 0.91, 0.82), {
+		"outline": true,
+		"outline_width": 0.016,
+		"sss_strength": 0.22,
+		"specular_strength": 0.24,
+	})
+	var ivory_trim_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.84, 0.78, 0.68), {
+		"outline": true,
+		"outline_width": 0.015,
+		"specular_strength": 0.26,
+	})
+	var brass_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.94, 0.76, 0.26), {
+		"outline": true,
+		"outline_width": 0.014,
+		"specular_strength": 0.82,
+		"specular_shininess": 66.0,
+	})
+	var copper_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.84, 0.44, 0.22), {
+		"outline": true,
+		"outline_width": 0.015,
+		"specular_strength": 0.76,
+		"specular_shininess": 60.0,
+	})
+	var alcove_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.16, 0.14, 0.26))
+
+	# Dynamic translucent crystal glass tank & bubbling core materials (shifted in animate_critter)
+	var tank_mat: StandardMaterial3D = MatLib.make_alpha_mat(Color(0.28, 0.88, 1.0, 0.68), Color(0.22, 0.82, 1.0), 0.48, false, false)
+	tank_mat.roughness = 0.06
+	var core_mat: StandardMaterial3D = MatLib.make_alpha_mat(Color(0.72, 0.97, 1.0, 0.74), Color(0.46, 0.92, 1.0), 0.78, false, false)
+	core_mat.roughness = 0.10
+	var crystal_mat: StandardMaterial3D = MatLib.make_alpha_mat(Color(0.76, 0.97, 1.0, 0.86), Color(0.44, 0.92, 1.0), 0.95, false, false)
+	crystal_mat.roughness = 0.08
+	var bubble_mat: StandardMaterial3D = MatLib.make_alpha_mat(Color(0.95, 0.99, 1.0, 0.82), Color(0.88, 0.99, 1.0), 0.72, true, false)
+
+	# Carved ivory-stone foundation & tapered village alchemy tower shaft
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.49, 0.55, 0.15, 10), ivory_trim_mat, Vector3(0.0, 0.10, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.36, 0.44, 0.56, 10), ivory_mat, Vector3(0.0, 0.44, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.torus(0.37, 0.43, 20, 8), brass_mat, Vector3(0.0, 0.22, 0.0), Vector3.ZERO, Vector3(1.0, 0.50, 1.0))
+	MatLib.add_mesh(body_grp, MatLib.torus(0.33, 0.39, 20, 8), brass_mat, Vector3(0.0, 0.64, 0.0), Vector3.ZERO, Vector3(1.0, 0.50, 1.0))
+
+	# 4 miniature arched alcoves around cardinal faces with recessed glowing reagent vials
+	for ai: int in range(4):
+		var a_ang: float = float(ai) * PI * 0.5
+		var ax: float = sin(a_ang) * 0.39
+		var az: float = cos(a_ang) * 0.39
+		# Stone arch surround & keystone
+		MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.22, 0.28, 0.06)), ivory_trim_mat, Vector3(ax, 0.42, az), Vector3(0.0, a_ang, 0.0))
+		MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.14, 0.21, 0.075)), alcove_mat, Vector3(ax, 0.41, az), Vector3(0.0, a_ang, 0.0), Vector3.ONE, false)
+		MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.24, 0.045, 0.10)), brass_mat, Vector3(sin(a_ang) * 0.41, 0.29, cos(a_ang) * 0.41), Vector3(0.0, a_ang, 0.0))
+		# Miniature reagent vial tucked inside each alcove
+		MatLib.add_mesh(body_grp, MatLib.cyl(0.032, 0.036, 0.11, 8), core_mat, Vector3(sin(a_ang) * 0.42, 0.37, cos(a_ang) * 0.42), Vector3.ZERO, Vector3.ONE, false)
+
+	# Flared ivory-and-copper upper fountain basin collar + 4 curved copper spouts
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.47, 0.35, 0.14, 12), ivory_trim_mat, Vector3(0.0, 0.74, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.39, 0.31, 0.18, 16), copper_mat, Vector3(0.0, 0.86, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.torus(0.34, 0.42, 22, 8), brass_mat, Vector3(0.0, 0.94, 0.0))
+
+	for si: int in range(4):
+		var s_ang: float = float(si) * PI * 0.5 + PI * 0.25
+		var sx: float = sin(s_ang) * 0.43
+		var sz: float = cos(s_ang) * 0.43
+		# Angled copper spout pipe + brass nozzle ring
+		MatLib.add_mesh(
+			body_grp,
+			MatLib.cyl(0.036, 0.048, 0.24, 10),
+			copper_mat,
+			Vector3(sx, 0.86, sz),
+			Vector3(1.22, s_ang, 0.0)
+		)
+		MatLib.add_mesh(
+			body_grp,
+			MatLib.torus(0.028, 0.048, 12, 6),
+			brass_mat,
+			Vector3(sin(s_ang) * 0.54, 0.90, cos(s_ang) * 0.54),
+			Vector3(1.22, s_ang, 0.0)
+		)
+
+	# Translucent glossy crystal glass tank & bubbling cauldron core
+	var dome: MeshInstance3D = MatLib.add_mesh(
+		body_grp,
+		MatLib.sphere(0.36, 0.64, 18, 24),
+		tank_mat,
+		Vector3(0.0, 1.12, 0.0),
+		Vector3.ZERO,
+		Vector3(1.02, 0.96, 1.02)
+	)
+	dome.name = "SlimeDome"
+	var core: MeshInstance3D = MatLib.add_mesh(
+		body_grp,
+		MatLib.sphere(0.22, 0.38, 12, 16),
+		core_mat,
+		Vector3(0.0, 1.08, 0.0),
+		Vector3.ZERO,
+		Vector3.ONE,
+		false
+	)
+	core.name = "SlimeCore"
+
+	# Brass alembic dome cap & glass rim ring
+	MatLib.add_mesh(body_grp, MatLib.torus(0.14, 0.19, 16, 8), brass_mat, Vector3(0.0, 1.40, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.sphere(0.068, -1.0, 10, 12), brass_mat, Vector3(0.0, 1.46, 0.0))
+
+	# Rising potion bubbles suspended inside the crystal cauldron
 	var bubble_specs: Array[Array] = [
-		[Vector3(-0.22, 0.30, 0.15), 0.068],
-		[Vector3(0.24, 0.48, -0.09), 0.056],
-		[Vector3(-0.14, 0.60, -0.14), 0.048],
-		[Vector3(0.18, 0.24, 0.20), 0.044],
-		[Vector3(0.04, 0.56, 0.20), 0.062],
-		[Vector3(-0.26, 0.48, -0.12), 0.036],
-		[Vector3(0.10, 0.66, -0.06), 0.034],
+		[Vector3(-0.15, 1.04, 0.11), 0.048],
+		[Vector3(0.16, 1.16, -0.08), 0.042],
+		[Vector3(-0.08, 1.26, -0.10), 0.036],
+		[Vector3(0.11, 1.00, 0.14), 0.038],
+		[Vector3(0.02, 1.24, 0.14), 0.045],
 	]
 	for spec: Array in bubble_specs:
 		MatLib.add_mesh(body_grp, MatLib.sphere(float(spec[1]), -1.0, 8, 12), bubble_mat, spec[0] as Vector3, Vector3.ZERO, Vector3.ONE, false)
 
-	# Floating crystalline ice shards suspended inside the jelly
-	MatLib.add_mesh(body_grp, MatLib.octa(0.095), shard_mat, Vector3(-0.24, 0.44, -0.02), Vector3(0.4, 0.2, 0.55), Vector3(0.65, 1.45, 0.65), false)
-	MatLib.add_mesh(body_grp, MatLib.octa(0.088), shard_mat, Vector3(0.25, 0.34, 0.06), Vector3(-0.35, 0.4, -0.45), Vector3(0.60, 1.40, 0.60), false)
-	MatLib.add_mesh(body_grp, MatLib.octa(0.075), shard_mat, Vector3(0.02, 0.64, -0.18), Vector3(0.55, 0.1, 0.25), Vector3(0.62, 1.35, 0.62), false)
+	# Rotating crystal spires carousel (`StarCore`) orbiting the crystal tank!
+	var star_core: Node3D = Node3D.new()
+	star_core.name = "StarCore"
+	star_core.position = Vector3(0.0, 1.12, 0.0)
+	body_grp.add_child(star_core)
 
-	MatLib.add_cute_eyes(body_grp, 0.44, 0.44, 0.165, 0.062, Color(1.0, 0.62, 0.76))
+	MatLib.add_star_mesh(star_core, crystal_mat, Vector3.ZERO, 0.13)
+	for ci: int in range(3):
+		var c_ang: float = float(ci) * TAU / 3.0
+		MatLib.add_mesh(
+			star_core,
+			MatLib.octa(0.105),
+			crystal_mat,
+			Vector3(cos(c_ang) * 0.42, 0.06, sin(c_ang) * 0.42),
+			Vector3(sin(c_ang) * 0.32, c_ang, -cos(c_ang) * 0.32),
+			Vector3(0.58, 1.75, 0.58),
+			false
+		)
 
-	# Wooden cork hat perched on top!
-	MatLib.add_mesh(body_grp, MatLib.cyl(0.21, 0.16, 0.22, 16), cork_mat, Vector3(0.0, 0.92, 0.0), Vector3(0.0, 0.0, 0.08))
-	MatLib.add_mesh(body_grp, MatLib.torus(0.055, 0.082, 14, 8), brass_mat, Vector3(-0.02, 1.07, 0.0), Vector3(PI * 0.5, 0.0, 0.08))
-
-	root.set_meta("slime_mat", jelly_mat)
+	root.set_meta("slime_mat", tank_mat)
 	root.set_meta("slime_core_mat", core_mat)
+	root.set_meta("slime_crystal_mat", crystal_mat)
 
 
-static func _build_critter_hedgehog(body_grp: Node3D) -> void:
-	var cream_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.95, 0.85, 0.62), {
-		"outline": true,
-		"sss_strength": 0.34,
-		"specular_strength": 0.12,
-	})
-	var cobalt_quill: ShaderMaterial = MatLib.make_toon_mat(Color(0.16, 0.34, 0.88), {
-		"outline": true,
-		"outline_width": 0.018,
-		"emission": Color(0.12, 0.28, 0.78),
-		"emission_strength": 0.36,
-		"specular_strength": 0.68,
-		"specular_shininess": 58.0,
-	})
-	var blue_quill: ShaderMaterial = MatLib.make_toon_mat(Color(0.24, 0.82, 1.0), {
-		"outline": true,
-		"outline_width": 0.018,
-		"emission": Color(0.20, 0.78, 1.0),
-		"emission_strength": 0.58,
-		"specular_strength": 0.72,
-		"specular_shininess": 60.0,
-	})
-	var gold_quill: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.86, 0.22), {
-		"outline": true,
-		"outline_width": 0.018,
-		"emission": Color(1.0, 0.78, 0.16),
-		"emission_strength": 0.56,
-		"specular_strength": 0.78,
-		"specular_shininess": 64.0,
-	})
-	var brass_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.92, 0.72, 0.24), {
-		"outline": true,
-		"outline_width": 0.014,
-		"specular_strength": 0.76,
-		"specular_shininess": 62.0,
-	})
-	var lens_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.26, 0.94, 1.0), {
-		"emission": Color(0.24, 0.92, 1.0),
-		"emission_strength": 0.92,
-		"specular_strength": 0.85,
-		"specular_shininess": 72.0,
-	})
-	var strap_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.42, 0.24, 0.14), {
-		"outline": true,
-		"outline_width": 0.012,
-	})
-	var copper_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.86, 0.48, 0.22), {
+## 4. `hedgehog` — 风车雷电塔 (Windmill Tesla Spire)
+## Tall slate-and-timber village tower with riveted copper bands, twin stacked
+## horizontal copper Tesla coils, 3 brass lightning prongs, windmill vane, and
+## a crackling floating golden plasma orb on top.
+static func _build_tower_tesla(body_grp: Node3D) -> void:
+	var slate_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.34, 0.42, 0.54), {
 		"outline": true,
 		"outline_width": 0.016,
-		"specular_strength": 0.70,
-		"specular_shininess": 56.0,
+		"sss_strength": 0.12,
+		"specular_strength": 0.30,
 	})
-	var plasma_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.55, 0.97, 1.0), {
-		"emission": Color(0.35, 0.94, 1.0),
-		"emission_strength": 1.6,
-	})
-	var dark_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.18, 0.12, 0.16), {
-		"specular_strength": 0.56,
-		"specular_shininess": 52.0,
-	})
-
-	# Round cozy body + pointed cute snout + feet
-	MatLib.add_mesh(body_grp, MatLib.sphere(0.42, 0.72, 14, 20), cream_mat, Vector3(0.0, 0.36, 0.04), Vector3.ZERO, Vector3(1.06, 0.92, 1.12))
-	MatLib.add_mesh(body_grp, MatLib.cyl(0.05, 0.16, 0.24, 14), cream_mat, Vector3(0.0, 0.34, 0.52), Vector3(PI * 0.5, 0.0, 0.0))
-	MatLib.add_mesh(body_grp, MatLib.sphere(0.055, -1.0, 10, 12), dark_mat, Vector3(0.0, 0.35, 0.64))
-	MatLib.add_cute_eyes(body_grp, 0.43, 0.45, 0.145, 0.052)
-
-	# Sleek brass aviator goggles with glowing cyan lenses resting on forehead!
-	MatLib.add_mesh(body_grp, MatLib.torus(0.34, 0.40, 20, 8), strap_mat, Vector3(0.0, 0.59, 0.08), Vector3(0.28, 0.0, 0.0), Vector3(1.02, 0.62, 1.02))
-	var sides: Array[float] = [-1.0, 1.0]
-	for side: float in sides:
-		MatLib.add_mesh(body_grp, MatLib.torus(0.068, 0.105, 16, 8), brass_mat, Vector3(side * 0.135, 0.60, 0.41), Vector3(PI * 0.5 - 0.35, -side * 0.20, 0.0))
-		MatLib.add_mesh(body_grp, MatLib.cyl(0.072, 0.072, 0.036, 14), lens_mat, Vector3(side * 0.138, 0.60, 0.42), Vector3(PI * 0.5 - 0.35, -side * 0.20, 0.0), Vector3.ONE, false)
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.075, -1.0, 10, 12), cream_mat, Vector3(side * 0.24, 0.58, 0.22), Vector3.ZERO, Vector3(0.9, 1.0, 0.5))
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.11, 0.14, 10, 12), cream_mat, Vector3(side * 0.24, 0.09, 0.20), Vector3.ZERO, Vector3(1.0, 0.7, 1.25))
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.11, 0.14, 10, 12), cream_mat, Vector3(side * 0.24, 0.09, -0.20), Vector3.ZERO, Vector3(1.0, 0.7, 1.25))
-	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.11, 0.030, 0.032)), brass_mat, Vector3(0.0, 0.61, 0.43))
-
-	# Layered cobalt-to-electric-gold crystal thunder quills!
-	for i: int in range(11):
-		var frac: float = float(i) / 10.0
-		var ang: float = lerpf(-1.25, 1.25, frac)
-		var row_z: float = -0.14 - absf(ang) * 0.10
-		# Front/inner deep cobalt crystal quill layer
-		var q_mat: ShaderMaterial = cobalt_quill if (i % 3 == 0) else (blue_quill if (i % 3 == 1) else gold_quill)
-		MatLib.add_mesh(body_grp, MatLib.cyl(0.012, 0.090, 0.46, 6), q_mat, Vector3(sin(ang) * 0.44, 0.52 + cos(ang) * 0.18, row_z), Vector3(-0.62, 0.0, -ang * 0.85))
-		# Rear/outer electric-cyan & golden crystal thunder crest
-		if i % 2 == 1:
-			var q2_mat: ShaderMaterial = gold_quill if (i % 4 == 1) else blue_quill
-			MatLib.add_mesh(body_grp, MatLib.cyl(0.012, 0.080, 0.42, 6), q2_mat, Vector3(sin(ang) * 0.34, 0.64, -0.34), Vector3(-0.98, 0.0, -ang * 0.65))
-		elif i >= 2 and i <= 8:
-			MatLib.add_mesh(body_grp, MatLib.cyl(0.010, 0.068, 0.36, 6), cobalt_quill, Vector3(sin(ang) * 0.38, 0.42, -0.36), Vector3(-1.18, 0.0, -ang * 0.72))
-
-	# Copper Tesla coil ring + plasma orb on back crown
-	MatLib.add_mesh(body_grp, MatLib.cyl(0.06, 0.08, 0.28, 12), copper_mat, Vector3(0.0, 0.78, -0.08))
-	MatLib.add_mesh(body_grp, MatLib.torus(0.16, 0.23, 18, 8), copper_mat, Vector3(0.0, 0.84, -0.08))
-	MatLib.add_mesh(body_grp, MatLib.torus(0.12, 0.18, 16, 8), copper_mat, Vector3(0.0, 0.74, -0.08))
-	var orb: MeshInstance3D = MatLib.add_mesh(body_grp, MatLib.sphere(0.115, -1.0, 12, 16), plasma_mat, Vector3(0.0, 0.96, -0.08), Vector3.ZERO, Vector3.ONE, false)
-	orb.name = "TeslaOrb"
-
-
-static func _build_critter_greedfrog(body_grp: Node3D) -> void:
-	var jade_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.14, 0.62, 0.44), {
+	var slate_dark_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.24, 0.30, 0.40), {
 		"outline": true,
-		"sss_strength": 0.26,
+		"outline_width": 0.015,
 		"specular_strength": 0.32,
 	})
-	var belly_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.96, 0.90, 0.64), {
+	var oak_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.58, 0.36, 0.18), {
+		"outline": true,
+		"outline_width": 0.015,
+		"sss_strength": 0.20,
+		"specular_strength": 0.34,
+	})
+	var copper_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.86, 0.46, 0.20), {
+		"outline": true,
+		"outline_width": 0.015,
+		"specular_strength": 0.80,
+		"specular_shininess": 64.0,
+	})
+	var brass_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.96, 0.78, 0.24), {
+		"outline": true,
+		"outline_width": 0.013,
+		"specular_strength": 0.84,
+		"specular_shininess": 68.0,
+	})
+	var ceramic_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.94, 0.92, 0.88), {
+		"outline": true,
+		"outline_width": 0.013,
+		"specular_strength": 0.66,
+		"specular_shininess": 58.0,
+	})
+	var plasma_gold_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.90, 0.26), {
+		"emission": Color(1.0, 0.82, 0.16),
+		"emission_strength": 1.85,
+		"specular_strength": 0.88,
+		"specular_shininess": 72.0,
+	})
+	var spark_arc_mat: StandardMaterial3D = MatLib.make_alpha_mat(
+		Color(1.0, 0.92, 0.38, 0.85),
+		Color(1.0, 0.84, 0.20),
+		1.65,
+		true,
+		true
+	)
+
+	# Octagonal slate-stone plinth + tall tapered slate-and-timber village tower shaft
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.46, 0.54, 0.16, 8), slate_dark_mat, Vector3(0.0, 0.10, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.28, 0.42, 0.68, 8), slate_mat, Vector3(0.0, 0.50, 0.0))
+
+	# 4 oak timber framing ribs hugging the tapered spire
+	for ti: int in range(4):
+		var t_ang: float = float(ti) * PI * 0.5 + PI * 0.25
+		MatLib.add_mesh(
+			body_grp,
+			MatLib.box(Vector3(0.075, 0.70, 0.075)),
+			oak_mat,
+			Vector3(sin(t_ang) * 0.35, 0.50, cos(t_ang) * 0.35),
+			Vector3(-0.19, t_ang, 0.0)
+		)
+
+	# Twin riveted hammered-copper collar bands around the tower shaft
+	var band_specs: Array[Array] = [
+		[0.30, 0.36, 0.42],
+		[0.64, 0.29, 0.35],
+	]
+	for bspec: Array in band_specs:
+		var by: float = float(bspec[0])
+		var br_in: float = float(bspec[1])
+		var br_out: float = float(bspec[2])
+		MatLib.add_mesh(body_grp, MatLib.torus(br_in, br_out, 20, 8), copper_mat, Vector3(0.0, by, 0.0), Vector3.ZERO, Vector3(1.0, 0.65, 1.0))
+		for ri: int in range(8):
+			var r_ang: float = float(ri) * TAU / 8.0
+			MatLib.add_mesh(
+				body_grp,
+				MatLib.sphere(0.024, -1.0, 8, 10),
+				brass_mat,
+				Vector3(cos(r_ang) * br_out, by, sin(r_ang) * br_out),
+				Vector3.ZERO,
+				Vector3.ONE,
+				false
+			)
+
+	# Village craft windmill rotor mounted on the front (+Z) timber dormer hub!
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.06, 0.07, 0.14, 10), oak_mat, Vector3(0.0, 0.52, 0.37), Vector3(PI * 0.5, 0.0, 0.0))
+	var wind_vane: Node3D = Node3D.new()
+	wind_vane.name = "WindVane"
+	wind_vane.position = Vector3(0.0, 0.52, 0.45)
+	body_grp.add_child(wind_vane)
+	MatLib.add_mesh(wind_vane, MatLib.sphere(0.055, -1.0, 10, 12), brass_mat, Vector3.ZERO)
+	for bi: int in range(4):
+		var b_ang: float = float(bi) * PI * 0.5
+		var bx: float = cos(b_ang) * 0.18
+		var by_v: float = sin(b_ang) * 0.18
+		MatLib.add_mesh(wind_vane, MatLib.box(Vector3(0.28, 0.032, 0.024)), oak_mat, Vector3(bx, by_v, 0.0), Vector3(0.0, 0.0, b_ang))
+		MatLib.add_mesh(wind_vane, MatLib.box(Vector3(0.20, 0.088, 0.014)), ceramic_mat, Vector3(cos(b_ang) * 0.21, sin(b_ang) * 0.21, 0.012), Vector3(0.18, 0.0, b_ang))
+
+	# Flared slate-and-copper insulator platform + central Tesla coil pillar
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.40, 0.30, 0.10, 12), slate_dark_mat, Vector3(0.0, 0.85, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.082, 0.105, 0.50, 14), ceramic_mat, Vector3(0.0, 1.12, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.torus(0.08, 0.125, 16, 8), copper_mat, Vector3(0.0, 1.06, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.torus(0.075, 0.115, 16, 8), copper_mat, Vector3(0.0, 1.24, 0.0))
+
+	# Twin stacked horizontal copper Tesla coils wrapped around central pillar
+	MatLib.add_mesh(body_grp, MatLib.torus(0.22, 0.32, 24, 10), copper_mat, Vector3(0.0, 0.98, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.torus(0.16, 0.25, 24, 10), copper_mat, Vector3(0.0, 1.17, 0.0))
+	for si: int in range(4):
+		var s_ang: float = float(si) * PI * 0.5
+		MatLib.add_mesh(
+			body_grp,
+			MatLib.cyl(0.024, 0.024, 0.22, 8),
+			brass_mat,
+			Vector3(sin(s_ang) * 0.16, 0.98, cos(s_ang) * 0.16),
+			Vector3(PI * 0.5, s_ang, 0.0)
+		)
+
+	# 3 gleaming brass lightning prongs curving around the floating plasma orb
+	for pi: int in range(3):
+		var p_ang: float = float(pi) * TAU / 3.0 + PI / 6.0
+		MatLib.add_mesh(
+			body_grp,
+			MatLib.cyl(0.022, 0.036, 0.28, 10),
+			brass_mat,
+			Vector3(sin(p_ang) * 0.205, 1.32, cos(p_ang) * 0.205),
+			Vector3(-0.18, p_ang, 0.0)
+		)
+		MatLib.add_mesh(
+			body_grp,
+			MatLib.sphere(0.044, -1.0, 10, 12),
+			brass_mat,
+			Vector3(sin(p_ang) * 0.18, 1.46, cos(p_ang) * 0.18)
+		)
+
+	# Crackling glowing golden plasma orb floating between the 3 brass prongs!
+	var orb: MeshInstance3D = MatLib.add_mesh(
+		body_grp,
+		MatLib.sphere(0.14, -1.0, 14, 18),
+		plasma_gold_mat,
+		Vector3(0.0, 1.40, 0.0),
+		Vector3.ZERO,
+		Vector3.ONE,
+		false
+	)
+	orb.name = "TeslaOrb"
+
+	var sparks: Node3D = Node3D.new()
+	sparks.name = "SparkRings"
+	sparks.position = Vector3(0.0, 1.40, 0.0)
+	MatLib.add_mesh(sparks, MatLib.torus(0.19, 0.22, 18, 6), spark_arc_mat, Vector3.ZERO, Vector3(0.55, 0.0, 0.25), Vector3.ONE, false)
+	MatLib.add_mesh(sparks, MatLib.torus(0.18, 0.21, 18, 6), spark_arc_mat, Vector3.ZERO, Vector3(-0.48, 0.4, -0.52), Vector3.ONE, false)
+	body_grp.add_child(sparks)
+
+
+## 5. `greedfrog` — 聚宝金炮塔 (Royal Coin Vault Cannon)
+## Ornate crimson-and-gold stone treasury fortress with embossed vault-door
+## relief, overflowing gold coin stacks around the plinth, and a rotating
+## polished-gold royal vault cannon with ruby-velvet trim & embossed coin muzzle.
+static func _build_tower_vault_cannon(body_grp: Node3D) -> void:
+	var crimson_stone_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.68, 0.14, 0.22), {
 		"outline": true,
 		"outline_width": 0.016,
-		"sss_strength": 0.32,
-		"specular_strength": 0.14,
+		"sss_strength": 0.22,
+		"specular_strength": 0.26,
+	})
+	var ivory_marble_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.95, 0.90, 0.80), {
+		"outline": true,
+		"outline_width": 0.015,
+		"specular_strength": 0.34,
 	})
 	var gold_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.84, 0.20), {
 		"outline": true,
-		"outline_width": 0.018,
-		"emission": Color(1.0, 0.76, 0.14),
-		"emission_strength": 0.38,
-		"specular_strength": 0.78,
-		"specular_shininess": 64.0,
-	})
-	var velvet_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.84, 0.12, 0.24), {
-		"outline": true,
 		"outline_width": 0.016,
+		"emission": Color(1.0, 0.76, 0.14),
+		"emission_strength": 0.32,
+		"specular_strength": 0.86,
+		"specular_shininess": 70.0,
+	})
+	var velvet_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.84, 0.10, 0.24), {
+		"outline": true,
+		"outline_width": 0.014,
 		"sss_strength": 0.34,
-		"specular_strength": 0.14,
+		"specular_strength": 0.18,
 	})
-	var ruby_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.98, 0.18, 0.34), {
+	var steel_dark_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.18, 0.16, 0.24), {
+		"outline": true,
+		"outline_width": 0.014,
+		"specular_strength": 0.62,
+		"specular_shininess": 56.0,
+	})
+	var ruby_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.18, 0.34), {
 		"emission": Color(1.0, 0.20, 0.36),
-		"emission_strength": 0.85,
-		"specular_strength": 0.82,
+		"emission_strength": 0.96,
+		"specular_strength": 0.86,
+		"specular_shininess": 70.0,
+	})
+	var gem_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.22, 0.95, 0.56), {
+		"emission": Color(0.18, 0.90, 0.50),
+		"emission_strength": 0.86,
+		"specular_strength": 0.84,
 		"specular_shininess": 68.0,
 	})
-	var gem_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.24, 0.95, 0.56), {
-		"emission": Color(0.20, 0.92, 0.52),
-		"emission_strength": 0.85,
-		"specular_strength": 0.82,
-		"specular_shininess": 68.0,
-	})
-	var dark_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.14, 0.09, 0.16), {
-		"specular_strength": 0.68,
-		"specular_shininess": 60.0,
+	var bore_glow_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.88, 0.34), {
+		"emission": Color(1.0, 0.80, 0.20),
+		"emission_strength": 1.35,
 	})
 
-	# Extra-wide regal giant frog body
-	MatLib.add_mesh(body_grp, MatLib.sphere(0.54, 0.84, 14, 20), jade_mat, Vector3(0.0, 0.42, 0.0), Vector3.ZERO, Vector3(1.18, 0.92, 1.12))
-	MatLib.add_mesh(body_grp, MatLib.sphere(0.40, 0.56, 12, 18), belly_mat, Vector3(0.0, 0.32, 0.26), Vector3.ZERO, Vector3(1.05, 0.94, 0.65))
-	# Huge bulging greed cheeks
-	var sides: Array[float] = [-1.0, 1.0]
-	for side: float in sides:
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.26, -1.0, 12, 16), jade_mat, Vector3(side * 0.46, 0.44, 0.24))
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.21, 0.24, 10, 14), jade_mat, Vector3(side * 0.50, 0.15, -0.14), Vector3.ZERO, Vector3(1.0, 0.72, 1.3))
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.14, 0.18, 10, 12), jade_mat, Vector3(side * 0.34, 0.11, 0.38))
+	# Grand crimson-and-gold stone treasury fortress base
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.58, 0.65, 0.18, 8), ivory_marble_mat, Vector3(0.0, 0.11, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.torus(0.55, 0.63, 22, 8), gold_mat, Vector3(0.0, 0.19, 0.0), Vector3.ZERO, Vector3(1.0, 0.45, 1.0))
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.48, 0.54, 0.54, 8), crimson_stone_mat, Vector3(0.0, 0.46, 0.0))
 
-	# Jeweled gold medallion collar + giant square-hole gold coin on chest
-	MatLib.add_mesh(body_grp, MatLib.torus(0.40, 0.48, 22, 8), gold_mat, Vector3(0.0, 0.42, 0.12), Vector3(0.28, 0.0, 0.0), Vector3(1.12, 0.75, 1.02))
-	for ji: int in range(6):
-		var j_ang: float = lerpf(-1.05, 1.05, float(ji) / 5.0)
-		var j_mat: ShaderMaterial = ruby_mat if (ji % 2 == 0) else gem_mat
-		MatLib.add_mesh(body_grp, MatLib.octa(0.052), j_mat, Vector3(sin(j_ang) * 0.47, 0.34 + absf(j_ang) * 0.06, 0.16 + cos(j_ang) * 0.42))
-	MatLib.add_mesh(body_grp, MatLib.cyl(0.22, 0.22, 0.055, 20), gold_mat, Vector3(0.0, 0.34, 0.56), Vector3(PI * 0.5, 0.0, 0.0))
-	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.11, 0.11, 0.07)), dark_mat, Vector3(0.0, 0.34, 0.57), Vector3.ZERO, Vector3.ONE, false)
-	# Wide gold-rimmed greed mouth
-	MatLib.add_mesh(body_grp, MatLib.torus(0.18, 0.24, 18, 8), gold_mat, Vector3(0.0, 0.55, 0.55), Vector3(PI * 0.5, 0.0, 0.0), Vector3(1.25, 0.85, 1.0))
+	# 4 fluted royal gold corner pilasters topped with glowing ruby finials
+	for pi: int in range(4):
+		var p_ang: float = float(pi) * PI * 0.5 + PI * 0.25
+		var px: float = cos(p_ang) * 0.49
+		var pz: float = sin(p_ang) * 0.49
+		MatLib.add_mesh(body_grp, MatLib.cyl(0.068, 0.075, 0.56, 10), gold_mat, Vector3(px, 0.46, pz))
+		MatLib.add_mesh(body_grp, MatLib.octa(0.056), ruby_mat, Vector3(px, 0.78, pz), Vector3.ZERO, Vector3.ONE, false)
 
-	# Smug gleaming golden eyes
-	for side: float in sides:
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.16, -1.0, 12, 16), jade_mat, Vector3(side * 0.26, 0.84, 0.16))
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.115, -1.0, 10, 14), gold_mat, Vector3(side * 0.26, 0.84, 0.26))
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.055, -1.0, 8, 10), dark_mat, Vector3(side * 0.26, 0.84, 0.35), Vector3.ZERO, Vector3.ONE, false)
+	# Embossed circular royal vault-door relief on front (+Z) face!
+	var vault_door: Node3D = Node3D.new()
+	vault_door.position = Vector3(0.0, 0.44, 0.49)
+	body_grp.add_child(vault_door)
+	MatLib.add_mesh(vault_door, MatLib.cyl(0.22, 0.22, 0.06, 20), steel_dark_mat, Vector3.ZERO, Vector3(PI * 0.5, 0.0, 0.0))
+	MatLib.add_mesh(vault_door, MatLib.torus(0.18, 0.24, 20, 8), gold_mat, Vector3(0.0, 0.0, 0.025), Vector3(PI * 0.5, 0.0, 0.0))
+	# Spoked golden vault locking wheel + ruby boss
+	MatLib.add_mesh(vault_door, MatLib.torus(0.095, 0.125, 16, 6), gold_mat, Vector3(0.0, 0.0, 0.065), Vector3(PI * 0.5, 0.0, 0.0))
+	MatLib.add_mesh(vault_door, MatLib.box(Vector3(0.21, 0.028, 0.024)), gold_mat, Vector3(0.0, 0.0, 0.065))
+	MatLib.add_mesh(vault_door, MatLib.box(Vector3(0.028, 0.21, 0.024)), gold_mat, Vector3(0.0, 0.0, 0.065))
+	MatLib.add_mesh(vault_door, MatLib.sphere(0.044, -1.0, 8, 10), ruby_mat, Vector3(0.0, 0.0, 0.082), Vector3.ZERO, Vector3.ONE, false)
+	# Heavy gold vault door hinges on the left edge
+	MatLib.add_mesh(vault_door, MatLib.box(Vector3(0.075, 0.045, 0.06)), gold_mat, Vector3(-0.22, 0.10, 0.02))
+	MatLib.add_mesh(vault_door, MatLib.box(Vector3(0.075, 0.045, 0.06)), gold_mat, Vector3(-0.22, -0.10, 0.02))
 
-	# Ornate ruby velvet fez with gold band, emerald crest & draping gold tassel!
-	var fez: Node3D = Node3D.new()
-	fez.position = Vector3(0.0, 0.90, 0.04)
-	fez.rotation = Vector3(-0.08, 0.0, -0.06)
-	MatLib.add_mesh(fez, MatLib.torus(0.17, 0.23, 18, 8), gold_mat, Vector3.ZERO)
-	MatLib.add_mesh(fez, MatLib.cyl(0.16, 0.22, 0.26, 18), velvet_mat, Vector3(0.0, 0.14, 0.0))
-	MatLib.add_mesh(fez, MatLib.torus(0.14, 0.17, 16, 6), gold_mat, Vector3(0.0, 0.26, 0.0))
-	MatLib.add_mesh(fez, MatLib.octa(0.088), gem_mat, Vector3(0.0, 0.12, 0.215))
-	# Gold tassel draping over side of fez
-	MatLib.add_mesh(fez, MatLib.sphere(0.042, -1.0, 8, 10), gold_mat, Vector3(0.0, 0.28, 0.0))
-	MatLib.add_mesh(fez, MatLib.cyl(0.014, 0.014, 0.18, 8), gold_mat, Vector3(0.10, 0.25, 0.0), Vector3(0.0, 0.0, -1.25))
-	MatLib.add_mesh(fez, MatLib.cyl(0.014, 0.042, 0.18, 8), gold_mat, Vector3(0.21, 0.14, 0.02), Vector3(0.0, 0.0, -0.18))
-	body_grp.add_child(fez)
-
-	# Sparkling stacked gold coins around base!
+	# Overflowing gleaming stacked gold coins around the treasury plinth!
 	var coin_stacks: Array[Array] = [
-		[Vector3(-0.48, 0.09, 0.36), 4],
-		[Vector3(0.50, 0.09, 0.32), 3],
-		[Vector3(-0.18, 0.09, 0.56), 2],
+		[Vector3(-0.46, 0.08, 0.38), 5],
+		[Vector3(0.48, 0.08, 0.34), 4],
+		[Vector3(-0.24, 0.08, 0.56), 3],
+		[Vector3(0.26, 0.08, 0.54), 2],
 	]
 	for stack: Array in coin_stacks:
 		var base_pos: Vector3 = stack[0] as Vector3
 		var count: int = int(stack[1])
 		for ci: int in range(count):
-			var jx: float = (float(ci % 2) - 0.5) * 0.018
-			MatLib.add_mesh(body_grp, MatLib.cyl(0.095, 0.095, 0.026, 14), gold_mat, Vector3(base_pos.x + jx, base_pos.y + float(ci) * 0.028, base_pos.z))
+			var jx: float = (float(ci % 2) - 0.5) * 0.016
+			MatLib.add_mesh(
+				body_grp,
+				MatLib.cyl(0.092, 0.092, 0.028, 14),
+				gold_mat,
+				Vector3(base_pos.x + jx, base_pos.y + float(ci) * 0.030, base_pos.z)
+			)
 
-	# Twin brass lifting handles (双人抬杠!)
-	_add_lifting_handles(body_grp, 0.62, 0.44)
+	# Ornate gold balustrade + ruby-velvet upper skirt collar
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.55, 0.50, 0.10, 12), gold_mat, Vector3(0.0, 0.75, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.torus(0.38, 0.48, 22, 8), velvet_mat, Vector3(0.0, 0.81, 0.0), Vector3.ZERO, Vector3(1.0, 0.55, 1.0))
 
+	# Twin heavy royal brass-and-oak co-op lifting handles
+	_add_lifting_handles(body_grp, 0.58, 0.44)
 
-static func _build_critter_turtle(root: Node3D, body_grp: Node3D) -> void:
-	var shell_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.46, 0.52, 0.48), {
-		"outline": true,
-		"sss_strength": 0.16,
-		"specular_strength": 0.28,
-	})
-	var plate_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.58, 0.64, 0.58), {
-		"outline": true,
-		"outline_width": 0.015,
-		"sss_strength": 0.18,
-		"specular_strength": 0.32,
-	})
-	var moss_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.30, 0.78, 0.32), {
-		"outline": true,
-		"outline_width": 0.014,
-		"sss_strength": 0.34,
-		"specular_strength": 0.12,
-	})
-	var skin_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.42, 0.68, 0.44), {
-		"outline": true,
-		"sss_strength": 0.32,
-		"specular_strength": 0.14,
-	})
-	var gold_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.84, 0.22), {
-		"outline": true,
-		"outline_width": 0.016,
-		"emission": Color(1.0, 0.78, 0.16),
-		"emission_strength": 0.36,
-		"specular_strength": 0.78,
-		"specular_shininess": 64.0,
-	})
-	var rune_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.88, 0.30), {
-		"emission": Color(1.0, 0.80, 0.20),
-		"emission_strength": 0.95,
-		"specular_strength": 0.72,
-		"specular_shininess": 58.0,
-	})
-	var brass_yoke_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.88, 0.68, 0.22), {
-		"outline": true,
-		"outline_width": 0.015,
-		"specular_strength": 0.74,
-		"specular_shininess": 60.0,
-	})
-	var lid_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.14, 0.10, 0.16))
+	# Rotating TurretHead — polished-gold royal vault cannon with ruby-velvet trim & coin muzzle!
+	var turret_head: Node3D = Node3D.new()
+	turret_head.name = "TurretHead"
+	turret_head.position = Vector3(0.0, 0.82, 0.0)
+	turret_head.set_meta("base_y", 0.82)
+	body_grp.add_child(turret_head)
 
-	# Multi-tiered carved hex-stone dome shell + bevel rim
-	MatLib.add_mesh(body_grp, MatLib.cyl(0.60, 0.66, 0.24, 6), shell_mat, Vector3(0.0, 0.24, 0.0))
-	MatLib.add_mesh(body_grp, MatLib.cyl(0.48, 0.59, 0.24, 6), plate_mat, Vector3(0.0, 0.46, 0.0))
-	MatLib.add_mesh(body_grp, MatLib.cyl(0.34, 0.46, 0.18, 6), shell_mat, Vector3(0.0, 0.65, 0.0))
-	MatLib.add_mesh(body_grp, MatLib.cyl(0.24, 0.32, 0.08, 6), plate_mat, Vector3(0.0, 0.76, 0.0))
-	# Golden rune accents carved around all 6 faces of the hexagonal shell rim!
-	for ri: int in range(6):
-		var r_ang: float = float(ri) * TAU / 6.0 + PI / 6.0
+	# Royal gold carriage draped with plush ruby-velvet side panels & gold wheels
+	MatLib.add_mesh(turret_head, MatLib.box(Vector3(0.48, 0.12, 0.46)), gold_mat, Vector3(0.0, 0.08, -0.02))
+	var sides: Array[float] = [-1.0, 1.0]
+	for side: float in sides:
+		MatLib.add_mesh(turret_head, MatLib.box(Vector3(0.08, 0.25, 0.38)), velvet_mat, Vector3(side * 0.24, 0.22, -0.04))
+		MatLib.add_mesh(turret_head, MatLib.box(Vector3(0.095, 0.045, 0.40)), gold_mat, Vector3(side * 0.24, 0.34, -0.04))
+		MatLib.add_mesh(turret_head, MatLib.torus(0.09, 0.15, 16, 8), gold_mat, Vector3(side * 0.32, 0.16, 0.06), Vector3(0.0, 0.0, PI * 0.5))
+		MatLib.add_mesh(turret_head, MatLib.sphere(0.056, -1.0, 10, 12), ruby_mat, Vector3(side * 0.33, 0.16, 0.06), Vector3.ZERO, Vector3.ONE, false)
+
+	# Gleaming polished-gold royal vault cannon barrel facing +Z (~18 deg pitch)
+	var barrel: Node3D = Node3D.new()
+	barrel.position = Vector3(0.0, 0.32, 0.02)
+	barrel.rotation = Vector3(-0.30, 0.0, 0.0)
+	turret_head.add_child(barrel)
+
+	MatLib.add_mesh(barrel, MatLib.cyl(0.22, 0.26, 0.56, 20), gold_mat, Vector3(0.0, 0.0, 0.14), Vector3(PI * 0.5, 0.0, 0.0))
+	MatLib.add_mesh(barrel, MatLib.sphere(0.25, -1.0, 14, 18), gold_mat, Vector3(0.0, 0.0, -0.14))
+	# Ruby-velvet & jeweled royal breech collar + crown orb finial
+	MatLib.add_mesh(barrel, MatLib.torus(0.23, 0.28, 20, 8), velvet_mat, Vector3(0.0, 0.0, -0.04), Vector3(PI * 0.5, 0.0, 0.0))
+	for gi: int in range(6):
+		var g_ang: float = float(gi) * TAU / 6.0
+		var g_mat: ShaderMaterial = ruby_mat if (gi % 2 == 0) else gem_mat
 		MatLib.add_mesh(
-			body_grp,
-			MatLib.box(Vector3(0.16, 0.072, 0.045)),
-			rune_mat,
-			Vector3(sin(r_ang) * 0.56, 0.28, cos(r_ang) * 0.56),
-			Vector3(0.0, r_ang, 0.0),
+			barrel,
+			MatLib.octa(0.046),
+			g_mat,
+			Vector3(cos(g_ang) * 0.275, sin(g_ang) * 0.275, -0.04),
+			Vector3.ZERO,
 			Vector3.ONE,
 			false
 		)
-	# Lush mossy emerald tufts around shell tiers
-	var moss_positions: Array[Vector3] = [
-		Vector3(-0.34, 0.54, 0.26),
-		Vector3(0.36, 0.46, -0.24),
-		Vector3(-0.22, 0.68, -0.26),
-		Vector3(0.24, 0.66, 0.22),
-		Vector3(-0.44, 0.36, -0.18),
-		Vector3(0.42, 0.36, 0.24),
-	]
-	for mp: Vector3 in moss_positions:
-		MatLib.add_mesh(body_grp, MatLib.sphere(0.13, 0.09, 10, 12), moss_mat, mp, Vector3.ZERO, Vector3(1.25, 0.65, 1.1))
+	MatLib.add_mesh(barrel, MatLib.sphere(0.092, -1.0, 10, 12), gold_mat, Vector3(0.0, 0.0, -0.40))
+	MatLib.add_mesh(barrel, MatLib.octa(0.064), ruby_mat, Vector3(0.0, 0.0, -0.49), Vector3.ZERO, Vector3.ONE, false)
 
-	# Sturdy turtle legs
+	# Embossed coin-medallion barrel muzzle + square-hole gold coin crest on top!
+	MatLib.add_mesh(barrel, MatLib.torus(0.19, 0.285, 22, 10), gold_mat, Vector3(0.0, 0.0, 0.43), Vector3(PI * 0.5, 0.0, 0.0))
+	MatLib.add_mesh(barrel, MatLib.cyl(0.18, 0.18, 0.05, 16), steel_dark_mat, Vector3(0.0, 0.0, 0.39), Vector3(PI * 0.5, 0.0, 0.0), Vector3.ONE, false)
+	MatLib.add_mesh(barrel, MatLib.sphere(0.135, -1.0, 10, 14), bore_glow_mat, Vector3(0.0, 0.0, 0.39), Vector3.ZERO, Vector3(1.0, 1.0, 0.55), false)
+	# Embossed ancient gold coin medallion crest mounted atop the muzzle collar
+	MatLib.add_mesh(barrel, MatLib.cyl(0.125, 0.125, 0.036, 18), gold_mat, Vector3(0.0, 0.31, 0.36), Vector3(PI * 0.5, 0.0, 0.0))
+	MatLib.add_mesh(barrel, MatLib.box(Vector3(0.068, 0.068, 0.048)), steel_dark_mat, Vector3(0.0, 0.31, 0.36), Vector3.ZERO, Vector3.ONE, false)
+
+
+## 6. `turtle` — 橡木哨所 (Oak Palisade Barricade)
+## Fortified timber-and-stone village road checkpoint: stout sharpened oak
+## palisade logs bound with forged iron straps, carved stone corner bollards,
+## tiny crimson roof canopy, and swinging gleaming brass alarm bell (`bell_cup`
+## meta preserved).
+static func _build_tower_palisade(root: Node3D, body_grp: Node3D) -> void:
+	var oak_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.56, 0.34, 0.16), {
+		"outline": true,
+		"outline_width": 0.016,
+		"sss_strength": 0.20,
+		"specular_strength": 0.32,
+	})
+	var oak_tip_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.78, 0.58, 0.34), {
+		"outline": true,
+		"outline_width": 0.014,
+		"sss_strength": 0.24,
+		"specular_strength": 0.28,
+	})
+	var stone_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.76, 0.72, 0.66), {
+		"outline": true,
+		"outline_width": 0.016,
+		"specular_strength": 0.24,
+	})
+	var iron_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.22, 0.23, 0.28), {
+		"outline": true,
+		"outline_width": 0.014,
+		"specular_strength": 0.72,
+		"specular_shininess": 58.0,
+	})
+	var crimson_roof_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.84, 0.18, 0.22), {
+		"outline": true,
+		"outline_width": 0.015,
+		"sss_strength": 0.22,
+		"specular_strength": 0.48,
+		"specular_shininess": 50.0,
+	})
+	var gold_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.84, 0.22), {
+		"outline": true,
+		"outline_width": 0.015,
+		"emission": Color(1.0, 0.78, 0.16),
+		"emission_strength": 0.36,
+		"specular_strength": 0.84,
+		"specular_shininess": 68.0,
+	})
+	var brass_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.90, 0.70, 0.22), {
+		"outline": true,
+		"outline_width": 0.014,
+		"specular_strength": 0.78,
+		"specular_shininess": 62.0,
+	})
+
+	# Low cobbled road sleeper plinth tying the barricade together
+	MatLib.add_mesh(body_grp, MatLib.box(Vector3(1.30, 0.12, 0.56)), stone_mat, Vector3(0.0, 0.06, 0.0))
+
+	# Carved stone corner bollards anchoring the left & right flanks
 	var sides: Array[float] = [-1.0, 1.0]
-	for sx: float in sides:
-		for sz: float in sides:
-			MatLib.add_mesh(body_grp, MatLib.cyl(0.11, 0.13, 0.22, 12), skin_mat, Vector3(sx * 0.42, 0.11, sz * 0.34))
-
-	# Sleepy head poking out +Z
-	MatLib.add_mesh(body_grp, MatLib.sphere(0.21, 0.36, 12, 16), skin_mat, Vector3(0.0, 0.30, 0.64), Vector3.ZERO, Vector3(1.0, 0.92, 1.15))
 	for side: float in sides:
-		MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.08, 0.022, 0.025)), lid_mat, Vector3(side * 0.10, 0.34, 0.82), Vector3(0.0, side * 0.2, 0.0), Vector3.ONE, false)
+		var bx: float = side * 0.58
+		MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.24, 0.58, 0.34)), stone_mat, Vector3(bx, 0.34, 0.0))
+		MatLib.add_mesh(body_grp, MatLib.cyl(0.04, 0.19, 0.14, 4), stone_mat, Vector3(bx, 0.69, 0.0), Vector3(0.0, PI * 0.25, 0.0))
+		MatLib.add_mesh(body_grp, MatLib.torus(0.045, 0.072, 12, 6), iron_mat, Vector3(bx, 0.42, 0.18), Vector3(PI * 0.5, 0.0, 0.0))
 
-	# Shell-top golden alarm bell on gleaming brass yoke with decorative finials!
+	# Row of 7 stout sharpened oak palisade logs standing shoulder-to-shoulder
+	var log_heights: Array[float] = [0.64, 0.72, 0.78, 0.82, 0.78, 0.72, 0.64]
+	for li: int in range(7):
+		var lx: float = lerpf(-0.42, 0.42, float(li) / 6.0)
+		var lh: float = log_heights[li]
+		var lz: float = -0.02 if (li % 2 == 0) else 0.02
+		MatLib.add_mesh(body_grp, MatLib.cyl(0.072, 0.078, lh, 10), oak_mat, Vector3(lx, lh * 0.5 + 0.06, lz))
+		# Conical sharpened timber palisade point
+		MatLib.add_mesh(body_grp, MatLib.cyl(0.010, 0.072, 0.16, 10), oak_tip_mat, Vector3(lx, lh + 0.14, lz))
+		# Brass bolt-heads along the front iron straps
+		MatLib.add_mesh(body_grp, MatLib.sphere(0.022, -1.0, 6, 8), brass_mat, Vector3(lx, 0.28, 0.125), Vector3.ZERO, Vector3.ONE, false)
+		MatLib.add_mesh(body_grp, MatLib.sphere(0.022, -1.0, 6, 8), brass_mat, Vector3(lx, 0.56, 0.125), Vector3.ZERO, Vector3.ONE, false)
+
+	# Twin horizontal forged iron binding straps (front & rear) + diagonal rear braces
+	var strap_ys: Array[float] = [0.28, 0.56]
+	for sy: float in strap_ys:
+		MatLib.add_mesh(body_grp, MatLib.box(Vector3(1.06, 0.062, 0.045)), iron_mat, Vector3(0.0, sy, 0.105))
+		MatLib.add_mesh(body_grp, MatLib.box(Vector3(1.06, 0.062, 0.045)), iron_mat, Vector3(0.0, sy, -0.105))
+	for side: float in sides:
+		MatLib.add_mesh(body_grp, MatLib.cyl(0.042, 0.048, 0.54, 8), oak_mat, Vector3(side * 0.28, 0.26, -0.22), Vector3(-0.68, 0.0, 0.0))
+
+	# Miniature crimson-and-gold village guard crest shield mounted on front center
+	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.24, 0.28, 0.055)), gold_mat, Vector3(0.0, 0.42, 0.145))
+	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.18, 0.22, 0.062)), crimson_roof_mat, Vector3(0.0, 0.42, 0.155))
+	MatLib.add_star_mesh(body_grp, gold_mat, Vector3(0.0, 0.42, 0.195), 0.055)
+
+	# Tiny crimson-tiled village sentry roof canopy supported by twin oak posts
+	for side: float in sides:
+		MatLib.add_mesh(body_grp, MatLib.cyl(0.044, 0.052, 0.62, 10), oak_mat, Vector3(side * 0.34, 0.94, 0.0))
+	# Pitched miniature double-slope crimson shingle roof canopy + oak ridge beam
+	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.86, 0.055, 0.34)), crimson_roof_mat, Vector3(0.0, 1.30, 0.12), Vector3(0.46, 0.0, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.86, 0.055, 0.34)), crimson_roof_mat, Vector3(0.0, 1.30, -0.12), Vector3(-0.46, 0.0, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.cyl(0.042, 0.042, 0.92, 10), brass_mat, Vector3(0.0, 1.38, 0.0), Vector3(0.0, 0.0, PI * 0.5))
+	MatLib.add_mesh(body_grp, MatLib.sphere(0.052, -1.0, 8, 10), gold_mat, Vector3(-0.46, 1.38, 0.0))
+	MatLib.add_mesh(body_grp, MatLib.sphere(0.052, -1.0, 8, 10), gold_mat, Vector3(0.46, 1.38, 0.0))
+
+	# Swinging gleaming brass alarm bell suspended inside the sentry roof canopy (`bell_cup` meta preserved!)
 	var bell: Node3D = Node3D.new()
 	bell.name = "AlarmBell"
-	bell.position = Vector3(0.0, 0.80, 0.0)
-	MatLib.add_mesh(bell, MatLib.cyl(0.036, 0.044, 0.36, 12), brass_yoke_mat, Vector3(-0.22, 0.17, 0.0))
-	MatLib.add_mesh(bell, MatLib.cyl(0.036, 0.044, 0.36, 12), brass_yoke_mat, Vector3(0.22, 0.17, 0.0))
-	MatLib.add_mesh(bell, MatLib.cyl(0.036, 0.036, 0.56, 12), brass_yoke_mat, Vector3(0.0, 0.35, 0.0), Vector3(0.0, 0.0, PI * 0.5))
-	MatLib.add_mesh(bell, MatLib.sphere(0.056, -1.0, 10, 12), gold_mat, Vector3(-0.26, 0.35, 0.0))
-	MatLib.add_mesh(bell, MatLib.sphere(0.056, -1.0, 10, 12), gold_mat, Vector3(0.26, 0.35, 0.0))
-	MatLib.add_mesh(bell, MatLib.sphere(0.048, -1.0, 10, 12), gold_mat, Vector3(0.0, 0.40, 0.0))
+	bell.position = Vector3(0.0, 0.90, 0.0)
+	MatLib.add_mesh(bell, MatLib.cyl(0.028, 0.028, 0.66, 10), brass_mat, Vector3(0.0, 0.32, 0.0), Vector3(0.0, 0.0, PI * 0.5))
+	MatLib.add_mesh(bell, MatLib.sphere(0.048, -1.0, 10, 12), gold_mat, Vector3(0.0, 0.35, 0.0))
 	var bell_cup: Node3D = Node3D.new()
 	bell_cup.name = "BellCup"
-	bell_cup.position = Vector3(0.0, 0.32, 0.0)
-	MatLib.add_mesh(bell_cup, MatLib.cyl(0.08, 0.18, 0.24, 16), gold_mat, Vector3(0.0, -0.14, 0.0))
-	MatLib.add_mesh(bell_cup, MatLib.torus(0.15, 0.20, 16, 8), gold_mat, Vector3(0.0, -0.25, 0.0))
-	MatLib.add_mesh(bell_cup, MatLib.sphere(0.058, -1.0, 10, 12), gold_mat, Vector3(0.0, -0.29, 0.0))
+	bell_cup.position = Vector3(0.0, 0.31, 0.0)
+	MatLib.add_mesh(bell_cup, MatLib.cyl(0.075, 0.175, 0.24, 16), gold_mat, Vector3(0.0, -0.14, 0.0))
+	MatLib.add_mesh(bell_cup, MatLib.torus(0.145, 0.195, 16, 8), gold_mat, Vector3(0.0, -0.25, 0.0))
+	MatLib.add_mesh(bell_cup, MatLib.sphere(0.056, -1.0, 10, 12), gold_mat, Vector3(0.0, -0.29, 0.0))
 	bell.add_child(bell_cup)
 	body_grp.add_child(bell)
 	root.set_meta("bell_cup", bell_cup)

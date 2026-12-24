@@ -256,6 +256,8 @@ func start_match() -> void:
 		"wave_timer": 0.0,
 		"wave_spawns": [],
 		"spawned_flags": [],
+		"wave_cleared_waiting": false,
+		"next_wave_timer": 0.0,
 		"banner_timer": 4.8,
 		"base_hp": max_hp,
 		"max_base_hp": max_hp,
@@ -361,9 +363,9 @@ func sync_3d_scene(dt: float) -> void:
 
 	if current_screen == "title":
 		_camera.position = Vector3(
-			sin(_ui_clock * 0.22) * 5.0,
-			42.0,
-			29.0 + cos(_ui_clock * 0.22) * 2.0
+			sin(_ui_clock * 0.22) * 5.5,
+			49.0,
+			34.0 + cos(_ui_clock * 0.22) * 2.0
 		)
 		_camera.look_at(Vector3(0.0, 0.0, 0.4), Vector3.UP)
 		for sh_v: Variant in _showcase_heroes:
@@ -382,8 +384,8 @@ func sync_3d_scene(dt: float) -> void:
 				"hop_arc": 0.0,
 			}, dt, _ui_clock)
 	elif current_screen == "select":
-		_camera.position = Vector3(4.5 + sin(_ui_clock * 0.25) * 1.5, 44.5, 30.0)
-		_camera.look_at(Vector3(4.2, 0.0, 0.4), Vector3.UP)
+		_camera.position = Vector3(5.2 + sin(_ui_clock * 0.25) * 1.5, 52.0, 35.0)
+		_camera.look_at(Vector3(4.8, 0.0, 0.4), Vector3.UP)
 	elif current_screen == "play" and not ctx.state.is_empty():
 		_sync_play_scene(dt)
 
@@ -687,7 +689,7 @@ func _sync_play_scene(dt: float) -> void:
 		var pz: float = float(p["z"])
 		var py: float = NavigationSystemRef.get_surface_y(st, px, pz, p)
 		p_node.position = Vector3(px, py, pz)
-		p_node.scale = Vector3.ONE * 0.96
+		p_node.scale = Vector3.ONE * 0.78
 		p["sleeping"] = float(p["sleep_timer"]) > 0.0
 		p["drowsy"] = clampf(float(p["awake_timer"]) / maxf(1.0, max_aw), 0.0, 1.0) if String(p["hero_id"]) == "koala" else 0.0
 		p["drowsy_max"] = 1.0
@@ -723,7 +725,7 @@ func _sync_play_scene(dt: float) -> void:
 		var yoff: float = (0.95 + csurf) if String(c["carried_by"]) != "" else ((1.35 + csurf) if String(c["stolen_by"]) != "" else csurf)
 		var c_node: Node3D = c["node"] as Node3D
 		c_node.position = Vector3(cx, yoff, cz)
-		c_node.scale = Vector3.ONE * 0.86
+		c_node.scale = Vector3.ONE * 0.64
 		var ucost: int = TurretSystemRef.get_upgrade_cost(st, c)
 		var show_upg: int = 0
 		if ucost > 0 and int(st["gold"]) >= ucost:
@@ -749,7 +751,9 @@ func _sync_play_scene(dt: float) -> void:
 		var ex: float = float(e["x"])
 		var ez: float = float(e["z"])
 		var ey: float = NavigationSystemRef.get_surface_y(st, ex, ez)
-		(e["node"] as Node3D).position = Vector3(ex, ey, ez)
+		var e_node: Node3D = e["node"] as Node3D
+		e_node.position = Vector3(ex, ey, ez)
+		e_node.scale = Vector3.ONE * (0.90 if bool(e["is_boss"]) else 0.78)
 		e["fx"] = float(e["dx"])
 		e["fz"] = float(e["dz"])
 		e["stun_t"] = float(e["stun_timer"])

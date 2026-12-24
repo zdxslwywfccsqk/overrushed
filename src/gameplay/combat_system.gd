@@ -40,10 +40,10 @@ const PROJECTILE_RADII: Dictionary = {
 	"kang_wave": 0.28,
 }
 
-const MAP_MIN_X: float = -24.5
-const MAP_MAX_X: float = 24.5
-const MAP_MIN_Z: float = -14.0
-const MAP_MAX_Z: float = 14.0
+const MAP_MIN_X: float = -29.5
+const MAP_MAX_X: float = 29.5
+const MAP_MIN_Z: float = -17.0
+const MAP_MAX_Z: float = 17.0
 
 
 # === PUBLIC API ===
@@ -53,6 +53,9 @@ static func start_wave(ctx: MatchContextRef, wave_idx: int) -> void:
 	var state: Dictionary = ctx.state
 	state["wave_index"] = wave_idx
 	state["wave_timer"] = 0.0
+	state["wave_cleared_waiting"] = false
+	state["next_wave_timer"] = 0.0
+	state["banner_timer"] = 4.6
 
 	var stage: Dictionary = state.get("stage", {})
 	var waves: Array = stage.get("waves", [])
@@ -231,7 +234,7 @@ static func get_stage_min_x(state: Dictionary) -> float:
 	return clampf(min_x, MAP_MIN_X, MAP_MAX_X)
 
 
-## Pushes an enemy backward along its own path vector (-dx, -dz), clamped to the 52x30 grand map.
+## Pushes an enemy backward along its own path vector (-dx, -dz), clamped to the 60x35 grand map.
 static func apply_knockback(e: Dictionary, dist: float) -> void:
 	if dist <= 0.0 or bool(e.get("fleeing", false)):
 		return
@@ -315,9 +318,15 @@ static func find_enemy_in_range(state: Dictionary, x: float, z: float, rng: floa
 	return best
 
 
-## Advances wave spawns, eucalyptus trees, enemy AI/Boss abilities, projectiles, and win/loss checks.
+## Advances wave spawns, inter-wave breathers, eucalyptus trees, enemy AI/Boss abilities, projectiles, and win/loss checks.
 static func update_combat(ctx: MatchContextRef, dt: float) -> void:
 	var state: Dictionary = ctx.state
+	if bool(state.get("wave_cleared_waiting", false)):
+		state["next_wave_timer"] = float(state.get("next_wave_timer", 0.0)) - dt
+		if float(state["next_wave_timer"]) <= 0.0:
+			state["wave_cleared_waiting"] = false
+			state["next_wave_timer"] = 0.0
+			start_wave(ctx, int(state.get("wave_index", 0)) + 1)
 	_update_wave_spawns(ctx, dt)
 	_update_trees(state, dt)
 	_update_enemies(ctx, dt)
@@ -491,7 +500,7 @@ static func _update_enemy_abilities(ctx: MatchContextRef, e: Dictionary, dt: flo
 	var kind: String = String(e.get("kind", ""))
 	var path: Array = e.get("path", [])
 	var wp_idx: int = int(e.get("wp", 1))
-	var in_arena: bool = absf(ex) <= 23.0 and absf(ez) <= 13.0
+	var in_arena: bool = absf(ex) <= 28.0 and absf(ez) <= 16.0
 
 	# Boss periodic co-op resonance shield
 	if bool(e.get("is_boss", false)) and float(e.get("coop_shield_hp", 0.0)) <= 0.0 \
@@ -580,7 +589,7 @@ static func _is_blocked_by_tree_or_turtle(ctx: MatchContextRef, e: Dictionary, f
 					c["hp"] = 0.0
 					c["grumpy"] = true
 					SoundFX.play("alert")
-					ctx.add_floater(float(c.get("x", 0.0)), float(c.get("z", 0.0)), "🐢 胖石龟罢工! 按E/J敲铃!", Color(1.0, 0.56, 0.68), 16)
+					ctx.add_floater(float(c.get("x", 0.0)), float(c.get("z", 0.0)), "🛡️ 橡木哨所受损! 按E/J敲铃修复!", Color(1.0, 0.56, 0.68), 16)
 			return true
 
 	return false
@@ -673,6 +682,8 @@ static func _check_wave_and_end_state(ctx: MatchContextRef) -> void:
 	if int(state.get("base_hp", 0)) <= 0:
 		ctx.end_game(false)
 		return
+	if bool(state.get("wave_cleared_waiting", false)):
+		return
 
 	var all_spawned: bool = true
 	var sflags: Array = state.get("spawned_flags", [])
@@ -686,18 +697,12 @@ static func _check_wave_and_end_state(ctx: MatchContextRef) -> void:
 		var stage: Dictionary = state.get("stage", {})
 		var waves: Array = stage.get("waves", [])
 		var widx: int = int(state.get("wave_index", 0))
+		var w_num: int = widx + 1
 		var w: Dictionary = waves[widx]
 		var bonus: int = int(w.get("reward_gold", 0))
 		state["gold"] = int(state.get("gold", 0)) + bonus
-		var has_boss: bool = false
-		var groups: Array = w.get("groups", [])
-		for grp_v in groups:
-			var gtype: String = String((grp_v as Dictionary).get("type", ""))
-			if bool(GameData.get_enemy(gtype).get("is_boss", false)):
-				has_boss = true
-				break
-		var wave_gems: int = 2 if (has_boss or widx >= 4) else 1
-		ctx.add_gems(wave_gems, 0.0, 0.0, "波次清剿奖励!")
+		var gem_bonus: int = 3 if w_num >= 4 else 2
+		ctx.add_gems(gem_bonus, 0.0, 0.0, "波次清剿奖励!")
 		var players: Array = state.get("players", [])
 		for pl_v in players:
 			var pl: Dictionary = pl_v
@@ -705,7 +710,14 @@ static func _check_wave_and_end_state(ctx: MatchContextRef) -> void:
 		if widx >= waves.size() - 1:
 			ctx.end_game(true)
 		else:
-			ctx.open_upgrade(bonus)
+			state["next_wave_timer"] = 4.8
+			state["wave_cleared_waiting"] = true
+			state["banner_timer"] = 4.6
+			SoundFX.play("win")
+			ctx.show_wave_banner(
+				"✨ 第 %d 波守住！+%dG +%d💎" % [w_num, bonus, gem_bonus],
+				"快去 🎰 晶钻老虎机屋 抽本局强化！下一波即将来袭..."
+			)
 
 
 static func _resolve_lane_path(stage: Dictionary, lane: String) -> Array:

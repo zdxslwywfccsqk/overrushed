@@ -272,8 +272,8 @@ static func point_in_any_rect(pt: Vector2, rects: Array, margin: float = 0.0) ->
 	return false
 
 
-# === OUTER COUNTRYSIDE BACKDROP (Continuous 52x30 KR Village) OR CHASM BED ===
-## Builds either the lush 180 x 135 rolling countryside surround for continuous KR Animal Village
+# === OUTER COUNTRYSIDE BACKDROP (Continuous 62x36 KR Village) OR CHASM BED ===
+## Builds either the lush 220 x 165 rolling countryside surround for continuous KR Animal Village
 ## stages (when chasm_zones is empty), or the deep chasm bed + animated water/lava/canyon surface.
 static func build_chasm_and_surface(
 	root: Node3D,
@@ -284,11 +284,11 @@ static func build_chasm_and_surface(
 	var biome: String = _resolve_biome(stage)
 
 	if chasms.is_empty():
-		# Continuous 52 x 30 KR Animal Village: lush 180 x 135 outer countryside backdrop at y = -0.36
+		# Continuous 62 x 36 KR Animal Village: lush 220 x 165 outer countryside backdrop at y = -0.36
 		var bg_mesh: PlaneMesh = PlaneMesh.new()
-		bg_mesh.size = Vector2(180.0, 135.0)
-		bg_mesh.subdivide_width = 16
-		bg_mesh.subdivide_depth = 12
+		bg_mesh.size = Vector2(220.0, 165.0)
+		bg_mesh.subdivide_width = 18
+		bg_mesh.subdivide_depth = 14
 
 		var bg_mat: ShaderMaterial
 		var hill_a_col: Color = Color(0.26, 0.64, 0.30)
@@ -324,18 +324,18 @@ static func build_chasm_and_surface(
 
 		_add_mesh(root, bg_mesh, bg_mat, Vector3(0.0, -0.36, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
-		# Gentle rolling distant countryside hills well outside the playable 52 x 30 village
+		# Gentle rolling distant countryside hills well outside the playable 62 x 36 village
 		var hill_mat_a: ShaderMaterial = _toon(hill_a_col, { "rim_strength": 0.08 })
 		var hill_mat_b: ShaderMaterial = _toon(hill_b_col, { "rim_strength": 0.08 })
 		var hills: Array = [
-			[Vector3(-34.0, -1.6, -24.5), Vector3(13.0, 2.4, 8.5), 0],
-			[Vector3(-12.0, -1.8, -26.5), Vector3(16.0, 2.6, 9.0), 1],
-			[Vector3(14.0, -1.7, -26.0), Vector3(15.0, 2.5, 8.8), 0],
-			[Vector3(35.0, -1.6, -23.5), Vector3(13.5, 2.5, 8.5), 1],
-			[Vector3(-38.0, -1.7, -4.0), Vector3(10.0, 2.2, 13.0), 1],
-			[Vector3(38.0, -1.7, -3.0), Vector3(10.0, 2.2, 13.0), 0],
-			[Vector3(-35.0, -1.8, 22.0), Vector3(13.0, 2.2, 8.0), 0],
-			[Vector3(35.0, -1.8, 22.0), Vector3(13.0, 2.2, 8.0), 1],
+			[Vector3(-42.0, -1.6, -30.5), Vector3(14.0, 2.5, 9.0), 0],
+			[Vector3(-14.0, -1.8, -32.5), Vector3(17.0, 2.7, 9.5), 1],
+			[Vector3(16.0, -1.7, -32.0), Vector3(16.5, 2.6, 9.2), 0],
+			[Vector3(43.0, -1.6, -29.5), Vector3(14.5, 2.5, 9.0), 1],
+			[Vector3(-46.5, -1.7, -4.0), Vector3(11.0, 2.3, 15.0), 1],
+			[Vector3(46.5, -1.7, -3.0), Vector3(11.0, 2.3, 15.0), 0],
+			[Vector3(-42.0, -1.8, 28.5), Vector3(14.0, 2.3, 8.5), 0],
+			[Vector3(42.0, -1.8, 28.5), Vector3(14.0, 2.3, 8.5), 1],
 		]
 		for h_entry_v in hills:
 			var h_entry: Array = h_entry_v
@@ -353,16 +353,16 @@ static func build_chasm_and_surface(
 	elif chasm_type == "canyon":
 		bed_col = Color(0.36, 0.15, 0.09)
 
-	# Deep chasm under-bed strictly at y = -2.2 (covers 180 x 135 1080p frustum seamlessly)
+	# Deep chasm under-bed strictly at y = -2.2 (covers 220 x 165 1080p frustum seamlessly)
 	var bed_mesh: PlaneMesh = PlaneMesh.new()
-	bed_mesh.size = Vector2(180.0, 135.0)
+	bed_mesh.size = Vector2(220.0, 165.0)
 	_add_mesh(root, bed_mesh, _toon(bed_col, { "rim_strength": 0.0 }), Vector3(0.0, -2.2, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
 	# Surface plane strictly at y = -1.55
 	var surf_mesh: PlaneMesh = PlaneMesh.new()
-	surf_mesh.size = Vector2(180.0, 135.0)
-	surf_mesh.subdivide_width = 24
-	surf_mesh.subdivide_depth = 18
+	surf_mesh.size = Vector2(220.0, 165.0)
+	surf_mesh.subdivide_width = 26
+	surf_mesh.subdivide_depth = 20
 
 	var surf_mat: Material
 	if chasm_type == "lava":
@@ -477,18 +477,18 @@ static func build_chasm_and_surface(
 	return water_mi
 
 
-# === RAISED BEVELED 3D ISLANDS / CONTINUOUS 50x29 KR VILLAGE & OUTER PERIMETER SCENERY ===
+# === RAISED BEVELED 3D ISLANDS / CONTINUOUS 60x35 KR VILLAGE & OUTER PERIMETER SCENERY ===
 static func build_islands(root: Node3D, stage: Dictionary, animated_props: Array) -> void:
 	var chasms: Array = stage.get("chasm_zones", [])
 	var islands: Array = stage.get("islands", [])
 	var biome: String = _resolve_biome(stage)
 
 	if chasms.is_empty():
-		# Continuous 52 x 30 KR Animal Village: single grand 50 x 29 ground slab + border wall
-		var min_x: float = -25.0
-		var max_x: float = 25.0
-		var min_z: float = -14.5
-		var max_z: float = 14.5
+		# Continuous 62 x 36 KR Animal Village: single grand 60 x 35 ground slab + border wall
+		var min_x: float = -30.0
+		var max_x: float = 30.0
+		var min_z: float = -17.5
+		var max_z: float = 17.5
 		for isl_v in islands:
 			var b: Array[float] = rect_bounds(isl_v)
 			min_x = minf(min_x, b[0])
@@ -554,7 +554,7 @@ static func build_islands(root: Node3D, stage: Dictionary, animated_props: Array
 			})
 			_add_mesh(root, _box(iw, 0.006, id), ice_mat, Vector3(icx, 0.004, icz), Vector3.ZERO, Vector3.ONE, false)
 
-		# Charming wooden-and-stone village border wall around the full 50 x 29 perimeter
+		# Charming wooden-and-stone village border wall around the full 60 x 35 perimeter
 		_build_village_border_wall(root, min_x, min_z, max_x, max_z, stage, biome)
 		_build_outer_scenery(root, stage, animated_props)
 		return
@@ -706,7 +706,7 @@ static func build_islands(root: Node3D, stage: Dictionary, animated_props: Array
 	_build_outer_scenery(root, stage, animated_props)
 
 
-## Builds a charming wooden-and-stone village border wall around the continuous 50 x 29 island,
+## Builds a charming wooden-and-stone village border wall around the continuous 60 x 35 island,
 ## leaving clean openings wherever roads or spawn entrances cross the perimeter.
 static func _build_village_border_wall(
 	root: Node3D,
@@ -813,8 +813,8 @@ static func _is_near_any_pt(pt: Vector2, pts: Array[Vector2], radius: float) -> 
 
 
 ## Places lush outer Animal Village cottages, rounded apple/maple/pine trees, white village fences,
-## colorful flower beds, and Stage 3 spinning windmills strictly outside the 52 x 30 village perimeter
-## (|x| >= 26.8 or |z| >= 16.0).
+## colorful flower beds, and Stage 3 spinning windmills strictly outside the 60 x 35 village border
+## (|x| >= 32.0 or |z| >= 19.2).
 static func _build_outer_scenery(root: Node3D, stage: Dictionary, animated_props: Array) -> void:
 	var prop_root: Node3D = Node3D.new()
 	prop_root.name = "OuterScenery"
@@ -841,49 +841,49 @@ static func _build_outer_scenery(root: Node3D, stage: Dictionary, animated_props
 		islet_col = COL_CANYON_MID
 	var islet_mat: ShaderMaterial = _toon(islet_col)
 
-	# Perimeter props strictly at |x| >= 26.8 or |z| >= 16.0 (framing the grand 52 x 30 KR village!)
+	# Perimeter props strictly at |x| >= 32.0 or |z| >= 19.2 (framing the grand 62 x 36 KR village!)
 	# Each entry: [x, z, kind, yaw]
 	var spots: Array = [
-		# --- North Rim (z = -17.2 .. -18.8) ---
-		[-28.4, -17.4, "tree", 0.0],
-		[-23.2, -17.8, "cottage_red", 0.16],
-		[-18.8, -17.0, "flower_bed", 0.0],
-		[-14.6, -17.6, "tree", 0.0],
-		[-9.4, -18.0, "windmill_or_cottage_teal", 0.08],
-		[-4.6, -16.8, "fence_h", 0.0],
-		[0.0, -18.0, "cottage_amber", 0.0],
-		[4.8, -16.8, "fence_h", 0.0],
-		[9.6, -18.0, "windmill_or_cottage_red", -0.08],
-		[14.8, -17.4, "tree", 0.0],
-		[19.2, -17.0, "flower_bed", 0.0],
-		[23.6, -17.8, "cottage_teal", -0.16],
-		[28.4, -17.4, "tree", 0.0],
-		# --- South Rim (z = 16.6 .. 17.8) ---
-		[-27.8, 16.8, "tree", 0.0],
-		[-21.8, 17.2, "cottage_amber", 0.18],
-		[-16.2, 16.6, "flower_bed", 0.0],
-		[-11.0, 17.0, "tree", 0.0],
-		[-5.6, 16.6, "fence_h", 0.0],
-		[0.0, 17.2, "flower_bed", 0.0],
-		[5.6, 16.6, "fence_h", 0.0],
-		[11.2, 17.0, "cottage_red", -0.14],
-		[16.8, 16.6, "flower_bed", 0.0],
-		[22.2, 17.2, "tree", 0.0],
-		[27.8, 16.8, "cottage_teal", -0.18],
-		# --- West Flank (x = -27.8 .. -29.2) ---
-		[-28.4, -11.4, "cottage_teal", 1.38],
-		[-27.6, -6.4, "tree", 0.0],
-		[-28.2, -1.6, "flower_bed", PI * 0.5],
-		[-27.6, 3.6, "fence_v", 0.0],
-		[-28.6, 8.8, "windmill_or_cottage_amber", 1.50],
-		[-27.6, 12.6, "tree", 0.0],
-		# --- East Flank (x = 27.8 .. 29.2) ---
-		[28.6, -11.4, "windmill_or_cottage_amber", -1.42],
-		[27.6, -6.2, "tree", 0.0],
-		[28.2, -1.2, "flower_bed", PI * 0.5],
-		[27.6, 4.2, "fence_v", 0.0],
-		[28.6, 9.2, "cottage_red", -1.48],
-		[27.6, 12.8, "tree", 0.0],
+		# --- North Rim (z = -19.6 .. -21.4) ---
+		[-34.2, -20.6, "tree", 0.0],
+		[-28.0, -21.2, "cottage_red", 0.16],
+		[-22.6, -20.0, "flower_bed", 0.0],
+		[-17.6, -20.8, "tree", 0.0],
+		[-11.4, -21.4, "windmill_or_cottage_teal", 0.08],
+		[-5.4, -19.6, "fence_h", 0.0],
+		[0.0, -21.4, "cottage_amber", 0.0],
+		[5.4, -19.6, "fence_h", 0.0],
+		[11.4, -21.4, "windmill_or_cottage_red", -0.08],
+		[17.6, -20.8, "tree", 0.0],
+		[22.8, -20.0, "flower_bed", 0.0],
+		[28.2, -21.2, "cottage_teal", -0.16],
+		[34.2, -20.6, "tree", 0.0],
+		# --- South Rim (z = 19.6 .. 20.8) ---
+		[-33.8, 20.2, "tree", 0.0],
+		[-26.8, 20.8, "cottage_amber", 0.18],
+		[-20.2, 19.8, "flower_bed", 0.0],
+		[-13.6, 20.4, "tree", 0.0],
+		[-6.8, 19.6, "fence_h", 0.0],
+		[0.0, 20.4, "flower_bed", 0.0],
+		[6.8, 19.6, "fence_h", 0.0],
+		[13.8, 20.6, "cottage_red", -0.14],
+		[20.4, 19.8, "flower_bed", 0.0],
+		[27.0, 20.6, "tree", 0.0],
+		[33.8, 20.2, "cottage_teal", -0.18],
+		# --- West Flank (x = -32.4 .. -33.8) ---
+		[-33.8, -14.2, "cottage_teal", 1.38],
+		[-32.8, -8.2, "tree", 0.0],
+		[-33.2, -2.0, "flower_bed", PI * 0.5],
+		[-32.4, 4.2, "fence_v", 0.0],
+		[-33.8, 10.4, "windmill_or_cottage_amber", 1.50],
+		[-32.8, 15.6, "tree", 0.0],
+		# --- East Flank (x = 32.4 .. 33.8) ---
+		[33.8, -14.2, "windmill_or_cottage_amber", -1.42],
+		[32.8, -8.0, "tree", 0.0],
+		[33.2, -1.6, "flower_bed", PI * 0.5],
+		[32.4, 4.6, "fence_v", 0.0],
+		[33.8, 10.6, "cottage_red", -1.48],
+		[32.8, 15.8, "tree", 0.0],
 	]
 
 	for i: int in range(spots.size()):
@@ -1178,14 +1178,15 @@ static func build_pads(root: Node3D, stage: Dictionary, animated_props: Array) -
 	var stake_cap_mat: ShaderMaterial = _toon(COL_WOOD_LIGHT)
 	var cord_mat: ShaderMaterial = _toon(COL_GOLD, { "emission": COL_GOLD_EMIT, "emission_strength": 0.28 })
 
-	# 1) Animal Village House Foundations (turret_pads): warm stone hearth plinth (top y = 0.11),
-	#    4 wooden corner stakes, glowing golden blueprint ring (y = 0.138), tiny cyan center emblem (y = 0.145)
+	# 1) Compact KR Roadside House Foundations (turret_pads, scaled ~28% down for 62 x 36 map):
+	#    warm stone hearth plinth (top_r=0.52, bot_r=0.58, top y = 0.10), 4 corner pegs at radius 0.50,
+	#    glowing golden blueprint ring (0.40..0.50 at y = 0.125), crisp cyan center crest (r = 0.11)
 	var turret_pads: Array = get_any(stage, ["turret_pads", "turretPads", "build_pads", "buildPads"], [])
 	var stake_corners: Array[Vector2] = [
-		Vector2(-0.62, -0.62),
-		Vector2(0.62, -0.62),
-		Vector2(-0.62, 0.62),
-		Vector2(0.62, 0.62),
+		Vector2(-0.354, -0.354),
+		Vector2(0.354, -0.354),
+		Vector2(-0.354, 0.354),
+		Vector2(0.354, 0.354),
 	]
 	for idx in range(turret_pads.size()):
 		var pv: Vector2 = pt_xz(turret_pads[idx])
@@ -1193,24 +1194,24 @@ static func build_pads(root: Node3D, stage: Dictionary, animated_props: Array) -
 		g.position = Vector3(pv.x, 0.0, pv.y)
 		root.add_child(g)
 
-		# Warm cobblestone hearth plinth (strict vertical layers above island y = 0.0)
-		_add_mesh(g, _cyl(0.80, 0.88, 0.07, 8), hearth_rim_mat, Vector3(0.0, 0.035, 0.0), Vector3(0.0, PI / 8.0, 0.0), Vector3.ONE, false)
-		_add_mesh(g, _cyl(0.66, 0.70, 0.11, 8), hearth_top_mat, Vector3(0.0, 0.055, 0.0), Vector3(0.0, PI / 8.0, 0.0), Vector3.ONE, false)
+		# Compact cobblestone hearth plinth (strict vertical layers above island y = 0.0)
+		_add_mesh(g, _cyl(0.58, 0.64, 0.055, 8), hearth_rim_mat, Vector3(0.0, 0.0275, 0.0), Vector3(0.0, PI / 8.0, 0.0), Vector3.ONE, false)
+		_add_mesh(g, _cyl(0.52, 0.58, 0.10, 8), hearth_top_mat, Vector3(0.0, 0.05, 0.0), Vector3(0.0, PI / 8.0, 0.0), Vector3.ONE, false)
 
-		# 4 adorable wooden survey corner stakes around the octagon foundation
+		# 4 sleek wooden survey corner pegs at radius 0.50 around the octagon foundation
 		for sc: Vector2 in stake_corners:
-			_add_mesh(g, _cyl(0.052, 0.064, 0.28, 6), stake_mat, Vector3(sc.x, 0.14, sc.y), Vector3.ZERO, Vector3.ONE, false)
-			_add_mesh(g, _cone(0.066, 0.08, 6), stake_cap_mat, Vector3(sc.x, 0.32, sc.y), Vector3.ZERO, Vector3.ONE, false)
-			_add_mesh(g, _torus(0.048, 0.070, 8, 5), cord_mat, Vector3(sc.x, 0.22, sc.y), Vector3.ZERO, Vector3.ONE, false)
+			_add_mesh(g, _cyl(0.038, 0.048, 0.21, 6), stake_mat, Vector3(sc.x, 0.105, sc.y), Vector3.ZERO, Vector3.ONE, false)
+			_add_mesh(g, _cone(0.050, 0.06, 6), stake_cap_mat, Vector3(sc.x, 0.24, sc.y), Vector3.ZERO, Vector3.ONE, false)
+			_add_mesh(g, _torus(0.036, 0.052, 8, 5), cord_mat, Vector3(sc.x, 0.165, sc.y), Vector3.ZERO, Vector3.ONE, false)
 
-		# Crisp glowing golden blueprint ring (strictly at y = 0.138, zero Z-fighting with plinth y = 0.11)
-		var ring_info: Dictionary = _make_ground_ring(g, 0.56, 0.70, Color(COL_GOLD.r, COL_GOLD.g, COL_GOLD.b, 0.92), 0.138)
+		# Crisp glowing golden blueprint ring (0.40..0.50 at y = 0.125, zero Z-fighting with plinth y = 0.10)
+		var ring_info: Dictionary = _make_ground_ring(g, 0.40, 0.50, Color(COL_GOLD.r, COL_GOLD.g, COL_GOLD.b, 0.92), 0.125)
 
-		# Tiny glowing cyan center emblem (y = 0.144 disc + y = 0.154 diamond crest)
+		# Sleek glowing cyan center crest (r = 0.11 disc at y = 0.132 + diamond crest at y = 0.141)
 		var dot_mat: StandardMaterial3D = _make_fx_mat(Color(COL_CYAN.r, COL_CYAN.g, COL_CYAN.b, 0.88), true, true, false, 0.55)
 		var crest_mat: StandardMaterial3D = _make_fx_mat(Color(0.76, 0.97, 1.0, 0.96), true, true, false, 0.75)
-		_add_mesh(g, _cyl(0.16, 0.16, 0.012, 16), dot_mat, Vector3(0.0, 0.144, 0.0), Vector3.ZERO, Vector3.ONE, false)
-		_add_mesh(g, _box(0.11, 0.010, 0.11), crest_mat, Vector3(0.0, 0.154, 0.0), Vector3(0.0, PI * 0.25, 0.0), Vector3.ONE, false)
+		_add_mesh(g, _cyl(0.11, 0.11, 0.010, 16), dot_mat, Vector3(0.0, 0.132, 0.0), Vector3.ZERO, Vector3.ONE, false)
+		_add_mesh(g, _box(0.08, 0.008, 0.08), crest_mat, Vector3(0.0, 0.141, 0.0), Vector3(0.0, PI * 0.25, 0.0), Vector3.ONE, false)
 
 		animated_props.append({
 			"type": "pad_pulse",

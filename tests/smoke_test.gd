@@ -112,12 +112,18 @@ func _run_suite() -> void:
 			int(ctrl.ctx.state["slot_buff_count"]),
 		])
 
-	# Inter-wave Upgrade Modal & Perk Choice
-	ctrl._on_gameplay_open_upgrade(80)
-	await process_frame
-	ctrl.choose_upgrade(0)
-	await process_frame
-	print("[TEST 5/6] Inter-wave Upgrade Modal & perk progression OK")
+	# Verify seamless wave clear -> Gem bonus -> auto next wave (NO inter-wave upgrade modal!)
+	ctrl.ctx.state["enemies"].clear()
+	for idx: int in range(ctrl.ctx.state["spawned_flags"].size()):
+		ctrl.ctx.state["spawned_flags"][idx] = true
+	var gems_before: int = int(ctrl.ctx.state["gems"])
+	ctrl.step_match(0.05)
+	assert(bool(ctrl.ctx.state.get("wave_cleared_waiting", false)), "Wave clear must enter seamless breather without modal")
+	assert(int(ctrl.ctx.state["gems"]) > gems_before, "Wave clear must grant Gems for Slot Machine")
+	for _w: int in range(105):
+		ctrl.step_match(0.05)
+	assert(int(ctrl.ctx.state["wave_index"]) == 1, "Next wave must auto-start after breather")
+	print("[TEST 5/6] Seamless wave clear -> Gem bonus -> auto next wave OK")
 
 	# Clean teardown
 	ctrl.show_screen("title")

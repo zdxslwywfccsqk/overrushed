@@ -7,6 +7,7 @@ extends RefCounted
 
 # === DEPENDENCIES ===
 
+const ConstantsRef = preload("res://src/core/constants.gd")
 const MatchContextRef = preload("res://src/gameplay/match_context.gd")
 const NavigationSystemRef = preload("res://src/gameplay/navigation_system.gd")
 const CombatSystemRef = preload("res://src/gameplay/combat_system.gd")
@@ -252,7 +253,7 @@ static func do_hero_basic(ctx: MatchContextRef, p: Dictionary) -> void:
 	do_hero_active(ctx, p)
 
 
-## Executes a hero's Zero-CD rhythmic basic attack (Q / U; holdable at 0.26s cadence).
+## Executes a hero's deliberate rhythmic basic attack (Q / U; 0.52s cadence for support, finishing leaks, and interrupts).
 static func do_hero_active(ctx: MatchContextRef, p: Dictionary) -> void:
 	var px: float = float(p.get("x", 0.0))
 	var pz: float = float(p.get("z", 0.0))
@@ -267,9 +268,9 @@ static func do_hero_active(ctx: MatchContextRef, p: Dictionary) -> void:
 	if float(p.get("basic_cd", 0.0)) > 0.0:
 		return
 
-	p["basic_cd"] = 0.26
+	p["basic_cd"] = ConstantsRef.HERO_BASIC_CD
 	p["sk1_cd"] = 0.0
-	p["swing_anim"] = 0.20
+	p["swing_anim"] = 0.24
 	var combo: int = int(p.get("basic_combo", 0)) + 1
 	p["basic_combo"] = combo
 
@@ -280,21 +281,22 @@ static func do_hero_active(ctx: MatchContextRef, p: Dictionary) -> void:
 	var did_hit_or_cast: bool = false
 
 	if hid == "koala":
-		var target: Dictionary = _find_nearest_enemy(state, px, pz, 12.5)
+		var target: Dictionary = _find_nearest_enemy(state, px, pz, 6.2)
 		if not target.is_empty():
-			var lv: int = GameData.get_skill_lv("koala", "lightning")
+			var lv: int = clampi(GameData.get_skill_lv("koala", "lightning"), 0, 3)
+			var dmg_table: Array = [16.0, 21.0, 27.0, 34.0]
 			var is_third: bool = (combo % 3 == 0)
-			var rage_mult: float = 1.45 if float(p.get("rage_timer", 0.0)) > 0.0 else 1.0
-			var dmg: float = (26.0 + float(lv) * 8.0) * rage_mult * (1.35 if is_third else 1.0)
+			var rage_mult: float = 1.35 if float(p.get("rage_timer", 0.0)) > 0.0 else 1.0
+			var dmg: float = float(dmg_table[lv]) * rage_mult * (1.25 if is_third else 1.0)
 			var opts: Dictionary = {
 				"speed": 22.0,
-				"armor_bypass": 0.50,
+				"armor_bypass": 0.45,
 				"is_hero_skill": true,
 				"impact_color": Color(1.0, 0.78, 0.88),
 			}
 			if is_third:
 				opts["stun_dur"] = 0.55
-				opts["impact_ring"] = 2.6
+				opts["impact_ring"] = 2.4
 			CombatSystemRef.spawn_projectile(ctx, "koala_bolt", px, pz, target, dmg, opts)
 			SoundFX.play("magic")
 			ctx.spawn_particles(px + fx * 0.5, pz + fz * 0.5, Color(1.0, 0.80, 0.65), 4)
@@ -303,16 +305,21 @@ static func do_hero_active(ctx: MatchContextRef, p: Dictionary) -> void:
 			SoundFX.play("pop")
 			ctx.spawn_particles(px + fx * 0.7, pz + fz * 0.7, Color(1.0, 0.80, 0.88), 3)
 	elif hid == "kangaroo":
-		var lv: int = GameData.get_skill_lv("kangaroo", "uppercut")
-		var dmg: float = 38.0 + float(lv) * 11.0
-		var jab_x: float = px + fx * 1.25
-		var jab_z: float = pz + fz * 1.25
+		var lv: int = clampi(
+			maxi(GameData.get_skill_lv("kangaroo", "jab"), GameData.get_skill_lv("kangaroo", "uppercut")),
+			0,
+			3
+		)
+		var dmg_table: Array = [18.0, 24.0, 31.0, 38.0]
+		var dmg: float = float(dmg_table[lv])
+		var jab_x: float = px + fx * 1.15
+		var jab_z: float = pz + fz * 1.15
 		SoundFX.play("punch")
-		ctx.spawn_shock_ring(jab_x, jab_z, 3.2, Color(1.0, 0.30, 0.22), 0.24)
-		var hits: Array = _find_closest_enemies(state, px, pz, 5.5, 3)
+		ctx.spawn_shock_ring(jab_x, jab_z, 2.8, Color(1.0, 0.30, 0.22), 0.24)
+		var hits: Array = _find_closest_enemies(state, px, pz, 3.6, 2)
 		for e_v in hits:
 			var e: Dictionary = e_v
-			CombatSystemRef.apply_damage(ctx, e, dmg, {"is_hero_skill": true, "armor_bypass": 0.55})
+			CombatSystemRef.apply_damage(ctx, e, dmg, {"is_hero_skill": true, "armor_bypass": 0.50})
 			CombatSystemRef.apply_knockback(e, 1.1)
 			var carried_v: Variant = e.get("carrying_critter", null)
 			if carried_v is Dictionary:
@@ -321,10 +328,15 @@ static func do_hero_active(ctx: MatchContextRef, p: Dictionary) -> void:
 			ctx.spawn_particles(float(e.get("x", 0.0)), float(e.get("z", 0.0)), Color(1.0, 0.34, 0.22), 5)
 		did_hit_or_cast = not hits.is_empty()
 	elif hid == "rabbit":
-		var target: Dictionary = _find_nearest_enemy(state, px, pz, 14.5)
+		var target: Dictionary = _find_nearest_enemy(state, px, pz, 7.5)
 		if not target.is_empty():
-			var lv: int = GameData.get_skill_lv("rabbit", "carrots")
-			var dmg: float = 24.0 + float(lv) * 7.0
+			var lv: int = clampi(
+				maxi(GameData.get_skill_lv("rabbit", "carrot"), GameData.get_skill_lv("rabbit", "carrots")),
+				0,
+				3
+			)
+			var dmg_table: Array = [14.0, 19.0, 25.0, 31.0]
+			var dmg: float = float(dmg_table[lv])
 			var has_bounty: bool = GameData.get_skill_lv("rabbit", "bounty") >= 1
 			CombatSystemRef.spawn_projectile(
 				ctx,
@@ -335,7 +347,7 @@ static func do_hero_active(ctx: MatchContextRef, p: Dictionary) -> void:
 				dmg,
 				{
 					"speed": 23.0,
-					"armor_bypass": 0.72,
+					"armor_bypass": 0.65,
 					"is_hero_skill": true,
 					"bounty_mark": has_bounty,
 					"impact_color": Color(1.0, 0.86, 0.24),
@@ -348,16 +360,21 @@ static func do_hero_active(ctx: MatchContextRef, p: Dictionary) -> void:
 			SoundFX.play("pop")
 			ctx.spawn_particles(px + fx * 0.7, pz + fz * 0.7, Color(1.0, 0.86, 0.24), 3)
 	elif hid == "capybara":
-		var lv: int = GameData.get_skill_lv("capybara", "zen_tea")
-		var dmg: float = 22.0 + float(lv) * 6.5
+		var lv: int = clampi(
+			maxi(GameData.get_skill_lv("capybara", "zen_wave"), GameData.get_skill_lv("capybara", "zen_tea")),
+			0,
+			3
+		)
+		var dmg_table: Array = [12.0, 16.0, 21.0, 26.0]
+		var dmg: float = float(dmg_table[lv])
 		var origin: Vector2 = Vector2(px, pz)
 		SoundFX.play("bell")
-		ctx.spawn_shock_ring(px, pz, 6.4, Color(0.62, 0.96, 0.70), 0.30)
+		ctx.spawn_shock_ring(px, pz, 4.4, Color(0.62, 0.96, 0.70), 0.30)
 		var enemies: Array = state.get("enemies", [])
 		for e_v in enemies:
 			var e: Dictionary = e_v
-			if origin.distance_to(Vector2(float(e.get("x", 0.0)), float(e.get("z", 0.0)))) <= 6.4:
-				CombatSystemRef.apply_damage(ctx, e, dmg, {"is_hero_skill": true, "armor_bypass": 0.65})
+			if origin.distance_to(Vector2(float(e.get("x", 0.0)), float(e.get("z", 0.0)))) <= 4.4:
+				CombatSystemRef.apply_damage(ctx, e, dmg, {"is_hero_skill": true, "armor_bypass": 0.60})
 				e["slow_timer"] = maxf(float(e.get("slow_timer", 0.0)), 2.2)
 				e["slow_amt"] = maxf(float(e.get("slow_amt", 0.0)), 0.32)
 				did_hit_or_cast = true
@@ -367,7 +384,7 @@ static func do_hero_active(ctx: MatchContextRef, p: Dictionary) -> void:
 			if String(c.get("kind", "")) == "dragon":
 				var cx: float = float(c.get("x", 0.0))
 				var cz: float = float(c.get("z", 0.0))
-				if origin.distance_to(Vector2(cx, cz)) <= 6.4 \
+				if origin.distance_to(Vector2(cx, cz)) <= 4.4 \
 				and (float(c.get("heat", 0.0)) > 0.0 or bool(c.get("overheated", false))):
 					c["heat"] = maxf(0.0, float(c.get("heat", 0.0)) - 12.0)
 					if bool(c.get("overheated", false)) and float(c["heat"]) <= 35.0:
@@ -376,10 +393,11 @@ static func do_hero_active(ctx: MatchContextRef, p: Dictionary) -> void:
 					ctx.spawn_particles(cx, cz, Color(0.56, 0.92, 0.86), 5)
 					did_hit_or_cast = true
 	elif hid == "platypus":
-		var target: Dictionary = _find_nearest_enemy(state, px, pz, 13.5)
+		var target: Dictionary = _find_nearest_enemy(state, px, pz, 6.6)
 		if not target.is_empty():
-			var lv: int = GameData.get_skill_lv("platypus", "venom_dart")
-			var dmg: float = 25.0 + float(lv) * 7.5
+			var lv: int = clampi(GameData.get_skill_lv("platypus", "venom_dart"), 0, 3)
+			var dmg_table: Array = [14.0, 19.0, 24.0, 30.0]
+			var dmg: float = float(dmg_table[lv])
 			CombatSystemRef.spawn_projectile(
 				ctx,
 				"plat_dart",
@@ -407,7 +425,7 @@ static func do_hero_active(ctx: MatchContextRef, p: Dictionary) -> void:
 		ctx.award_xp(p, 2)
 
 
-## Executes a hero's Lv.1 Signature Cooldown Skill (R / O) and checks for R+O Dual Hero Rainbow Smite.
+## Executes a hero's Lv.1 Tactical Signature Cooldown Skill (R / O) and checks for R+O Dual Hero Rainbow Smite.
 static func do_hero_ult(ctx: MatchContextRef, p: Dictionary) -> void:
 	if float(p.get("stun_timer", 0.0)) > 0.0 or float(p.get("sleep_timer", 0.0)) > 0.0 \
 	or float(p.get("ult_cd", 0.0)) > 0.0 or int(p.get("carried_by_teammate", 0)) > 0 \
@@ -430,11 +448,11 @@ static func do_hero_ult(ctx: MatchContextRef, p: Dictionary) -> void:
 		var t: Dictionary = CombatSystemRef.find_most_dangerous_enemy(state)
 		if t.is_empty():
 			return
-		p["ult_cd"] = 14.5
+		p["ult_cd"] = 24.0
 		p["swing_anim"] = 0.32
 		state["shake"] = 0.42
 		SoundFX.play("boom_big")
-		var dmg_table: Array = [210.0, 300.0, 410.0]
+		var dmg_table: Array = [95.0, 130.0, 170.0]
 		var dur_table: Array = [4.5, 6.0, 7.5]
 		var dmg: float = float(dmg_table[lv_idx])
 		var dur: float = float(dur_table[lv_idx])
@@ -470,7 +488,7 @@ static func do_hero_ult(ctx: MatchContextRef, p: Dictionary) -> void:
 			var e: Dictionary = e_v
 			if impact.distance_to(Vector2(float(e.get("x", 0.0)), float(e.get("z", 0.0)))) <= 5.8:
 				CombatSystemRef.apply_damage(ctx, e, dmg, {"is_hero_skill": true, "armor_bypass": 1.0})
-				e["stun_timer"] = maxf(float(e.get("stun_timer", 0.0)), 2.0)
+				e["stun_timer"] = maxf(float(e.get("stun_timer", 0.0)), 2.2)
 				var carried_v: Variant = e.get("carrying_critter", null)
 				if carried_v is Dictionary:
 					TurretSystemRef.rescue_critter(ctx, carried_v as Dictionary, p)
@@ -479,12 +497,12 @@ static func do_hero_ult(ctx: MatchContextRef, p: Dictionary) -> void:
 	elif hid == "kangaroo":
 		if enemies.is_empty():
 			return
-		p["ult_cd"] = 13.0
+		p["ult_cd"] = 22.0
 		p["swing_anim"] = 0.32
 		SoundFX.play("punch")
 		state["shake"] = 0.35
-		var count_table: Array = [6, 9, 12]
-		var dmg_table: Array = [58.0, 76.0, 96.0]
+		var count_table: Array = [4, 5, 7]
+		var dmg_table: Array = [26.0, 35.0, 46.0]
 		var count: int = int(count_table[lv_idx])
 		var dmg: float = float(dmg_table[lv_idx])
 		for i in range(count):
@@ -500,24 +518,24 @@ static func do_hero_ult(ctx: MatchContextRef, p: Dictionary) -> void:
 			)
 		ctx.add_floater(px, pz, "🥊 拳王风暴 ×%d!!" % count, Color(1.0, 0.36, 0.22), 19)
 	elif hid == "rabbit":
-		p["ult_cd"] = 16.0
+		p["ult_cd"] = 26.0
 		p["swing_anim"] = 0.32
 		var dur_table: Array = [4.5, 6.0, 7.5]
 		var dur: float = float(dur_table[lv_idx])
 		state["time_freeze_timer"] = maxf(float(state.get("time_freeze_timer", 0.0)), dur)
 		SoundFX.play("clock")
-		ctx.spawn_shock_ring(px, pz, 32.0, Color(1.0, 0.85, 0.35), 0.85)
+		ctx.spawn_shock_ring(px, pz, 36.0, Color(1.0, 0.85, 0.35), 0.85)
 		ctx.add_floater(0.0, 0.0, "⏱️ 爱丽丝怀表 %.1fs! 接力双倍出🌟合体弹!" % dur, Color(1.0, 0.85, 0.35), 20)
 	elif hid == "capybara":
-		p["ult_cd"] = 16.0
+		p["ult_cd"] = 25.0
 		p["swing_anim"] = 0.32
 		var dur_table: Array = [5.5, 7.0, 8.5]
-		var dps_table: Array = [18.0, 34.0, 56.0]
+		var dps_table: Array = [0.0, 12.0, 20.0]
 		var dur: float = float(dur_table[lv_idx])
 		state["zen_domain_timer"] = maxf(float(state.get("zen_domain_timer", 0.0)), dur)
 		state["zen_domain_dps"] = float(dps_table[lv_idx])
 		SoundFX.play("win")
-		ctx.spawn_shock_ring(0.0, 0.0, 32.0, Color(0.50, 0.93, 0.60), 0.90)
+		ctx.spawn_shock_ring(0.0, 0.0, 36.0, Color(0.50, 0.93, 0.60), 0.90)
 		var critters: Array = state.get("critters", [])
 		for c_v in critters:
 			var c: Dictionary = c_v
@@ -531,9 +549,9 @@ static func do_hero_ult(ctx: MatchContextRef, p: Dictionary) -> void:
 			var w: Dictionary = w_v
 			w["on_fire"] = false
 			w["frozen_timer"] = 0.0
-		ctx.add_floater(0.0, 0.0, "🦫 绝对情绪稳定领域 %.1fs! 全图免疫+攻速+45%%!" % dur, Color(0.50, 0.93, 0.60), 20)
+		ctx.add_floater(0.0, 0.0, "🦫 绝对情绪稳定领域 %.1fs! 全图净化+攻速+45%%!" % dur, Color(0.50, 0.93, 0.60), 20)
 	elif hid == "platypus":
-		p["ult_cd"] = 14.0
+		p["ult_cd"] = 23.0
 		p["swing_anim"] = 0.32
 		SoundFX.play("boom_big")
 		state["shake"] = 0.35
@@ -548,8 +566,8 @@ static func do_hero_ult(ctx: MatchContextRef, p: Dictionary) -> void:
 		for w_v in woks:
 			var w: Dictionary = w_v
 			w["on_fire"] = false
-		var count_table: Array = [5, 7, 9]
-		var dmg_table: Array = [110.0, 150.0, 200.0]
+		var count_table: Array = [3, 4, 5]
+		var dmg_table: Array = [48.0, 66.0, 86.0]
 		var count: int = int(count_table[lv_idx])
 		var dmg: float = float(dmg_table[lv_idx])
 		if not enemies.is_empty():
@@ -564,7 +582,7 @@ static func do_hero_ult(ctx: MatchContextRef, p: Dictionary) -> void:
 					dmg,
 					{"speed": 17.5, "aoe": 3.4, "armor_bypass": 1.0, "apply_acid": true, "status_dur": 6.0, "is_hero_skill": true}
 				)
-		ctx.add_floater(0.0, 0.0, "🦆 特工毒水空投 ×%d!! 全图灭火+剧毒轰炸!" % count, Color(0.18, 0.88, 0.78), 20)
+		ctx.add_floater(0.0, 0.0, "🦆 特工毒水空投 ×%d!! 全图灭火+强酸破甲!" % count, Color(0.18, 0.88, 0.78), 20)
 
 	CoopSystemRef.try_dual_hero_combo(ctx, p)
 	ctx.award_xp(p, 15)
