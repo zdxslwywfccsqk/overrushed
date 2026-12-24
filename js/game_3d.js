@@ -52,23 +52,22 @@
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.outputEncoding = THREE.sRGBEncoding;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x88d4f7);
-  scene.fog = new THREE.Fog(0xa8e2fc, 38, 86);
+  scene.background = new THREE.Color(0x5ec2eb);
+  scene.fog = new THREE.Fog(0x7dd2f4, 65, 135);
 
-  const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.5, 160);
+  const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 2.0, 125);
   const CAM_BASE_POS = new THREE.Vector3(0, 25.0, 21.8);
   const CAM_LOOK = new THREE.Vector3(0, -0.3, 0.65);
   camera.position.copy(CAM_BASE_POS);
   camera.lookAt(CAM_LOOK);
 
-  // Warm Nintendo Toybox 3-Point Lighting
-  const hemiLight = new THREE.HemisphereLight(0xfff9eb, 0x5c6f9c, 0.85);
+  // Calibrated Nintendo Toybox 3-Point Lighting (Rich saturation, zero overexposure, zero shadow acne!)
+  const hemiLight = new THREE.HemisphereLight(0xfff6e5, 0x3b4876, 0.56);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xfff5db, 1.05);
+  const sunLight = new THREE.DirectionalLight(0xfff1cc, 0.78);
   sunLight.position.set(14, 28, 16);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.width = 2048;
@@ -79,10 +78,11 @@
   sunLight.shadow.camera.right = 22;
   sunLight.shadow.camera.top = 16;
   sunLight.shadow.camera.bottom = -16;
-  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.bias = -0.0003;
+  sunLight.shadow.normalBias = 0.05;
   scene.add(sunLight);
 
-  const rimLight = new THREE.DirectionalLight(0x90e0ef, 0.42);
+  const rimLight = new THREE.DirectionalLight(0x7ad7f0, 0.24);
   rimLight.position.set(-16, 12, -14);
   scene.add(rimLight);
 
@@ -154,8 +154,8 @@
     currentDiorama = Maps.buildStageDiorama(scene, stageId);
     currentDioramaStageId = stageId;
     const st = Maps.STAGES[stageId];
-    scene.background = new THREE.Color(st.skyColor || 0x88d4f7);
-    scene.fog = new THREE.Fog(st.fogColor || 0xa8e2fc, 38, 86);
+    scene.background = new THREE.Color(st.skyColor || 0x5ec2eb);
+    scene.fog = new THREE.Fog(st.fogColor || 0x7dd2f4, 65, 135);
   }
 
   const showcaseHeroes = [];

@@ -40,11 +40,11 @@ window.OverRushed3D = (() => {
 
   function getToonGradient() {
     if (toonGradientMap) return toonGradientMap;
-    // 4-step warm Nintendo clay/storybook shading ramp
+    // Punchy 4-step Nintendo clay/storybook shading ramp (rich shadows, zero chalk washout!)
     const data = new Uint8Array([
-      115, 115, 130, 255,
-      178, 178, 190, 255,
-      230, 230, 236, 255,
+      88,  88,  112, 255,
+      148, 148, 168, 255,
+      210, 210, 222, 255,
       255, 255, 255, 255
     ]);
     const tex = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
@@ -56,6 +56,155 @@ window.OverRushed3D = (() => {
     return tex;
   }
 
+  // Procedural Nintendo Storybook Painted Surface Textures (zero external PNGs, zero Z-fighting!)
+  const texCache = new Map();
+  function makeSurfaceTexture(kind, repX = 4, repY = 4) {
+    const key = `${kind}_${repX}_${repY}`;
+    if (texCache.has(key)) return texCache.get(key);
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext("2d");
+
+    if (kind === "grass") {
+      ctx.fillStyle = "#5cc950";
+      ctx.fillRect(0, 0, 256, 256);
+      // Soft Nintendo checkered meadow tiles
+      ctx.fillStyle = "#4db844";
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillRect(128, 128, 128, 128);
+      // Tiny grass blades & clover specks
+      ctx.fillStyle = "#7be06b";
+      for (let i = 0; i < 36; i++) {
+        const x = (i * 73) % 244 + 6, y = (i * 47) % 244 + 6;
+        ctx.fillRect(x, y, 5, 10);
+        ctx.fillRect(x + 6, y + 3, 4, 7);
+      }
+      ctx.strokeStyle = "rgba(36, 94, 42, 0.22)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1.5, 1.5, 253, 253);
+    } else if (kind === "ice") {
+      ctx.fillStyle = "#79d0eb";
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = "#62bde0";
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillRect(128, 128, 128, 128);
+      // Crisp frosty flagstone seams & diamond glints
+      ctx.strokeStyle = "#3c8db3";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, 124, 124);
+      ctx.strokeRect(130, 2, 124, 124);
+      ctx.strokeRect(2, 130, 124, 124);
+      ctx.strokeRect(130, 130, 124, 124);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(22, 46); ctx.lineTo(54, 18);
+      ctx.moveTo(156, 184); ctx.lineTo(192, 152);
+      ctx.stroke();
+    } else if (kind === "wood") {
+      ctx.fillStyle = "#b87640";
+      ctx.fillRect(0, 0, 256, 256);
+      for (let row = 0; row < 4; row++) {
+        const y = row * 64;
+        ctx.fillStyle = row % 2 === 0 ? "#c68349" : "#aa6a36";
+        ctx.fillRect(0, y + 2, 256, 60);
+        ctx.fillStyle = "rgba(74, 38, 16, 0.45)";
+        ctx.fillRect(0, y, 256, 4);
+        const splitX = row % 2 === 0 ? 128 : 64;
+        ctx.fillRect(splitX, y, 4, 64);
+        ctx.fillStyle = "rgba(255, 224, 178, 0.18)";
+        ctx.fillRect(8, y + 12, 100, 6);
+        ctx.fillRect(142, y + 36, 95, 5);
+      }
+    } else if (kind === "canyon") {
+      ctx.fillStyle = "#d97b43";
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = "#c46633";
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillRect(128, 128, 128, 128);
+      ctx.strokeStyle = "rgba(105, 42, 20, 0.35)";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, 124, 124);
+      ctx.strokeRect(130, 130, 124, 124);
+      ctx.fillStyle = "#ebb07a";
+      for (let i = 0; i < 20; i++) {
+        ctx.beginPath();
+        ctx.arc((i * 83) % 240 + 8, (i * 59) % 240 + 8, 4 + (i % 3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (kind === "road_dirt") {
+      ctx.fillStyle = "#c9955d";
+      ctx.fillRect(0, 0, 256, 256);
+      // Chunky Nintendo cobblestone road stones
+      for (let r = 0; r < 4; r++) {
+        for (let col = 0; col < 4; col++) {
+          const ox = col * 64 + (r % 2 === 0 ? 6 : 22);
+          const oy = r * 64 + 8;
+          ctx.fillStyle = (r + col) % 2 === 0 ? "#dfb17a" : "#d4a167";
+          ctx.strokeStyle = "#8c5b32";
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.roundRect(ox % 220, oy, 48, 44, 12);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    } else if (kind === "road_stone") {
+      ctx.fillStyle = "#5c6078";
+      ctx.fillRect(0, 0, 256, 256);
+      for (let r = 0; r < 4; r++) {
+        for (let col = 0; col < 4; col++) {
+          const ox = col * 64 + (r % 2 === 0 ? 6 : 22);
+          const oy = r * 64 + 8;
+          ctx.fillStyle = (r + col) % 2 === 0 ? "#7a809c" : "#6c728c";
+          ctx.strokeStyle = "#34374a";
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.roundRect(ox % 220, oy, 48, 44, 10);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    } else if (kind === "water") {
+      ctx.fillStyle = "#1996c2";
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = "rgba(144, 232, 255, 0.45)";
+      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
+      for (let y = 24; y < 256; y += 52) {
+        ctx.beginPath();
+        ctx.moveTo(16, y);
+        ctx.quadraticCurveTo(64, y - 14, 128, y);
+        ctx.quadraticCurveTo(192, y + 14, 240, y);
+        ctx.stroke();
+      }
+    } else if (kind === "lava") {
+      ctx.fillStyle = "#6e1414";
+      ctx.fillRect(0, 0, 256, 256);
+      // Dark volcanic crust islands + fiery orange-gold magma rivers
+      ctx.strokeStyle = "#ff5a1f";
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.moveTo(0, 64); ctx.bezierCurveTo(80, 20, 170, 110, 256, 64);
+      ctx.moveTo(0, 192); ctx.bezierCurveTo(90, 235, 165, 145, 256, 192);
+      ctx.moveTo(128, 0); ctx.bezierCurveTo(160, 90, 96, 166, 128, 256);
+      ctx.stroke();
+      ctx.strokeStyle = "#ffb703";
+      ctx.lineWidth = 7;
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repX, repY);
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+    texCache.set(key, tex);
+    return tex;
+  }
+
   function makeToonMat(color, opts = {}) {
     const {
       emissive = 0x000000,
@@ -63,10 +212,12 @@ window.OverRushed3D = (() => {
       transparent = false,
       opacity = 1,
       side = THREE.FrontSide,
-      flatShading = false,
+      map = null,
+      polygonOffset = false,
+      depthWrite = true,
       unique = false
     } = opts;
-    const key = `${color}_${emissive}_${emissiveIntensity}_${transparent}_${opacity}_${side}_${flatShading}`;
+    const key = `${color}_${emissive}_${emissiveIntensity}_${transparent}_${opacity}_${side}_${map ? map.uuid : 0}_${polygonOffset}_${depthWrite}`;
     if (!unique && matCache.has(key)) return matCache.get(key);
     const mat = new THREE.MeshToonMaterial({
       color,
@@ -75,7 +226,12 @@ window.OverRushed3D = (() => {
       emissiveIntensity,
       transparent,
       opacity,
-      side
+      side,
+      map,
+      depthWrite,
+      polygonOffset,
+      polygonOffsetFactor: polygonOffset ? -1 : 0,
+      polygonOffsetUnits: polygonOffset ? -1 : 0
     });
     if (!unique) matCache.set(key, mat);
     return mat;
@@ -283,6 +439,7 @@ window.OverRushed3D = (() => {
   return {
     PALETTE,
     getToonGradient,
+    makeSurfaceTexture,
     makeToonMat,
     makeBasicMat,
     addPart,

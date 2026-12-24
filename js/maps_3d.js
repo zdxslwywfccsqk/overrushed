@@ -828,14 +828,18 @@ window.OverRushedMaps3D = (() => {
     bedMesh.receiveShadow = true;
     root.add(bedMesh);
 
-    // Animated glistening surface plane (unique material so we can animate emissive/opacity!)
-    const surfGeo = new THREE.PlaneGeometry(48, 30, 26, 16);
+    // Animated glistening textured surface plane (rich deep water / volcanic lava veins — ZERO blinding yellow!)
+    const surfGeo = new THREE.PlaneGeometry(52, 34, 20, 14);
     surfGeo.rotateX(-Math.PI / 2);
-    const surfMat = R3D.makeToonMat(surfColor, {
-      emissive: surfEmissive,
-      emissiveIntensity: surfEmissiveInt,
-      transparent: true,
-      opacity: surfOpacity,
+    const surfTex = chasmType === "lava"
+      ? R3D.makeSurfaceTexture("lava", 8, 5)
+      : (chasmType === "water" ? R3D.makeSurfaceTexture("water", 10, 6) : null);
+    const surfMat = R3D.makeToonMat(surfTex ? 0xffffff : surfColor, {
+      map: surfTex,
+      emissive: chasmType === "lava" ? 0xaa2800 : surfEmissive,
+      emissiveIntensity: chasmType === "lava" ? 0.25 : Math.min(0.22, surfEmissiveInt),
+      transparent: chasmType === "canyon",
+      opacity: chasmType === "canyon" ? 0.72 : 1.0,
       unique: true
     });
     const waterMesh = new THREE.Mesh(surfGeo, surfMat);
@@ -843,7 +847,7 @@ window.OverRushedMaps3D = (() => {
     waterMesh.receiveShadow = true;
     waterMesh.userData.baseY = surfY;
     waterMesh.userData.chasmType = chasmType;
-    waterMesh.userData.baseEmissiveIntensity = surfEmissiveInt;
+    waterMesh.userData.baseEmissiveIntensity = chasmType === "lava" ? 0.25 : Math.min(0.22, surfEmissiveInt);
     root.add(waterMesh);
 
     // Surface animated details (ripples / lava crust & bubbles / canyon mist puffs)
@@ -994,36 +998,18 @@ window.OverRushedMaps3D = (() => {
         cornerStoneColor = 0xebd1b0;
       }
 
-      // 1. Walkable Top Slab (flush at y = 0!)
+      // 1. Walkable Top Slab with Crisp Painted Nintendo Tile Texture (flush at y = 0, ZERO Z-fighting!)
       const topH = 0.24;
+      const texKind = chasmType === "lava"
+        ? (cz < 0 ? "ice" : "wood")
+        : (chasmType === "canyon" ? "canyon" : "grass");
+      const topTex = R3D.makeSurfaceTexture(texKind, Math.max(2, Math.round(w / 2.6)), Math.max(2, Math.round(d / 2.6)));
       R3D.addPart(
         islandGroup,
         new THREE.BoxGeometry(w, topH, d),
-        R3D.makeToonMat(topColor),
+        R3D.makeToonMat(0xffffff, { map: topTex }),
         [0, -topH / 2, 0]
       );
-
-      // 2. Subtle Toybox Checkerboard Tile Patches on top (y = 0.004)
-      const tileSize = 2.0;
-      const cols = Math.floor((w - 0.8) / tileSize);
-      const rows = Math.floor((d - 0.8) / tileSize);
-      const patchMat = R3D.makeToonMat(patchColor);
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          if ((r + c) % 2 !== 0) continue;
-          const tx = -((cols - 1) * tileSize) / 2 + c * tileSize;
-          const tz = -((rows - 1) * tileSize) / 2 + r * tileSize;
-          R3D.addPart(
-            islandGroup,
-            new THREE.BoxGeometry(tileSize * 0.86, 0.014, tileSize * 0.86),
-            patchMat,
-            [tx, 0.002, tz],
-            [0, 0, 0],
-            [1, 1, 1],
-            false
-          );
-        }
-      }
 
       // 3. Beveled Lip / Rim Trim just under top surface
       R3D.addPart(
@@ -1074,18 +1060,20 @@ window.OverRushedMaps3D = (() => {
           const id = iz.z2 - iz.z1;
           const icx = (iz.x1 + iz.x2) / 2 - cx;
           const icz = (iz.z1 + iz.z2) / 2 - cz;
-          const iceSheetMat = R3D.makeToonMat(0x90e0ef, {
-            emissive: 0x4cc9f0,
-            emissiveIntensity: 0.22,
+          const iceSheetMat = R3D.makeToonMat(0x48cae4, {
+            emissive: 0x0096c7,
+            emissiveIntensity: 0.14,
             transparent: true,
-            opacity: 0.32
+            opacity: 0.22,
+            depthWrite: false,
+            polygonOffset: true
           });
           R3D.addPart(
             islandGroup,
-            new THREE.BoxGeometry(iw, 0.016, id),
+            new THREE.PlaneGeometry(iw, id),
             iceSheetMat,
-            [icx, 0.012, icz],
-            [0, 0, 0],
+            [icx, 0.025, icz],
+            [-Math.PI / 2, 0, 0],
             [1, 1, 1],
             false
           );
@@ -1276,28 +1264,30 @@ window.OverRushedMaps3D = (() => {
         segGroup.rotation.y = angle;
         roadGroup.add(segGroup);
 
-        // Main road deck (slightly below island top so islands pop crisp)
+        // Main road deck with Crisp Painted Cobblestone Texture (ZERO Z-fighting!)
+        const roadTexKind = stage.chasmType === "lava" ? "road_stone" : "road_dirt";
+        const segRoadMat = R3D.makeToonMat(0xffffff, { map: R3D.makeSurfaceTexture(roadTexKind, Math.max(1, Math.round(len / 2.2)), 1) });
         R3D.addPart(
           segGroup,
           new THREE.BoxGeometry(len, roadThickness, roadWidth),
-          roadMat,
+          segRoadMat,
           [0, -0.15, 0]
         );
         // Cute side curbs
         R3D.addPart(
           segGroup,
-          new THREE.BoxGeometry(len, 0.12, 0.14),
+          new THREE.BoxGeometry(len, 0.14, 0.16),
           curbMat,
-          [0, -0.03, -roadWidth / 2 - 0.04],
+          [0, -0.02, -roadWidth / 2 - 0.05],
           [0, 0, 0],
           [1, 1, 1],
           false
         );
         R3D.addPart(
           segGroup,
-          new THREE.BoxGeometry(len, 0.12, 0.14),
+          new THREE.BoxGeometry(len, 0.14, 0.16),
           curbMat,
-          [0, -0.03, roadWidth / 2 + 0.04],
+          [0, -0.02, roadWidth / 2 + 0.05],
           [0, 0, 0],
           [1, 1, 1],
           false
@@ -1317,31 +1307,16 @@ window.OverRushedMaps3D = (() => {
             false
           );
         }
-
-        // Cobblestone / flagstone stepping accents
-        const stones = Math.max(2, Math.floor(len / 1.15));
-        for (let s = 0; s < stones; s++) {
-          const sx = -len / 2 + ((s + 0.5) / stones) * len;
-          const sz = (s % 2 === 0 ? -0.34 : 0.34);
-          R3D.addPart(
-            segGroup,
-            new THREE.BoxGeometry(0.58, 0.03, 0.44),
-            pebbleMat,
-            [sx, -0.015, sz],
-            [0, (s % 3 - 1) * 0.08, 0],
-            [1, 1, 1],
-            false
-          );
-        }
       }
 
-      // Smooth rounded corner disks at every waypoint
+      // Smooth rounded corner disks slightly recessed (0.012m below segment top to eliminate Z-fighting!)
+      const cornerMat = R3D.makeToonMat(stage.chasmType === "lava" ? 0x626780 : 0xc9955d);
       path.forEach(pt => {
         R3D.addPart(
           roadGroup,
-          new THREE.CylinderGeometry(roadWidth / 2 + 0.06, roadWidth / 2 + 0.1, roadThickness, 14),
-          roadMat,
-          [pt.x, -0.15, pt.z],
+          new THREE.CylinderGeometry(roadWidth / 2 + 0.06, roadWidth / 2 + 0.1, roadThickness - 0.02, 14),
+          cornerMat,
+          [pt.x, -0.165, pt.z],
           [0, 0, 0],
           [1, 1, 1],
           false
@@ -1374,14 +1349,14 @@ window.OverRushedMaps3D = (() => {
       const g = new THREE.Group();
       g.position.set(pad.x, 0, pad.z);
       R3D.addPart(g, new THREE.CylinderGeometry(0.76, 0.84, 0.08, 8), stoneRimMat, [0, 0.04, 0], [0, Math.PI / 8, 0], [1, 1, 1], false);
-      R3D.addPart(g, new THREE.CylinderGeometry(0.62, 0.66, 0.10, 8), stoneBaseMat, [0, 0.05, 0], [0, Math.PI / 8, 0], [1, 1, 1], false);
+      R3D.addPart(g, new THREE.CylinderGeometry(0.62, 0.66, 0.11, 8), stoneBaseMat, [0, 0.06, 0], [0, Math.PI / 8, 0], [1, 1, 1], false);
 
-      const ring = R3D.makeRing(0.56, 0.70, 0xffd166, 0.82);
-      ring.position.y = 0.11;
+      const ring = R3D.makeRing(0.56, 0.70, 0xffd166, 0.88);
+      ring.position.y = 0.135;
       g.add(ring);
 
-      const centerDot = R3D.makeRing(0.02, 0.16, 0x4cc9f0, 0.75);
-      centerDot.position.y = 0.115;
+      const centerDot = R3D.makeRing(0.02, 0.16, 0x4cc9f0, 0.85);
+      centerDot.position.y = 0.155;
       g.add(centerDot);
 
       animatedProps.push({
@@ -1399,9 +1374,9 @@ window.OverRushedMaps3D = (() => {
 
     (stage.roadPads || []).forEach((pad, idx) => {
       const g = new THREE.Group();
-      g.position.set(pad.x, 0.02, pad.z);
+      g.position.set(pad.x, 0.025, pad.z);
 
-      // Soft translucent green square interior
+      // Soft translucent green square interior (cleanly above road top y=-0.04!)
       const fillGeo = new THREE.PlaneGeometry(1.36, 1.36);
       fillGeo.rotateX(-Math.PI / 2);
       const fill = new THREE.Mesh(fillGeo, innerMat);
@@ -1410,14 +1385,14 @@ window.OverRushedMaps3D = (() => {
       // 8 dashed border segments around perimeter
       const half = 0.72;
       [-0.32, 0.32].forEach(offset => {
-        R3D.addPart(g, new THREE.BoxGeometry(0.42, 0.02, 0.09), dashMat, [offset, 0.01, -half], [0, 0, 0], [1, 1, 1], false);
-        R3D.addPart(g, new THREE.BoxGeometry(0.42, 0.02, 0.09), dashMat, [offset, 0.01, half], [0, 0, 0], [1, 1, 1], false);
-        R3D.addPart(g, new THREE.BoxGeometry(0.09, 0.02, 0.42), dashMat, [-half, 0.01, offset], [0, 0, 0], [1, 1, 1], false);
-        R3D.addPart(g, new THREE.BoxGeometry(0.09, 0.02, 0.42), dashMat, [half, 0.01, offset], [0, 0, 0], [1, 1, 1], false);
+        R3D.addPart(g, new THREE.BoxGeometry(0.42, 0.025, 0.09), dashMat, [offset, 0.025, -half], [0, 0, 0], [1, 1, 1], false);
+        R3D.addPart(g, new THREE.BoxGeometry(0.42, 0.025, 0.09), dashMat, [offset, 0.025, half], [0, 0, 0], [1, 1, 1], false);
+        R3D.addPart(g, new THREE.BoxGeometry(0.09, 0.025, 0.42), dashMat, [-half, 0.025, offset], [0, 0, 0], [1, 1, 1], false);
+        R3D.addPart(g, new THREE.BoxGeometry(0.09, 0.025, 0.42), dashMat, [half, 0.025, offset], [0, 0, 0], [1, 1, 1], false);
       });
 
-      const ring = R3D.makeRing(0.20, 0.30, 0x80ed99, 0.75);
-      ring.position.y = 0.015;
+      const ring = R3D.makeRing(0.20, 0.30, 0x80ed99, 0.82);
+      ring.position.y = 0.045;
       g.add(ring);
       animatedProps.push({
         type: "padPulse",
@@ -1469,15 +1444,16 @@ window.OverRushedMaps3D = (() => {
       for (let i = 0; i < count; i++) {
         const px = -spanLen / 2 + ((i + 0.5) / count) * spanLen;
         const pMat = i % 2 === 0 ? plankMatA : plankMatB;
+        // Individual beveled wooden planks sitting cleanly ON TOP of island edges (ZERO Z-fighting!)
         R3D.addPart(
           intactGroup,
           new THREE.BoxGeometry(plankStep * 0.86, 0.11, width - 0.08),
           pMat,
-          [px, -0.02, 0]
+          [px, 0.065, 0]
         );
         // Cute bolt heads on both ends of plank
-        R3D.addPart(intactGroup, new THREE.BoxGeometry(0.07, 0.04, 0.07), ironMat, [px, 0.045, -width * 0.38], [0, 0, 0], [1, 1, 1], false);
-        R3D.addPart(intactGroup, new THREE.BoxGeometry(0.07, 0.04, 0.07), ironMat, [px, 0.045, width * 0.38], [0, 0, 0], [1, 1, 1], false);
+        R3D.addPart(intactGroup, new THREE.BoxGeometry(0.07, 0.04, 0.07), ironMat, [px, 0.13, -width * 0.38], [0, 0, 0], [1, 1, 1], false);
+        R3D.addPart(intactGroup, new THREE.BoxGeometry(0.07, 0.04, 0.07), ironMat, [px, 0.13, width * 0.38], [0, 0, 0], [1, 1, 1], false);
       }
 
       // Cute side posts & rope railings
@@ -2153,12 +2129,16 @@ window.OverRushedMaps3D = (() => {
       const baseY = wm.userData.baseY !== undefined ? wm.userData.baseY : -1.6;
       const baseEm = wm.userData.baseEmissiveIntensity || 0.2;
 
-      wm.position.y = baseY + Math.sin(t * (cType === "lava" ? 1.8 : 2.3)) * 0.055;
+      wm.position.y = baseY + Math.sin(t * (cType === "lava" ? 1.8 : 2.3)) * 0.04;
       if (wm.material) {
+        if (wm.material.map) {
+          if (cType === "lava") wm.material.map.offset.x = (t * 0.045) % 1;
+          else if (cType === "water") wm.material.map.offset.y = (t * 0.09) % 1;
+        }
         if (cType === "lava") {
-          wm.material.emissiveIntensity = baseEm + Math.sin(t * 3.2) * 0.18;
+          wm.material.emissiveIntensity = baseEm + Math.sin(t * 2.8) * 0.08;
         } else if (cType === "water") {
-          wm.material.emissiveIntensity = baseEm + Math.sin(t * 2.5) * 0.07;
+          wm.material.emissiveIntensity = baseEm + Math.sin(t * 2.5) * 0.06;
         } else {
           wm.material.opacity = 0.68 + Math.sin(t * 1.4) * 0.08;
         }
