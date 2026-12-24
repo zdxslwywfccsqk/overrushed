@@ -28,15 +28,17 @@ func _run_suite() -> void:
 	await process_frame
 	print("[TEST 1/6] v3.0 Animal Village title screen & 5-hero 3D showcase mounted OK")
 
-	# Stage Select previews across all 3 Animal Villages
+	# Stage Select previews across all 5 Animal Villages (2 Chapters: Meadow 1-3, Onsen 4-5)
 	ctrl.show_screen("select")
 	await process_frame
-	for sid: int in [1, 2, 3]:
+	for sid: int in [1, 2, 3, 4, 5]:
 		ctrl.selected_stage = sid
 		ctrl.load_diorama(sid)
 		ctrl.refresh_select_view()
 		await process_frame
-	print("[TEST 2/6] All 3 Animal Village 2.5D dioramas built OK")
+	assert(String(gd.get_stage(1)["theme"]) == "village_meadow" and String(gd.get_stage(2)["theme"]) == "village_meadow" and String(gd.get_stage(3)["theme"]) == "village_meadow", "Chapter 1 (Stages 1-3) must share village_meadow theme")
+	assert(String(gd.get_stage(4)["theme"]) == "village_onsen" and String(gd.get_stage(5)["theme"]) == "village_onsen", "Chapter 2 (Stages 4-5) must share village_onsen theme")
+	print("[TEST 2/7] All 5 Animal Village 2.5D dioramas & 3-per-chapter biome themes OK")
 
 	# Hero Hall modal across all 5 heroes
 	for hid_v: Variant in gd.HERO_IDS:
@@ -45,8 +47,8 @@ func _run_suite() -> void:
 	ctrl.close_hero_hall()
 	print("[TEST 3/6] Hero Skill Hall verified for all 5 heroes OK")
 
-	# Full combat + Asymmetric 2-tower direct build + Dual Economy + Slot Machine + Lucky Arcade
-	for sid: int in [1, 2, 3]:
+	# Full combat + Asymmetric 2-tower direct build + Dual Economy + Slot Machine + Lucky Arcade across all 5 Stages
+	for sid: int in [1, 2, 3, 4, 5]:
 		ctrl.selected_stage = sid
 		ctrl.is_two_player = true
 		ctrl.p1_hero_idx = (sid - 1) % 5
@@ -56,7 +58,7 @@ func _run_suite() -> void:
 		ctrl.start_match()
 		await process_frame
 
-		for _f: int in range(20):
+		for _f: int in range(15):
 			ctrl.step_match(0.05)
 			ctrl.sync_3d_scene(0.05)
 
@@ -64,6 +66,13 @@ func _run_suite() -> void:
 		var p2: Dictionary = ctrl.ctx.state["players"][1]
 		var pads: Array = ctrl.ctx.state["stage"]["turret_pads"]
 		assert(pads.size() >= 10, "Each village must have at least 10 build plots")
+
+		# Verify Stage 4 extra lane ("south") and Stage 5 extra lanes ("ne", "se") spawn cleanly
+		if sid == 4:
+			combat_sys.spawn_enemy(ctrl.ctx, {"kind": "grunt", "lane": "south"})
+		elif sid == 5:
+			combat_sys.spawn_enemy(ctrl.ctx, {"kind": "grunt", "lane": "ne"})
+			combat_sys.spawn_enemy(ctrl.ctx, {"kind": "grunt", "lane": "se"})
 
 		# Direct build P1's 2nd tower on pad[1] & P2's 1st tower on pad[2]
 		ctrl.ctx.state["gold"] = 500
@@ -84,11 +93,12 @@ func _run_suite() -> void:
 		var arc: bool = casino_sys.play_lucky_arcade(ctrl.ctx, p2, Vector3.ZERO)
 		assert(arc, "Lucky Arcade roll must succeed with >= 50G")
 
-		# Spawn Stone Spirit Boss + Gem Pebble and test Co-op + Hero Basic & Signature Skills
-		var boss_kind: String = "boss" if sid == 1 else ("boss_frost" if sid == 2 else "boss_paladin")
+		# Spawn 10x-HP Stone Spirit Boss + Gem Pebble and test Co-op + Hero Basic & Signature Skills
+		var boss_kind: String = "boss" if sid <= 2 else ("boss_frost" if sid == 4 else "boss_paladin")
 		combat_sys.spawn_enemy(ctrl.ctx, {"kind": boss_kind, "lane": "top"})
 		combat_sys.spawn_enemy(ctrl.ctx, {"kind": "gem_pebble", "lane": "bot"})
 		var boss: Dictionary = ctrl.ctx.state["enemies"][-2]
+		assert(float(boss["max_hp"]) >= 21000.0, "Boss HP must be 10x tanky (>= 21000)")
 		boss["coop_shield_hp"] = boss["coop_shield_max"]
 
 		var relay_item: String = coop_sys.trigger_relay_catch(ctrl.ctx, p2, "fried_chili")
@@ -102,17 +112,22 @@ func _run_suite() -> void:
 		interact_sys.do_pick_drop(ctrl.ctx, p1)
 		coop_sys.trigger_dragon_sneeze(ctrl.ctx)
 
-		for _f: int in range(15):
+		for _f: int in range(12):
 			ctrl.step_match(0.05)
 			ctrl.sync_3d_scene(0.05)
-		print("[TEST 4/6] Village %d combat + build + casino OK (plots=%d, critters=%d, gold=%d, gems=%d, buffs=%d)" % [
+		print("[TEST 4/7] Village %d combat + build + casino OK (plots=%d, critters=%d, boss_hp=%d)" % [
 			sid,
 			pads.size(),
 			ctrl.ctx.state["critters"].size(),
-			int(ctrl.ctx.state["gold"]),
-			int(ctrl.ctx.state["gems"]),
-			int(ctrl.ctx.state["slot_buff_count"]),
+			int(boss["max_hp"]),
 		])
+
+	# Verify Wave Strength Gradient & Reduced Bounties
+	assert(absf(combat_sys.get_wave_hp_multiplier(0, 1) - 1.0) < 0.001, "Stage 1 Wave 1 must stay exact 1.0x")
+	assert(combat_sys.get_wave_hp_multiplier(4, 1) > 3.0, "Wave 5 enemies must scale > 3x HP")
+	assert(combat_sys.get_wave_hp_multiplier(9, 5) > 10.0, "Late stage Wave 10 must scale > 10x HP")
+	assert(int(gd.get_enemy("grunt")["gold"]) <= 10, "Grunt kill bounty must be tightened (<= 10G)")
+	assert(float(gd.get_enemy("boss")["hp"]) >= 21000.0 and float(gd.get_enemy("boss_frost")["hp"]) >= 28500.0 and float(gd.get_enemy("boss_paladin")["hp"]) >= 38000.0, "All 3 bosses must be 10x HP")
 
 	# Verify v3.3 tweaks: (1) unlimited towers, (2) Lv.5 max upgrade, (3) 20%->100% refill & block at 100%,
 	# (4) poacher tower theft escape = 0 HP loss & permanent tower loss, (5) 2x enemy wave counts

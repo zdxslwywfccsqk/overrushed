@@ -750,6 +750,13 @@ static func _build_village_border_wall(
 			var pa: Array = pv
 			openings.append(pt_xz(pa[0]))
 			openings.append(pt_xz(pa[pa.size() - 1]))
+	var extra_p_v: Variant = stage.get("extra_paths", null)
+	if extra_p_v is Dictionary:
+		for ep_v: Variant in (extra_p_v as Dictionary).values():
+			if ep_v is Array and not (ep_v as Array).is_empty():
+				var epa: Array = ep_v
+				openings.append(pt_xz(epa[0]))
+				openings.append(pt_xz(epa[epa.size() - 1]))
 	var bd_raw: Variant = get_any(stage, ["baby_dragon_pos", "babyDragonPos"], null)
 	if bd_raw != null:
 		openings.append(pt_xz(bd_raw))
@@ -1006,6 +1013,11 @@ static func build_roads(root: Node3D, stage: Dictionary) -> void:
 	var path_mid: Array = get_any(stage, ["path_mid", "pathMid"], [])
 	var path_bot: Array = get_any(stage, ["path_bot", "pathBot"], [])
 	var all_paths: Array = [path_top, path_mid, path_bot]
+	var extra_paths_v: Variant = stage.get("extra_paths", null)
+	if extra_paths_v is Dictionary:
+		for ep_v: Variant in (extra_paths_v as Dictionary).values():
+			if ep_v is Array and not (ep_v as Array).is_empty():
+				all_paths.append(ep_v)
 	var continuous_ground: bool = chasms.is_empty()
 
 	for path_v in all_paths:

@@ -58,7 +58,7 @@ var title_root: Control = null
 var select_root: Control = null
 
 var _btn_mute_title: Button = null
-var _stage_cards: HBoxContainer = null
+var _stage_cards: GridContainer = null
 var _lbl_stage_title: Label = null
 var _lbl_stage_desc: Label = null
 var _lbl_deck_hdr: Label = null
@@ -337,8 +337,10 @@ func _build_select_screen(parent_layer: CanvasLayer) -> void:
 	left_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left_col.add_child(left_spacer)
 
-	_stage_cards = HBoxContainer.new()
-	_stage_cards.add_theme_constant_override("separation", 10)
+	_stage_cards = GridContainer.new()
+	_stage_cards.columns = 3
+	_stage_cards.add_theme_constant_override("h_separation", 8)
+	_stage_cards.add_theme_constant_override("v_separation", 8)
 	left_col.add_child(_stage_cards)
 
 	# Right Setup Panel
@@ -570,10 +572,10 @@ func _refresh_stage_cards(selected_stage: int) -> void:
 		var is_sel: bool = (selected_stage == sid)
 		var bg: Color = UiThemeRef.GOLD_CARD if is_sel else UiThemeRef.CREAM_LIGHT
 
-		var btn: Button = UiThemeRef.make_btn("", bg, UiThemeRef.INK_DARK, 14)
+		var btn: Button = UiThemeRef.make_btn("", bg, UiThemeRef.INK_DARK, 13)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(218.0, 68.0)
-		_apply_compact_btn_style(btn, bg, UiThemeRef.INK_DARK, 16, 3, 8, 6)
+		btn.custom_minimum_size = Vector2(204.0, 62.0)
+		_apply_compact_btn_style(btn, bg, UiThemeRef.INK_DARK, 14, 3, 6, 5)
 		btn.pressed.connect(func() -> void: stage_selected.emit(sid))
 
 		var card_margin: MarginContainer = MarginContainer.new()

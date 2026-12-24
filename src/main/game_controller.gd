@@ -550,9 +550,15 @@ func _spawn_initial_entities(st: Dictionary) -> void:
 		elif sid == 2:
 			p1_pos = Vector3(-3.5, 0.0, -1.8)
 			p2_pos = Vector3(3.5, 0.0, 1.8)
-		else:
+		elif sid == 3:
 			p1_pos = Vector3(-2.5, 0.0, 2.0)
 			p2_pos = Vector3(3.0, 0.0, 3.5)
+		elif sid == 4:
+			p1_pos = Vector3(-4.2, 0.0, -5.6)
+			p2_pos = Vector3(4.2, 0.0, -5.6)
+		else:
+			p1_pos = Vector3(-11.2, 0.0, -7.2)
+			p2_pos = Vector3(-6.2, 0.0, -4.6)
 
 	var p1: Dictionary = HeroSystemRef.make_player(ctx, 1, String(GameData.HERO_IDS[p1_hero_idx]), p1_pos)
 	p1["towers"] = p1_towers.duplicate() if is_two_player else selected_deck.duplicate()

@@ -41,8 +41,10 @@ const BOSS_KEYS: Dictionary = {
 
 const STAGE_BOSS_KEYS: Dictionary = {
 	1: "boss_crab",
-	2: "boss_frost",
+	2: "boss_crab",
 	3: "boss_paladin",
+	4: "boss_frost",
+	5: "boss_paladin",
 }
 
 

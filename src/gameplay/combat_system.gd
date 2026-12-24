@@ -48,6 +48,15 @@ const MAP_MAX_Z: float = 17.0
 
 # === PUBLIC API ===
 
+## Computes progressive non-boss HP gradient by wave (0-based) and stage (1-based).
+## Stage 1 Wave 1 is exactly 1.0x; later waves scale smoothly alongside Lv.1-5 & branch upgrades.
+static func get_wave_hp_multiplier(wave_idx: int, stage_id: int) -> float:
+	var w: float = float(maxi(0, wave_idx))
+	var wave_mult: float = 1.0 + 0.34 * w + 0.06 * w * w
+	var stage_mult: float = 1.0 + 0.08 * float(maxi(0, stage_id - 1))
+	return wave_mult * stage_mult
+
+
 ## Initializes wave spawn timeline and triggers the wave banner announcement.
 static func start_wave(ctx: MatchContextRef, wave_idx: int) -> void:
 	var state: Dictionary = ctx.state
@@ -83,8 +92,11 @@ static func start_wave(ctx: MatchContextRef, wave_idx: int) -> void:
 	flags.resize(list.size())
 	flags.fill(false)
 	state["spawned_flags"] = flags
+	var sid: int = int(state.get("stage_id", 1))
+	var grad: float = get_wave_hp_multiplier(wave_idx, sid)
+	var grad_tag: String = " · 石精强度 ×%.2f" % grad if (wave_idx > 0 or sid > 1) else ""
 	ctx.show_wave_banner(
-		"第 %d / %d 波 · %s" % [wave_idx + 1, waves.size(), String(w.get("title", ""))],
+		"第 %d / %d 波 · %s%s" % [wave_idx + 1, waves.size(), String(w.get("title", "")), grad_tag],
 		String(w.get("banner", ""))
 	)
 
@@ -99,7 +111,23 @@ static func spawn_enemy(ctx: MatchContextRef, spec: Dictionary) -> void:
 		return
 	var kind: String = String(spec.get("kind", "grunt"))
 	var def: Dictionary = GameData.get_enemy(kind)
-	var hp: float = round(float(def.get("hp", 75.0)) * float(state.get("enemy_hp_mult", 1.0)))
+	var is_boss: bool = bool(def.get("is_boss", false))
+	var wave_idx: int = maxi(0, int(state.get("wave_index", 0)))
+	var stage_id: int = maxi(1, int(state.get("stage_id", 1)))
+	var diff_mult: float = float(state.get("enemy_hp_mult", 1.0))
+
+	var hp: float
+	var eff_armor: float = float(def.get("armor", 0.0))
+	var eff_speed: float = float(def.get("speed", 2.0))
+	if is_boss:
+		var boss_stage_mult: float = 1.0 + 0.06 * float(stage_id - 1)
+		hp = round(float(def.get("hp", 21000.0)) * diff_mult * boss_stage_mult)
+	else:
+		var grad_mult: float = get_wave_hp_multiplier(wave_idx, stage_id)
+		hp = round(float(def.get("hp", 75.0)) * diff_mult * grad_mult)
+		if kind != "gem_pebble":
+			eff_armor = minf(0.76, eff_armor + minf(0.22, float(wave_idx) * 0.022))
+			eff_speed = eff_speed * (1.0 + minf(0.20, float(wave_idx) * 0.018))
 
 	var node: Node3D = ModelFactory.create_enemy_node(kind)
 	var p0: Vector3 = path[0]
@@ -121,7 +149,6 @@ static func spawn_enemy(ctx: MatchContextRef, spec: Dictionary) -> void:
 	var bd_raw: Variant = stage.get("baby_dragon_pos", path[path.size() - 1])
 	var bd_pos: Vector3 = bd_raw as Vector3 if bd_raw is Vector3 else (path[path.size() - 1] as Vector3)
 
-	var is_boss: bool = bool(def.get("is_boss", false))
 	var enemies: Array = state.get("enemies", [])
 	enemies.append({
 		"id": "en_%d" % ctx.alloc_id(),
@@ -136,8 +163,8 @@ static func spawn_enemy(ctx: MatchContextRef, spec: Dictionary) -> void:
 		"dz": init_dz,
 		"hp": hp,
 		"max_hp": hp,
-		"speed": float(def.get("speed", 2.0)),
-		"armor": float(def.get("armor", 0.0)),
+		"speed": eff_speed,
+		"armor": eff_armor,
 		"dmg_base": int(def.get("damage", 1)),
 		"gold": int(def.get("gold", 10)),
 		"xp": int(def.get("xp", 8)),
@@ -949,6 +976,11 @@ static func _check_wave_and_end_state(ctx: MatchContextRef) -> void:
 
 
 static func _resolve_lane_path(stage: Dictionary, lane: String) -> Array:
+	var extra_v: Variant = stage.get("extra_paths", null)
+	if extra_v is Dictionary and (extra_v as Dictionary).has(lane):
+		var ep: Variant = (extra_v as Dictionary)[lane]
+		if ep is Array and not (ep as Array).is_empty():
+			return ep as Array
 	var top_path: Array = stage.get("path_top", [])
 	if lane == "top":
 		return top_path
