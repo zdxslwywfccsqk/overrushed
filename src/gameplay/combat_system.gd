@@ -59,6 +59,23 @@ static func get_wave_hp_multiplier(wave_idx: int, stage_id: int) -> float:
 	return wave_mult * stage_mult
 
 
+## Per-stage kill bounty pacing so every stage (5 to 12 waves) yields enough gold to max ~60% of all map pads.
+static func get_stage_gold_pacing(stage_id: int) -> float:
+	match stage_id:
+		1:
+			return 1.00
+		2:
+			return 0.56
+		3:
+			return 0.50
+		4:
+			return 0.46
+		5:
+			return 0.34
+		_:
+			return 0.46
+
+
 ## Initializes wave spawn timeline and triggers the wave banner announcement.
 static func start_wave(ctx: MatchContextRef, wave_idx: int) -> void:
 	var state: Dictionary = ctx.state
@@ -189,8 +206,9 @@ static func spawn_enemy(ctx: MatchContextRef, spec: Dictionary) -> void:
 		"knockback_immune": bool(def.get("knockback_immune", false)),
 		"ice_boost": bool(def.get("ice_boost", false)),
 		"dmg_base": int(def.get("damage", 1)),
-		"gold": int(def.get("gold", 10)),
+		"gold": int(def.get("gold", 15)) if (is_boss or kind == "gem_pebble") else maxi(6, int(round(float(def.get("gold", 15)) * get_stage_gold_pacing(stage_id)))),
 		"xp": int(def.get("xp", 8)),
+		"res_warn_cd": 0.0,
 		"flying": bool(def.get("flying", false)),
 		"is_boss": is_boss,
 		"coop_shield_hp": 0.0,
@@ -417,15 +435,20 @@ static func apply_damage(ctx: MatchContextRef, e: Dictionary, raw_dmg: float, op
 		if eff_res <= 0.0:
 			eff_res = float(e.get("armor", 0.0))
 		if eff_res > 0.0:
-			var w_bump: float = minf(0.06, float(maxi(0, int(state.get("wave_index", 0)))) * 0.008)
-			eff_res = minf(0.88, eff_res + w_bump)
+			var w_bump: float = minf(0.03, float(maxi(0, int(state.get("wave_index", 0)))) * 0.004)
+			eff_res = minf(0.95, eff_res + w_bump)
 		if float(e.get("acid_timer", 0.0)) > 0.0:
-			eff_res *= 0.55
+			eff_res *= 0.70
 		var bypass: float = clampf(float(opts.get("armor_bypass", 0.0)), 0.0, 1.0)
 		if bypass > 0.0:
-			eff_res *= (1.0 - bypass * 0.45)
+			eff_res *= (1.0 - bypass * 0.15)
+		if eff_res >= 0.72 and float(e.get("res_warn_cd", 0.0)) <= 0.0:
+			e["res_warn_cd"] = 2.4
+			var wtxt: String = "🛡️ 高物抗!" if dmg_type == "phys" else ("⚡ 高魔抗!" if dmg_type == "elem" else "🔥 高炮抗!")
+			var wcol: Color = Color(0.84, 0.90, 0.98) if dmg_type == "phys" else (Color(0.36, 0.94, 1.0) if dmg_type == "elem" else Color(1.0, 0.44, 0.30))
+			ctx.add_floater(float(e.get("x", 0.0)), float(e.get("z", 0.0)) - 0.35, wtxt, wcol, 13)
 
-	var aegis_mult: float = 0.65 if (bool(e.get("aegis_buffed", false)) and dmg_type != "true") else 1.0
+	var aegis_mult: float = 0.60 if (bool(e.get("aegis_buffed", false)) and dmg_type != "true") else 1.0
 	var dmg: float = maxf(2.0, round(raw_dmg * crit * honey_mult * (1.0 - eff_res) * aegis_mult))
 	var hp_pct: float = float(opts.get("hp_pct_dmg", 0.0))
 	if hp_pct > 0.0:
@@ -602,6 +625,7 @@ static func _update_enemies(ctx: MatchContextRef, dt: float) -> void:
 	for e_v in enemies:
 		var e: Dictionary = e_v
 		e["hit_flash"] = maxf(0.0, float(e.get("hit_flash", 0.0)) - dt)
+		e["res_warn_cd"] = maxf(0.0, float(e.get("res_warn_cd", 0.0)) - dt)
 		e["slow_timer"] = maxf(0.0, float(e.get("slow_timer", 0.0)) - dt)
 		e["vuln_timer"] = maxf(0.0, float(e.get("vuln_timer", 0.0)) - dt)
 		e["honey_vuln_timer"] = maxf(0.0, float(e.get("honey_vuln_timer", 0.0)) - dt)

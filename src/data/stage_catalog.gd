@@ -104,7 +104,7 @@ const STAGES: Dictionary = {
 				"wave": 1,
 				"title": "溪石先锋队",
 				"prep_time": 12.0,
-				"reward_gold": 25,
+				"reward_gold": 420,
 				"banner": "第 1 波 · 100 HP 鹅卵石先锋分三轮涌向橡树村！趁 1000G 启动资金迅速在中央布防！",
 				"groups": [
 					{"type": "grunt", "count": 8, "interval": 1.05, "lane": "top", "delay": 0.0},
@@ -116,7 +116,7 @@ const STAGES: Dictionary = {
 				"wave": 2,
 				"title": "铁盾与磁石骚扰",
 				"prep_time": 10.0,
-				"reward_gold": 32,
+				"reward_gold": 560,
 				"banner": "第 2 波 · 80%物抗铁皮盾石兵与 80%炮抗磁石偷塔石精联袂登场！快配元素风车+弹弓！",
 				"groups": [
 					{"type": "grunt", "count": 8, "interval": 0.95, "lane": "top", "delay": 0.0},
@@ -128,7 +128,7 @@ const STAGES: Dictionary = {
 				"wave": 3,
 				"title": "熔火与铁盾夹击",
 				"prep_time": 10.0,
-				"reward_gold": 40,
+				"reward_gold": 740,
 				"banner": "第 3 波 · 80%炮抗黑曜火石精纵火登场，配合铁盾与磁石兵三路施压！",
 				"groups": [
 					{"type": "iron_shield", "count": 6, "interval": 1.25, "lane": "top", "delay": 0.0},
@@ -140,7 +140,7 @@ const STAGES: Dictionary = {
 				"wave": 4,
 				"title": "水晶空袭与全军压境",
 				"prep_time": 10.0,
-				"reward_gold": 50,
+				"reward_gold": 960,
 				"banner": "第 4 波 · 80%元素抗浮空水晶石灵高空袭来！弹弓+元素+火炮三系互补迎战！",
 				"groups": [
 					{"type": "balloon", "count": 6, "interval": 1.40, "lane": "top", "delay": 0.0},
@@ -153,7 +153,7 @@ const STAGES: Dictionary = {
 				"wave": 5,
 				"title": "苔藓花岗岩巨像王降临",
 				"prep_time": 12.0,
-				"reward_gold": 80,
+				"reward_gold": 1200,
 				"banner": "最终波 · 🗿 210000 超巨血苔藓花岗岩巨像王率领五系先锋踏平村口！双钟破盾+分支全开！",
 				"groups": [
 					{"type": "boss", "count": 1, "interval": 1.0, "lane": "mid", "delay": 0.5},
@@ -261,7 +261,7 @@ const STAGES: Dictionary = {
 				"wave": 1,
 				"title": "环城石精先锋",
 				"prep_time": 12.0,
-				"reward_gold": 25,
+				"reward_gold": 200,
 				"banner": "第 1 波 · 鹅卵石先锋沿环城南北巷与北口三轮进犯！",
 				"groups": [
 					{"type": "grunt", "count": 10, "interval": 1.00, "lane": "top", "delay": 0.0},
@@ -273,7 +273,7 @@ const STAGES: Dictionary = {
 				"wave": 2,
 				"title": "钻地鼹石潜入",
 				"prep_time": 10.0,
-				"reward_gold": 30,
+				"reward_gold": 240,
 				"banner": "第 2 波 · 新敌🕳️钻地鼹石精登场！快在路口建橡木哨所把它震出地面！",
 				"groups": [
 					{"type": "iron_shield", "count": 8, "interval": 1.25, "lane": "top", "delay": 0.0},
@@ -285,7 +285,7 @@ const STAGES: Dictionary = {
 				"wave": 3,
 				"title": "裂岩母石分裂潮",
 				"prep_time": 10.0,
-				"reward_gold": 36,
+				"reward_gold": 280,
 				"banner": "第 3 波 · 新敌💥裂岩母石怪(75%物抗)登场，死后爆裂 3 只小碎石，快用火炮清场！",
 				"groups": [
 					{"type": "splitter", "count": 4, "interval": 1.75, "lane": "top", "delay": 0.0},
@@ -297,7 +297,7 @@ const STAGES: Dictionary = {
 				"wave": 4,
 				"title": "青苔祭司治疗阵",
 				"prep_time": 10.0,
-				"reward_gold": 42,
+				"reward_gold": 340,
 				"banner": "第 4 波 · 新敌🌿青苔石祭司(85%元素抗)为周围石精回血净减速！连弩优先斩首！",
 				"groups": [
 					{"type": "moss_priest", "count": 4, "interval": 1.85, "lane": "top", "delay": 0.0},
@@ -310,7 +310,7 @@ const STAGES: Dictionary = {
 				"wave": 5,
 				"title": "石化藤妖封塔突袭",
 				"prep_time": 10.0,
-				"reward_gold": 50,
+				"reward_gold": 400,
 				"banner": "第 5 波 · 新敌🕸️石化藤石妖(80%炮抗)路过封印防御塔！英雄跑过去按 E/J 砸碎解封！",
 				"groups": [
 					{"type": "vine_seal", "count": 4, "interval": 1.80, "lane": "top", "delay": 0.0},
@@ -323,7 +323,7 @@ const STAGES: Dictionary = {
 				"wave": 6,
 				"title": "藤蔓治愈分裂合击",
 				"prep_time": 10.0,
-				"reward_gold": 56,
+				"reward_gold": 460,
 				"banner": "第 6 波 · 封塔+奶妈+分裂+空军四重战术齐至，双人分工救塔与集火！",
 				"groups": [
 					{"type": "vine_seal", "count": 6, "interval": 1.60, "lane": "top", "delay": 0.0},
@@ -336,7 +336,7 @@ const STAGES: Dictionary = {
 				"wave": 7,
 				"title": "环城精锐总攻",
 				"prep_time": 10.0,
-				"reward_gold": 64,
+				"reward_gold": 540,
 				"banner": "第 7 波 · 全套机制石精倾巢而出，备好 Lv.4/5 分支塔迎战关底巨像王！",
 				"groups": [
 					{"type": "splitter", "count": 8, "interval": 1.45, "lane": "top", "delay": 0.0},
@@ -350,7 +350,7 @@ const STAGES: Dictionary = {
 				"wave": 8,
 				"title": "苔藓花岗岩巨像王再临",
 				"prep_time": 12.0,
-				"reward_gold": 95,
+				"reward_gold": 700,
 				"banner": "最终波 · 🗿 222600 超巨血苔藓花岗岩巨像王率领藤妖与祭司团苏醒！全力守卫西口树屋！",
 				"groups": [
 					{"type": "boss", "count": 1, "interval": 1.0, "lane": "top", "delay": 0.5},
@@ -460,7 +460,7 @@ const STAGES: Dictionary = {
 				"wave": 1,
 				"title": "北岭石精侦察队",
 				"prep_time": 12.0,
-				"reward_gold": 26,
+				"reward_gold": 180,
 				"banner": "第 1 波 · 鹅卵石先锋沿峰顶大回环与双支道涌来，趁早在西南汇合口布防！",
 				"groups": [
 					{"type": "grunt", "count": 12, "interval": 0.98, "lane": "top", "delay": 0.0},
@@ -472,7 +472,7 @@ const STAGES: Dictionary = {
 				"wave": 2,
 				"title": "火药自爆石奇袭",
 				"prep_time": 10.0,
-				"reward_gold": 32,
+				"reward_gold": 210,
 				"banner": "第 2 波 · 新敌💣爆裂火药石高速扑向路障与英雄！远程点杀防止自爆！",
 				"groups": [
 					{"type": "iron_shield", "count": 6, "interval": 1.25, "lane": "mid", "delay": 0.0},
@@ -484,7 +484,7 @@ const STAGES: Dictionary = {
 				"wave": 3,
 				"title": "催眠风铃空袭",
 				"prep_time": 10.0,
-				"reward_gold": 38,
+				"reward_gold": 240,
 				"banner": "第 3 波 · 新敌💤催眠风铃石灵(80%物抗)浮空催眠英雄！队友按 E/J 立刻拍醒！",
 				"groups": [
 					{"type": "splitter", "count": 5, "interval": 1.55, "lane": "top", "delay": 0.0},
@@ -496,7 +496,7 @@ const STAGES: Dictionary = {
 				"wave": 4,
 				"title": "石巢召唤大军",
 				"prep_time": 10.0,
-				"reward_gold": 44,
+				"reward_gold": 280,
 				"banner": "第 4 波 · 新敌🥚石巢召唤师(85%元素抗)源源不断生小怪！快用物理连弩集火斩首！",
 				"groups": [
 					{"type": "nest_summoner", "count": 4, "interval": 2.00, "lane": "top", "delay": 0.0},
@@ -509,7 +509,7 @@ const STAGES: Dictionary = {
 				"wave": 5,
 				"title": "山谷罡风 · 万血重盾现身",
 				"prep_time": 10.0,
-				"reward_gold": 50,
+				"reward_gold": 320,
 				"banner": "第 5 波 · 🌪️ 罡风骤起！新敌🗿万血玄武重盾石魔(85%物抗+65%炮抗)登场，快用元素风车击溃！",
 				"groups": [
 					{"type": "knight", "count": 2, "interval": 2.60, "lane": "top", "delay": 0.0},
@@ -522,7 +522,7 @@ const STAGES: Dictionary = {
 				"wave": 6,
 				"title": "重盾石巢藤蔓总压",
 				"prep_time": 10.0,
-				"reward_gold": 56,
+				"reward_gold": 360,
 				"banner": "第 6 波 · 玄武重盾掩护石巢召唤师与石化藤妖三路狂袭！",
 				"groups": [
 					{"type": "knight", "count": 3, "interval": 2.30, "lane": "top", "delay": 0.0},
@@ -535,7 +535,7 @@ const STAGES: Dictionary = {
 				"wave": 7,
 				"title": "花岗巨像王前锋",
 				"prep_time": 11.0,
-				"reward_gold": 70,
+				"reward_gold": 420,
 				"banner": "第 7 波 · 🗿 235200 血花岗岩巨像王率领重盾与风铃团强渡北峰大回环！",
 				"groups": [
 					{"type": "boss", "count": 1, "interval": 1.0, "lane": "top", "delay": 0.6},
@@ -548,7 +548,7 @@ const STAGES: Dictionary = {
 				"wave": 8,
 				"title": "岩盾自爆催眠团",
 				"prep_time": 10.0,
-				"reward_gold": 68,
+				"reward_gold": 480,
 				"banner": "第 8 波 · 重盾石魔纵队掩护石巢、火药自爆石与催眠石灵推进！",
 				"groups": [
 					{"type": "knight", "count": 6, "interval": 1.95, "lane": "top", "delay": 0.0},
@@ -561,7 +561,7 @@ const STAGES: Dictionary = {
 				"wave": 9,
 				"title": "曜金石卫总攻",
 				"prep_time": 11.0,
-				"reward_gold": 78,
+				"reward_gold": 560,
 				"banner": "第 9 波 · 太阳神近卫重盾与奶妈封塔团三路压境！备足金币与爆炒红椒！",
 				"groups": [
 					{"type": "knight", "count": 8, "interval": 1.85, "lane": "top", "delay": 0.0},
@@ -574,7 +574,7 @@ const STAGES: Dictionary = {
 				"wave": 10,
 				"title": "曜金太阳神石像决战",
 				"prep_time": 13.0,
-				"reward_gold": 130,
+				"reward_gold": 750,
 				"banner": "第一章终章 · ☀️ 425600 血曜金太阳神石像降临！双人合击粉碎神盾！",
 				"groups": [
 					{"type": "boss_paladin", "count": 1, "interval": 1.0, "lane": "top", "delay": 0.8},
@@ -692,7 +692,7 @@ const STAGES: Dictionary = {
 				"wave": 1,
 				"title": "冰砾冲锋先锋",
 				"prep_time": 12.0,
-				"reward_gold": 28,
+				"reward_gold": 200,
 				"banner": "第 1 波 · 第二章新敌❄️冰砾冲锋怪(80%元素抗·冰面疾行)四路扑向中央树屋！快建弹弓与火炮！",
 				"groups": [
 					{"type": "frost_runner", "count": 6, "interval": 1.05, "lane": "top", "delay": 0.0},
@@ -706,7 +706,7 @@ const STAGES: Dictionary = {
 				"wave": 2,
 				"title": "隐雾玉石潜行",
 				"prep_time": 10.0,
-				"reward_gold": 34,
+				"reward_gold": 230,
 				"banner": "第 2 波 · 新敌👻隐雾玉石精(80%炮抗·潜行隐身)登场！靠近哨所、英雄或炼金磨坊立刻破隐！",
 				"groups": [
 					{"type": "frost_runner", "count": 12, "interval": 0.90, "lane": "mid", "delay": 0.0},
@@ -718,7 +718,7 @@ const STAGES: Dictionary = {
 				"wave": 3,
 				"title": "寒冰石巫封塔阵",
 				"prep_time": 10.0,
-				"reward_gold": 40,
+				"reward_gold": 260,
 				"banner": "第 3 波 · 新敌🧊寒冰封塔石巫(85%元素抗)远程冰封炮塔与灶房！快按 E/J 砸冰解冻！",
 				"groups": [
 					{"type": "frost_mage", "count": 5, "interval": 1.50, "lane": "bot", "delay": 0.0},
@@ -730,7 +730,7 @@ const STAGES: Dictionary = {
 				"wave": 4,
 				"title": "重力泥沼与碾压巨砾",
 				"prep_time": 10.0,
-				"reward_gold": 46,
+				"reward_gold": 300,
 				"banner": "第 4 波 · 新敌🪨震地重力石傀(85%物抗·禁抛投)与☄️免击退碾压巨砾(85%炮抗)双路冲锋！",
 				"groups": [
 					{"type": "boar", "count": 4, "interval": 1.90, "lane": "top", "delay": 0.0},
@@ -742,7 +742,7 @@ const STAGES: Dictionary = {
 				"wave": 5,
 				"title": "霜枫五系全面压境",
 				"prep_time": 10.0,
-				"reward_gold": 54,
+				"reward_gold": 340,
 				"banner": "第 5 波 · 重力、巨砾、隐雾、冰巫四象限合围！双人分守南北象限！",
 				"groups": [
 					{"type": "boar", "count": 6, "interval": 1.70, "lane": "top", "delay": 0.0},
@@ -755,7 +755,7 @@ const STAGES: Dictionary = {
 				"wave": 6,
 				"title": "玄武重力铁壁潮",
 				"prep_time": 10.0,
-				"reward_gold": 60,
+				"reward_gold": 380,
 				"banner": "第 6 波 · 重力石傀携玄武重盾与碾压巨砾猛扑中心广场！",
 				"groups": [
 					{"type": "knight", "count": 3, "interval": 2.25, "lane": "south", "delay": 0.0},
@@ -768,7 +768,7 @@ const STAGES: Dictionary = {
 				"wave": 7,
 				"title": "花岗巨像王西袭",
 				"prep_time": 11.0,
-				"reward_gold": 75,
+				"reward_gold": 440,
 				"banner": "第 7 波 · 🗿 247800 血花岗岩巨像王率领重力与隐雾部队沿西路直压聚心广场！",
 				"groups": [
 					{"type": "boss", "count": 1, "interval": 1.0, "lane": "top", "delay": 0.6},
@@ -782,7 +782,7 @@ const STAGES: Dictionary = {
 				"wave": 8,
 				"title": "寒晶重甲重力洪流",
 				"prep_time": 10.0,
-				"reward_gold": 70,
+				"reward_gold": 500,
 				"banner": "第 8 波 · 四路玄武石魔、重力石傀、碾压巨砾与冰巫齐进！",
 				"groups": [
 					{"type": "knight", "count": 7, "interval": 1.90, "lane": "top", "delay": 0.0},
@@ -795,7 +795,7 @@ const STAGES: Dictionary = {
 				"wave": 9,
 				"title": "冰岩亲卫合围",
 				"prep_time": 11.0,
-				"reward_gold": 80,
+				"reward_gold": 580,
 				"banner": "第 9 波 · 寒晶巨像重甲亲卫四面压境！升满 Lv.5 分支塔准备终极决战！",
 				"groups": [
 					{"type": "knight", "count": 9, "interval": 1.80, "lane": "south", "delay": 0.0},
@@ -808,7 +808,7 @@ const STAGES: Dictionary = {
 				"wave": 10,
 				"title": "寒晶符文冰岩巨像降临",
 				"prep_time": 13.0,
-				"reward_gold": 135,
+				"reward_gold": 800,
 				"banner": "最终波 · 💎 336300 血寒晶符文冰岩巨像(55%元素抗)降临聚心广场！双人破盾全力集火！",
 				"groups": [
 					{"type": "boss_frost", "count": 1, "interval": 1.0, "lane": "bot", "delay": 0.6},
@@ -931,7 +931,7 @@ const STAGES: Dictionary = {
 				"wave": 1,
 				"title": "双脉冰砾前锋",
 				"prep_time": 12.0,
-				"reward_gold": 30,
+				"reward_gold": 200,
 				"banner": "第 1 波 · 冰砾冲锋怪与鹅卵石先锋沿西翼直道与东翼三叉汇向西北树屋！双人左右分防！",
 				"groups": [
 					{"type": "frost_runner", "count": 9, "interval": 1.00, "lane": "top", "delay": 0.0},
@@ -944,7 +944,7 @@ const STAGES: Dictionary = {
 				"wave": 2,
 				"title": "磁暴缴械突袭",
 				"prep_time": 10.0,
-				"reward_gold": 36,
+				"reward_gold": 220,
 				"banner": "第 2 波 · 新敌🌀缴械磁暴石妖(85%元素抗·浮空沉默掉料)携隐雾玉石突袭双脉！",
 				"groups": [
 					{"type": "jade_stealth", "count": 8, "interval": 1.25, "lane": "ne", "delay": 0.0},
@@ -956,7 +956,7 @@ const STAGES: Dictionary = {
 				"wave": 3,
 				"title": "圣光壁垒光环阵",
 				"prep_time": 10.0,
-				"reward_gold": 42,
+				"reward_gold": 250,
 				"banner": "第 3 波 · 新敌✨圣光壁垒石卫(全抗45%·周围35%减伤光环)登场！优先集火斩首！",
 				"groups": [
 					{"type": "frost_mage", "count": 6, "interval": 1.40, "lane": "se", "delay": 0.0},
@@ -968,7 +968,7 @@ const STAGES: Dictionary = {
 				"wave": 4,
 				"title": "古石棺空军伏兵",
 				"prep_time": 10.0,
-				"reward_gold": 48,
+				"reward_gold": 280,
 				"banner": "第 4 波 · 新敌⚰️古石棺魔像(85%物抗+80%炮抗·死后爆2只空军)登场！电塔破棺+连弩防空！",
 				"groups": [
 					{"type": "coffin_golem", "count": 4, "interval": 2.20, "lane": "top", "delay": 0.0},
@@ -980,7 +980,7 @@ const STAGES: Dictionary = {
 				"wave": 5,
 				"title": "地心钻岩巨兽破土",
 				"prep_time": 10.0,
-				"reward_gold": 55,
+				"reward_gold": 320,
 				"banner": "第 5 波 · 新敌🌋万血地心钻岩巨兽(75%物抗+80%元素抗·半血强遁地)登场！专吃火炮+蒸汽波震出！",
 				"groups": [
 					{"type": "magma_driller", "count": 4, "interval": 2.30, "lane": "ne", "delay": 0.0},
@@ -993,7 +993,7 @@ const STAGES: Dictionary = {
 				"wave": 6,
 				"title": "寒风骤起 · 终极四精英合流",
 				"prep_time": 10.0,
-				"reward_gold": 62,
+				"reward_gold": 360,
 				"banner": "第 6 波 · 🌪️ 霜枫北关狂风骤起！钻岩+石棺+壁垒+磁暴四精英双脉齐压！",
 				"groups": [
 					{"type": "magma_driller", "count": 5, "interval": 2.15, "lane": "top", "delay": 0.0},
@@ -1006,7 +1006,7 @@ const STAGES: Dictionary = {
 				"wave": 7,
 				"title": "花岗巨像王西路强攻",
 				"prep_time": 11.0,
-				"reward_gold": 78,
+				"reward_gold": 420,
 				"banner": "第 7 波 · 🗿 260400 血花岗岩巨像王率领钻岩与石棺团强冲西翼直道！",
 				"groups": [
 					{"type": "boss", "count": 1, "interval": 1.0, "lane": "top", "delay": 0.6},
@@ -1020,7 +1020,7 @@ const STAGES: Dictionary = {
 				"wave": 8,
 				"title": "东翼地心重甲洪流",
 				"prep_time": 10.0,
-				"reward_gold": 72,
+				"reward_gold": 460,
 				"banner": "第 8 波 · 三叉口汇入钻岩巨兽、古石棺、圣光壁垒与重力石傀！",
 				"groups": [
 					{"type": "magma_driller", "count": 7, "interval": 1.95, "lane": "ne", "delay": 0.0},
@@ -1033,7 +1033,7 @@ const STAGES: Dictionary = {
 				"wave": 9,
 				"title": "寒晶巨像东路压境",
 				"prep_time": 11.0,
-				"reward_gold": 88,
+				"reward_gold": 520,
 				"banner": "第 9 波 · 💎 353400 血寒晶符文冰岩巨像自东脉三叉杀来！",
 				"groups": [
 					{"type": "boss_frost", "count": 1, "interval": 1.0, "lane": "bot", "delay": 0.6},
@@ -1047,7 +1047,7 @@ const STAGES: Dictionary = {
 				"wave": 10,
 				"title": "五口三系抗性总攻",
 				"prep_time": 11.0,
-				"reward_gold": 85,
+				"reward_gold": 580,
 				"banner": "第 10 波 · 钻岩+石棺+壁垒+玄武重盾五口齐发！三系满配火力缺一不可！",
 				"groups": [
 					{"type": "magma_driller", "count": 9, "interval": 1.75, "lane": "top", "delay": 0.0},
@@ -1060,7 +1060,7 @@ const STAGES: Dictionary = {
 				"wave": 11,
 				"title": "太阳神亲卫终极阵",
 				"prep_time": 12.0,
-				"reward_gold": 95,
+				"reward_gold": 660,
 				"banner": "第 11 波 · 终极 Boss 前最后一波满编三抗亲卫！点满 Lv.5 与双秘技！",
 				"groups": [
 					{"type": "magma_driller", "count": 10, "interval": 1.65, "lane": "top", "delay": 0.0},
@@ -1073,7 +1073,7 @@ const STAGES: Dictionary = {
 				"wave": 12,
 				"title": "曜金太阳神石像终极决战",
 				"prep_time": 14.0,
-				"reward_gold": 180,
+				"reward_gold": 900,
 				"banner": "第二章终章 · ☀️ 471200 超巨血曜金太阳神石像携五路终极石精军团降临！双人全力守卫北关！",
 				"groups": [
 					{"type": "boss_paladin", "count": 1, "interval": 1.0, "lane": "bot", "delay": 0.8},

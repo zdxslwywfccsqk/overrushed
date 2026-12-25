@@ -123,23 +123,26 @@ func _run_suite() -> void:
 			int(boss["max_hp"]),
 		])
 
-	# Verify 100 -> 10,000 HP Tier Pyramid, 26 Enemies, 1000G Start Gold, Monotonic 45-Wave Curves, & -20% Bounties
+	# Verify 100 -> 10,000 HP Tier Pyramid, 26 Enemies, 1000G Start Gold, Monotonic 45-Wave Curves, & 60%-Maxed-Pad Economy
 	assert(absf(combat_sys.get_wave_hp_multiplier(0, 1) - 1.0) < 0.001, "Stage 1 Wave 1 must stay exact 1.0x")
 	assert(combat_sys.get_wave_hp_multiplier(4, 1) > 2.0, "Wave 5 multiplier must exceed 2.0x")
-	assert(int(gd.get_enemy("grunt")["gold"]) == 7 and int(gd.get_enemy("boss")["gold"]) == 80, "Enemy bounties must stay -20%")
+	assert(int(gd.get_enemy("grunt")["gold"]) == 15 and int(gd.get_enemy("boss")["gold"]) == 350, "v5.1 60%-pad economy bounties must be active")
 	assert(float(gd.get_enemy("grunt")["hp"]) == 100.0 and float(gd.get_enemy("poacher")["hp"]) == 350.0 and float(gd.get_enemy("arson")["hp"]) == 800.0, "T1-T3 HP tiers must be 100 / 350 / 800")
-	assert(float(gd.get_enemy("balloon")["hp"]) == 900.0 and float(gd.get_enemy("boar")["hp"]) == 4500.0 and float(gd.get_enemy("knight")["hp"]) == 10000.0 and float(gd.get_enemy("magma_driller")["hp"]) == 10000.0, "Mid-to-10000 HP tiers must match v5.0 roster")
+	assert(float(gd.get_enemy("balloon")["hp"]) == 900.0 and float(gd.get_enemy("boar")["hp"]) == 4500.0 and float(gd.get_enemy("knight")["hp"]) == 10000.0 and float(gd.get_enemy("magma_driller")["hp"]) == 10000.0, "Mid-to-10000 HP tiers must match v5.1 roster")
 	assert(float(gd.get_enemy("boss")["hp"]) == 210000.0 and float(gd.get_enemy("boss_frost")["hp"]) == 285000.0 and float(gd.get_enemy("boss_paladin")["hp"]) == 380000.0, "All 3 bosses must be 210k-380k HP")
 	var seen_enemies: Dictionary = {}
 	for sid_c: int in [1, 2, 3, 4, 5]:
 		var st_c: Dictionary = gd.get_stage(sid_c)
 		assert(int(st_c["start_gold"]) == 1000, "Stage %d must start with 1000G" % sid_c)
 		var prev_wave_hp: float = 0.0
+		var stage_gold_total: float = float(st_c["start_gold"])
+		var g_pace: float = combat_sys.get_stage_gold_pacing(sid_c)
 		var waves_c: Array = st_c["waves"]
 		for wi: int in range(waves_c.size()):
 			var w_mult: float = combat_sys.get_wave_hp_multiplier(wi, sid_c)
 			var w_hp: float = 0.0
-			for grp_v: Variant in (waves_c[wi] as Dictionary)["groups"]:
+			var w_dict: Dictionary = waves_c[wi] as Dictionary
+			for grp_v: Variant in w_dict["groups"]:
 				var grp: Dictionary = grp_v as Dictionary
 				var gtype: String = String(grp["type"])
 				seen_enemies[gtype] = true
@@ -148,6 +151,10 @@ func _run_suite() -> void:
 				var mult_cnt: int = 1 if is_b else 3
 				var unit_hp: float = float(ed["hp"]) * ((1.0 + 0.06 * float(sid_c - 1)) if is_b else w_mult)
 				w_hp += unit_hp * float(int(grp["count"]) * mult_cnt)
+				var unit_g: float = float(ed["gold"]) if is_b else float(maxi(6, int(round(float(ed["gold"]) * g_pace))))
+				stage_gold_total += unit_g * float(int(grp["count"]) * mult_cnt)
+			if wi < waves_c.size() - 1:
+				stage_gold_total += float(w_dict.get("reward_gold", 0))
 			if wi == 0 and sid_c == 1 and w_hp > 10000.0:
 				push_error("Stage 1 Wave 1 total HP must be <= 10000, got %.0f" % w_hp)
 				quit(1)
@@ -157,6 +164,15 @@ func _run_suite() -> void:
 				quit(1)
 				return
 			prev_wave_hp = w_hp
+		var pad_cnt: int = (st_c["turret_pads"] as Array).size() + (st_c["road_pads"] as Array).size()
+		var target_60pct_gold: float = float(pad_cnt) * 0.60 * 945.0
+		print("   [ECON] Stage %d (%d pads): total_gold=%.0fG vs 60%%-maxed target=%.0fG (%.1f Lv.5 towers)" % [
+			sid_c, pad_cnt, stage_gold_total, target_60pct_gold, stage_gold_total / 945.0
+		])
+		if stage_gold_total < target_60pct_gold * 0.95 or stage_gold_total > target_60pct_gold * 1.75:
+			push_error("Stage %d total gold %.0fG out of 60%%-pad budget range (target %.0fG)" % [sid_c, stage_gold_total, target_60pct_gold])
+			quit(1)
+			return
 	var expected_22: Array[String] = [
 		"grunt", "iron_shield", "poacher", "balloon", "arson",
 		"splitter", "burrower", "moss_priest", "vine_seal",
@@ -327,18 +343,24 @@ func _run_suite() -> void:
 		combat_sys.spawn_enemy(ctrl.ctx, {"kind": ek26, "lane": "top"})
 	ctrl.sync_3d_scene(0.05)
 
-	# Hardcore 3-type resistance check: iron_shield (80% phys_res, 0% elem_res) vs balloon (80% elem_res, 0% phys_res)
+	# Hardcore 3-type resistance check: iron_shield (92% phys_res, 0% elem_res) resists even armor_bypass!
 	ctrl.ctx.state["enemies"].clear()
 	combat_sys.spawn_enemy(ctrl.ctx, {"kind": "iron_shield", "lane": "top"})
 	var sh_e: Dictionary = ctrl.ctx.state["enemies"][-1]
 	var hp0_sh: float = float(sh_e["hp"])
-	combat_sys.apply_damage(ctrl.ctx, sh_e, 100.0, {"dmg_type": "phys"})
+	combat_sys.apply_damage(ctrl.ctx, sh_e, 100.0, {"dmg_type": "phys", "armor_bypass": 0.35})
 	var phys_taken: float = hp0_sh - float(sh_e["hp"])
 	var hp1_sh: float = float(sh_e["hp"])
 	combat_sys.apply_damage(ctrl.ctx, sh_e, 100.0, {"dmg_type": "elem"})
 	var elem_taken: float = hp1_sh - float(sh_e["hp"])
-	if not (phys_taken <= 25.0 and elem_taken >= 95.0):
-		push_error("Hardcore phys_res failed: phys_taken=%.1f elem_taken=%.1f" % [phys_taken, elem_taken])
+	if not (phys_taken <= 14.0 and elem_taken >= 95.0):
+		push_error("Aggressive 92%% phys_res failed: phys_taken=%.1f elem_taken=%.1f" % [phys_taken, elem_taken])
+		quit(1)
+		return
+	# Verify flat KR tower build cost (no 1.45x duplicate tax)
+	var c_f1: int = turret_sys.get_summon_cost(ctrl.ctx.state, "frog")
+	if c_f1 != 70:
+		push_error("Flat KR frog build cost must remain 70G regardless of owned count, got %dG" % c_f1)
 		quit(1)
 		return
 

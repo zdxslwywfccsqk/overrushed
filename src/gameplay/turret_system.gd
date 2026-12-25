@@ -150,13 +150,11 @@ static func count_critter(state: Dictionary, kind: String) -> int:
 	return cnt
 
 
-## Returns the gold cost to build `kind` (unlimited tower count — no cap).
+## Returns the flat KR gold cost to build `kind` (unlimited tower count, zero duplicate-tower tax).
 static func get_summon_cost(state: Dictionary, kind: String) -> int:
 	var meta: Dictionary = GameData.get_critter(kind)
-	var owned: int = count_critter(state, kind)
-	var mult: float = 1.0 if owned == 0 else 1.45
 	var mods: Dictionary = state.get("mods", {})
-	return int(round(float(meta.get("cost", 50)) * mult * float(mods.get("cost_mult", 1.0))))
+	return int(round(float(meta.get("cost", 70)) * float(mods.get("cost_mult", 1.0))))
 
 
 ## Returns the gold cost for the next level step (Lv.1->2, 2->3, 3->4 branch, 4->5), or 0 at Lv.5.
@@ -950,7 +948,9 @@ static func _update_dragon(ctx: MatchContextRef, c: Dictionary, meta: Dictionary
 	var is_c: bool = bool(c.get("combo_powered", false)) or String(c.get("charge_type", "")) == "combo_core"
 	var is_s: bool = is_c or String(c.get("charge_type", "")) == "fried_chili"
 	var cd_mult: float = float(bdef.get("cd_mult", 1.0))
-	c["cooldown"] = (float(meta.get("fried_cd", 1.0)) if is_s else float(meta.get("raw_cd", 1.2))) * cd_mult
+	var cds: Array = meta["cd"]
+	var base_cd: float = float(cds[li]) * (0.88 if is_s else 1.0)
+	c["cooldown"] = base_cd * cd_mult
 	var fried_dmgs: Array = meta["fried_dmg"]
 	var raw_dmgs: Array = meta["raw_dmg"]
 	var aoes: Array = meta["aoe"]
@@ -1116,7 +1116,7 @@ static func _update_hedgehog(ctx: MatchContextRef, c: Dictionary, meta: Dictiona
 					if float(cand.get("hp", 0.0)) > float(toughest.get("hp", 0.0)) \
 					and origin.distance_to(Vector2(float(cand.get("x", 0.0)), float(cand.get("z", 0.0)))) <= rng:
 						toughest = cand
-				var th_dmg: float = 150.0 if th_lv == 1 else (240.0 if th_lv == 2 else 360.0)
+				var th_dmg: float = 260.0 if th_lv == 1 else (420.0 if th_lv == 2 else 640.0)
 				var tx: float = float(toughest.get("x", 0.0))
 				var tz: float = float(toughest.get("z", 0.0))
 				CombatSystemRef.apply_damage(ctx, toughest, th_dmg, {"armor_bypass": 1.0, "dmg_type": "true", "is_combo_ammo": true})
