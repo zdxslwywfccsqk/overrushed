@@ -9,6 +9,7 @@ extends RefCounted
 
 const MatLib = preload("res://src/rendering/material_library.gd")
 const EnemyCatalogRef = preload("res://src/data/enemy_catalog.gd")
+const AssetLib = preload("res://src/rendering/asset_library.gd")
 
 
 # === PUBLIC API ===
@@ -32,149 +33,174 @@ static func create_enemy_node(kind: String) -> Node3D:
 	var dome_r: float = 1.98
 	var dome_col: Color = Color(0.32, 0.90, 0.72, 0.30)
 
+	var built_cc0: bool = _build_cc0_enemy(kind, body_grp)
 	match kind:
 		"grunt":
-			_build_enemy_grunt(body_grp)
+			if not built_cc0:
+				_build_enemy_grunt(body_grp)
 			shadow_r = 0.54
 			hp_y = 1.56
 			stun_y = 1.34
 		"iron_shield":
-			_build_enemy_iron_shield(body_grp)
+			if not built_cc0:
+				_build_enemy_iron_shield(body_grp)
 			shadow_r = 0.60
 			hp_y = 1.72
 			stun_y = 1.48
 			ring_r = 0.68
 		"splitter":
-			_build_enemy_splitter(body_grp)
+			if not built_cc0:
+				_build_enemy_splitter(body_grp)
 			shadow_r = 0.68
 			hp_y = 1.84
 			stun_y = 1.56
 			ring_r = 0.76
 		"burrower":
-			_build_enemy_burrower(body_grp)
+			if not built_cc0:
+				_build_enemy_burrower(body_grp)
 			shadow_r = 0.56
 			hp_y = 1.62
 			stun_y = 1.38
 			ring_r = 0.64
 		"moss_priest":
-			_build_enemy_moss_priest(body_grp)
+			if not built_cc0:
+				_build_enemy_moss_priest(body_grp)
 			shadow_r = 0.58
 			hp_y = 1.92
 			stun_y = 1.66
 			ring_r = 0.66
 		"vine_seal":
-			_build_enemy_vine_seal(body_grp)
+			if not built_cc0:
+				_build_enemy_vine_seal(body_grp)
 			shadow_r = 0.58
 			hp_y = 1.86
 			stun_y = 1.60
 			ring_r = 0.66
 		"nest_summoner":
-			_build_enemy_nest_summoner(body_grp)
+			if not built_cc0:
+				_build_enemy_nest_summoner(body_grp)
 			shadow_r = 0.66
 			hp_y = 2.02
 			stun_y = 1.74
 			ring_r = 0.74
 		"hypno_chime":
-			_build_enemy_hypno_chime(body_grp)
+			if not built_cc0:
+				_build_enemy_hypno_chime(body_grp)
 			body_grp.position.y = 2.0
 			shadow_r = 0.54
 			hp_y = 3.46
 			stun_y = 3.16
 			ring_r = 0.68
 		"bomber_stone":
-			_build_enemy_bomber_stone(body_grp)
+			if not built_cc0:
+				_build_enemy_bomber_stone(body_grp)
 			shadow_r = 0.56
 			hp_y = 1.72
 			stun_y = 1.48
 			ring_r = 0.64
 		"frost_runner":
-			_build_enemy_frost_runner(body_grp)
+			if not built_cc0:
+				_build_enemy_frost_runner(body_grp)
 			shadow_r = 0.52
 			hp_y = 1.52
 			stun_y = 1.30
 			ring_r = 0.60
 		"frost_mage":
-			_build_enemy_frost_mage(body_grp)
+			if not built_cc0:
+				_build_enemy_frost_mage(body_grp)
 			shadow_r = 0.60
 			hp_y = 1.98
 			stun_y = 1.70
 			ring_r = 0.68
 		"jade_stealth":
-			_build_enemy_jade_stealth(body_grp)
+			if not built_cc0:
+				_build_enemy_jade_stealth(body_grp)
 			shadow_r = 0.52
 			hp_y = 1.70
 			stun_y = 1.46
 			ring_r = 0.62
 		"gravity_golem":
-			_build_enemy_gravity_golem(body_grp)
+			if not built_cc0:
+				_build_enemy_gravity_golem(body_grp)
 			shadow_r = 0.74
 			hp_y = 2.18
 			stun_y = 1.88
 			ring_r = 0.82
 		"coffin_golem":
-			_build_enemy_coffin_golem(body_grp)
+			if not built_cc0:
+				_build_enemy_coffin_golem(body_grp)
 			shadow_r = 0.72
 			hp_y = 2.28
 			stun_y = 1.96
 			ring_r = 0.80
 		"emp_imp":
-			_build_enemy_emp_imp(body_grp)
+			if not built_cc0:
+				_build_enemy_emp_imp(body_grp)
 			body_grp.position.y = 2.0
 			shadow_r = 0.56
 			hp_y = 3.48
 			stun_y = 3.18
 			ring_r = 0.70
 		"aegis_guard":
-			_build_enemy_aegis_guard(body_grp)
+			if not built_cc0:
+				_build_enemy_aegis_guard(body_grp)
 			shadow_r = 0.68
 			hp_y = 2.16
 			stun_y = 1.86
 			ring_r = 0.76
 		"magma_driller":
-			_build_enemy_magma_driller(body_grp)
+			if not built_cc0:
+				_build_enemy_magma_driller(body_grp)
 			shadow_r = 0.78
 			hp_y = 2.24
 			stun_y = 1.94
 			ring_r = 0.86
 		"knight":
-			_build_enemy_knight(body_grp)
+			if not built_cc0:
+				_build_enemy_knight(body_grp)
 			shadow_r = 0.66
 			hp_y = 1.94
 			stun_y = 1.68
 			ring_r = 0.74
 		"arson":
-			_build_enemy_arson(body_grp)
+			if not built_cc0:
+				_build_enemy_arson(body_grp)
 			shadow_r = 0.56
 			hp_y = 1.72
 			stun_y = 1.48
 			ring_r = 0.64
 		"poacher":
-			_build_enemy_poacher(body_grp)
+			if not built_cc0:
+				_build_enemy_poacher(body_grp)
 			shadow_r = 0.56
 			hp_y = 1.84
 			stun_y = 1.58
 			ring_r = 0.64
 		"balloon":
-			_build_enemy_balloon(root, body_grp)
+			if not built_cc0:
+				_build_enemy_balloon(root, body_grp)
 			body_grp.position.y = 2.0
 			shadow_r = 0.58
 			hp_y = 3.55
 			stun_y = 3.22
 			ring_r = 0.72
 		"boar":
-			_build_enemy_boar(body_grp)
+			if not built_cc0:
+				_build_enemy_boar(body_grp)
 			shadow_r = 0.72
 			hp_y = 1.62
 			stun_y = 1.38
 			ring_r = 0.80
 		"gem_pebble":
-			_build_enemy_gem_pebble(body_grp)
+			if not built_cc0:
+				_build_enemy_gem_pebble(body_grp)
 			shadow_r = 0.54
 			hp_y = 1.56
 			stun_y = 1.34
 			ring_r = 0.64
 		"boss":
-			_build_enemy_boss_granite(body_grp)
+			if not built_cc0:
+				_build_enemy_boss_granite(body_grp)
 			shadow_r = 1.40
 			hp_y = 2.92
 			stun_y = 2.60
@@ -183,7 +209,8 @@ static func create_enemy_node(kind: String) -> Node3D:
 			dome_r = 1.98
 			dome_col = Color(0.34, 0.92, 0.68, 0.30)
 		"boss_frost":
-			_build_enemy_boss_frost(body_grp)
+			if not built_cc0:
+				_build_enemy_boss_frost(body_grp)
 			shadow_r = 1.42
 			hp_y = 3.24
 			stun_y = 2.90
@@ -192,7 +219,8 @@ static func create_enemy_node(kind: String) -> Node3D:
 			dome_r = 2.08
 			dome_col = Color(0.42, 0.92, 1.0, 0.32)
 		"boss_paladin":
-			_build_enemy_boss_paladin(body_grp)
+			if not built_cc0:
+				_build_enemy_boss_paladin(body_grp)
 			shadow_r = 1.46
 			hp_y = 3.56
 			stun_y = 3.18
@@ -201,7 +229,8 @@ static func create_enemy_node(kind: String) -> Node3D:
 			dome_r = 2.22
 			dome_col = Color(1.0, 0.86, 0.30, 0.30)
 		_:
-			_build_enemy_grunt(body_grp)
+			if not built_cc0:
+				_build_enemy_grunt(body_grp)
 			shadow_r = 0.54
 			hp_y = 1.56
 			stun_y = 1.34
@@ -1868,3 +1897,404 @@ static func _build_enemy_magma_driller(body_grp: Node3D) -> void:
 	body_grp.add_child(sp)
 	for side: float in [-1.0, 1.0]:
 		MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.30, 0.36, 0.34)), obsi, Vector3(side * 0.34, 0.18, -0.06))
+
+
+# ============================================================================
+# v6.0 CC0 SCULPTED 3D STONE SPIRIT BUILDERS (KayKit + Kenney CC0)
+# ============================================================================
+
+static func _build_cc0_enemy(kind: String, body_grp: Node3D) -> bool:
+	if not AssetLib.has_model("rock_a"):
+		return false
+
+	var sock: ShaderMaterial = MatLib.make_toon_mat(Color(0.08, 0.08, 0.12))
+	var eye_amber: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.84, 0.22), {"emission": Color(1.0, 0.74, 0.14), "emission_strength": 1.65})
+	var eye_cyan: ShaderMaterial = MatLib.make_toon_mat(Color(0.42, 0.96, 1.0), {"emission": Color(0.28, 0.92, 1.0), "emission_strength": 1.75})
+	var eye_red: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.30, 0.18), {"emission": Color(1.0, 0.24, 0.10), "emission_strength": 1.75})
+	var eye_green: ShaderMaterial = MatLib.make_toon_mat(Color(0.46, 1.0, 0.42), {"emission": Color(0.32, 0.98, 0.28), "emission_strength": 1.65})
+	var eye_violet: ShaderMaterial = MatLib.make_toon_mat(Color(0.90, 0.54, 1.0), {"emission": Color(0.84, 0.38, 1.0), "emission_strength": 1.70})
+
+	match kind:
+		"grunt":
+			var m: Node3D = AssetLib.spawn("rock_a", 0.92, {"tint": Color(0.76, 0.84, 0.82)})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			var flw: Node3D = AssetLib.spawn("flower_yellow", 0.36)
+			if flw != null:
+				flw.position = Vector3(0.06, 0.80, -0.04)
+				body_grp.add_child(flw)
+			_add_carved_rune_eyes(body_grp, 0.14, 0.52, 0.42, 0.056, eye_amber, sock)
+			return true
+
+		"iron_shield":
+			var m: Node3D = AssetLib.spawn("rock_b", 1.12, {"tint": Color(0.68, 0.74, 0.86)})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			var sh: Node3D = AssetLib.spawn("gravestone", 1.05, {"tint": Color(0.92, 0.96, 1.05)})
+			if sh != null:
+				sh.position = Vector3(-0.34, 0.08, 0.42)
+				sh.rotation.y = 0.28
+				body_grp.add_child(sh)
+			_add_carved_rune_eyes(body_grp, 0.15, 0.68, 0.46, 0.058, eye_amber, sock)
+			return true
+
+		"splitter":
+			var m: Node3D = AssetLib.spawn("td_rocks_large", 1.24, {"tint": Color(1.05, 0.72, 0.54), "emission": Color(1.0, 0.48, 0.14), "emission_energy": 0.28})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			var mini: Node3D = AssetLib.spawn("rock_c", 0.46, {"tint": Color(0.86, 0.82, 0.76)})
+			if mini != null:
+				mini.position = Vector3(0.0, 1.06, -0.05)
+				body_grp.add_child(mini)
+			_add_carved_rune_eyes(body_grp, 0.18, 0.70, 0.54, 0.064, eye_amber, sock)
+			return true
+
+		"burrower":
+			var m: Node3D = AssetLib.spawn("rock_d", 0.98, {"tint": Color(0.76, 0.58, 0.42)})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			var drill_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.92, 0.76, 0.36), {"outline": true, "outline_width": 0.014, "specular_strength": 0.80})
+			MatLib.add_mesh(body_grp, MatLib.cyl(0.05, 0.26, 0.46, 8), drill_mat, Vector3(0.0, 0.46, 0.56), Vector3(PI * 0.5, 0.0, 0.0))
+			_add_carved_rune_eyes(body_grp, 0.14, 0.62, 0.44, 0.054, eye_amber, sock)
+			return true
+
+		"moss_priest":
+			var m: Node3D = AssetLib.spawn("stone_column", 1.38, {"tint": Color(0.56, 0.84, 0.58)})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			var mush: Node3D = AssetLib.spawn("mushroom_red", 0.42)
+			if mush != null:
+				mush.position = Vector3(0.0, 1.28, 0.0)
+				body_grp.add_child(mush)
+			MatLib.add_mesh(body_grp, MatLib.octa(0.18), eye_green, Vector3(0.46, 1.46, 0.24), Vector3.ZERO, Vector3.ONE, false)
+			_add_carved_rune_eyes(body_grp, 0.14, 0.88, 0.38, 0.056, eye_green, sock)
+			return true
+
+		"vine_seal":
+			var m: Node3D = AssetLib.spawn("nature_rock_tall_a", 1.36, {"tint": Color(0.42, 0.74, 0.48)})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			var vine_m: ShaderMaterial = MatLib.make_toon_mat(Color(0.38, 0.92, 0.28), {"emission": Color(0.28, 0.86, 0.20), "emission_strength": 0.90})
+			for i: int in range(3):
+				MatLib.add_mesh(body_grp, MatLib.torus(0.38, 0.46, 14, 6), vine_m, Vector3(0.0, 0.36 + float(i) * 0.32, 0.0), Vector3(0.28, float(i) * 0.8, 0.22))
+			_add_carved_rune_eyes(body_grp, 0.15, 0.84, 0.44, 0.058, eye_green, sock)
+			return true
+
+		"nest_summoner":
+			var m: Node3D = AssetLib.spawn("nature_rock_c", 1.34, {"tint": Color(0.74, 0.52, 0.88)})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			var cr: Node3D = AssetLib.spawn("crystal_large", 0.72, {"tint": Color(1.0, 0.46, 0.86), "emission": Color(0.95, 0.36, 0.80), "emission_energy": 0.65})
+			if cr != null:
+				cr.position = Vector3(0.0, 1.05, 0.0)
+				body_grp.add_child(cr)
+			_add_carved_rune_eyes(body_grp, 0.16, 0.82, 0.48, 0.060, eye_violet, sock)
+			return true
+
+		"hypno_chime":
+			var m: Node3D = AssetLib.spawn("ufo_a", 0.92, {"tint": Color(0.84, 0.56, 1.05), "emission": Color(0.76, 0.38, 1.0), "emission_energy": 0.36})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			_add_carved_rune_eyes(body_grp, 0.16, 0.46, 0.42, 0.058, eye_violet, sock)
+			var sp: Node3D = Node3D.new()
+			sp.name = "Spinner"
+			sp.position = Vector3(0.0, 0.42, 0.0)
+			for i: int in range(3):
+				var a: float = float(i) * TAU / 3.0
+				MatLib.add_mesh(sp, MatLib.octa(0.11), eye_violet, Vector3(cos(a) * 0.68, 0.0, sin(a) * 0.68), Vector3.ZERO, Vector3(0.75, 1.4, 0.75), false)
+			body_grp.add_child(sp)
+			return true
+
+		"bomber_stone":
+			var m: Node3D = AssetLib.spawn("boulder_ammo", 1.04, {"tint": Color(0.32, 0.28, 0.36)})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			var fuse: Node3D = AssetLib.spawn("fire_basket", 0.54, {"tint": Color(1.0, 0.52, 0.22), "emission": Color(1.0, 0.40, 0.12), "emission_energy": 0.75})
+			if fuse != null:
+				fuse.position = Vector3(0.0, 0.88, 0.0)
+				body_grp.add_child(fuse)
+			MatLib.add_mesh(body_grp, MatLib.torus(0.44, 0.52, 16, 6), eye_red, Vector3(0.0, 0.54, 0.0), Vector3(PI * 0.5, 0.0, 0.0), Vector3.ONE, false)
+			_add_carved_rune_eyes(body_grp, 0.16, 0.58, 0.48, 0.058, eye_red, sock)
+			return true
+
+		"frost_runner":
+			var m: Node3D = AssetLib.spawn("snow_crystal_large", 1.02, {"tint": Color(0.46, 0.80, 0.96), "emission": Color(0.20, 0.64, 0.88), "emission_energy": 0.28})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			_add_carved_rune_eyes(body_grp, 0.13, 0.56, 0.38, 0.052, eye_cyan, sock)
+			return true
+
+		"frost_mage":
+			var m: Node3D = AssetLib.spawn("snow_rocks_large", 1.24, {"tint": Color(0.46, 0.68, 0.92)})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			var spire: Node3D = AssetLib.spawn("snow_crystal_large", 0.68, {"tint": Color(0.52, 0.84, 0.98), "emission": Color(0.24, 0.72, 0.92), "emission_energy": 0.35})
+			if spire != null:
+				spire.position = Vector3(-0.42, 0.88, 0.22)
+				body_grp.add_child(spire)
+			_add_carved_rune_eyes(body_grp, 0.15, 0.78, 0.48, 0.056, eye_cyan, sock)
+			return true
+
+		"jade_stealth":
+			var m: Node3D = AssetLib.spawn("crystal_large", 1.18, {"tint": Color(0.32, 0.98, 0.78), "emission": Color(0.24, 0.94, 0.72), "emission_energy": 0.52})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			_add_carved_rune_eyes(body_grp, 0.13, 0.68, 0.38, 0.054, eye_green, sock)
+			return true
+
+		"gravity_golem":
+			var m: Node3D = AssetLib.spawn("altar_stone", 1.56, {"tint": Color(0.52, 0.36, 0.74)})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			_add_carved_rune_eyes(body_grp, 0.18, 1.24, 0.46, 0.064, eye_violet, sock)
+			var sp: Node3D = Node3D.new()
+			sp.name = "Spinner"
+			sp.position = Vector3(0.0, 0.92, 0.0)
+			MatLib.add_mesh(sp, MatLib.torus(0.74, 0.82, 18, 6), eye_violet, Vector3.ZERO, Vector3(0.45, 0.0, 0.25), Vector3.ONE, false)
+			body_grp.add_child(sp)
+			return true
+
+		"coffin_golem":
+			var m: Node3D = AssetLib.spawn("coffin", 1.66, {"tint": Color(0.52, 0.48, 0.64)})
+			if m == null:
+				return false
+			# Stand coffin upright as a walking stone sarcophagus
+			m.rotation.x = -PI * 0.5
+			m.position = Vector3(0.0, 0.86, 0.0)
+			body_grp.add_child(m)
+			MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.14, 1.18, 0.56)), eye_cyan, Vector3(0.0, 0.92, 0.06), Vector3.ZERO, Vector3.ONE, false)
+			_add_carved_rune_eyes(body_grp, 0.16, 1.22, 0.40, 0.064, eye_cyan, sock)
+			return true
+
+		"emp_imp":
+			var m: Node3D = AssetLib.spawn("ufo_b", 0.96, {"tint": Color(0.46, 0.72, 1.05), "emission": Color(1.0, 0.84, 0.18), "emission_energy": 0.35})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			_add_carved_rune_eyes(body_grp, 0.15, 0.44, 0.42, 0.058, eye_amber, sock)
+			var sp: Node3D = Node3D.new()
+			sp.name = "Spinner"
+			sp.position = Vector3(0.0, 0.42, 0.0)
+			MatLib.add_mesh(sp, MatLib.torus(0.56, 0.64, 16, 6), eye_amber, Vector3.ZERO, Vector3(0.55, 0.0, 0.35), Vector3.ONE, false)
+			MatLib.add_mesh(sp, MatLib.torus(0.56, 0.64, 16, 6), eye_cyan, Vector3.ZERO, Vector3(-0.55, 0.5, -0.35), Vector3.ONE, false)
+			body_grp.add_child(sp)
+			return true
+
+		"aegis_guard":
+			var m: Node3D = AssetLib.spawn("altar_stone", 1.54, {"tint": Color(1.08, 0.94, 0.56), "emission": Color(1.0, 0.82, 0.24), "emission_energy": 0.22})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			_add_carved_rune_eyes(body_grp, 0.16, 1.22, 0.46, 0.060, eye_amber, sock)
+			var sp: Node3D = Node3D.new()
+			sp.name = "Spinner"
+			sp.position = Vector3(0.0, 0.98, 0.0)
+			for i: int in range(3):
+				var a: float = float(i) * TAU / 3.0
+				MatLib.add_mesh(sp, MatLib.box(Vector3(0.28, 0.52, 0.08)), eye_amber, Vector3(cos(a) * 0.74, 0.0, sin(a) * 0.74), Vector3(0.0, -a + PI * 0.5, 0.0), Vector3.ONE, false)
+			body_grp.add_child(sp)
+			return true
+
+		"magma_driller":
+			var m: Node3D = AssetLib.spawn("nature_rock_tall_c", 1.62, {"tint": Color(0.46, 0.24, 0.24), "emission": Color(1.0, 0.36, 0.08), "emission_energy": 0.45})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			_add_carved_rune_eyes(body_grp, 0.20, 1.12, 0.54, 0.068, eye_red, sock)
+			var sp: Node3D = Node3D.new()
+			sp.name = "Spinner"
+			sp.position = Vector3(0.0, 0.68, 0.76)
+			var steel_m: ShaderMaterial = MatLib.make_toon_mat(Color(0.84, 0.80, 0.74), {"outline": true, "outline_width": 0.016})
+			MatLib.add_mesh(sp, MatLib.cyl(0.04, 0.38, 0.92, 8), steel_m, Vector3.ZERO, Vector3(PI * 0.5, 0.0, 0.0))
+			MatLib.add_mesh(sp, MatLib.torus(0.24, 0.32, 12, 6), eye_red, Vector3(0.0, 0.0, -0.14), Vector3.ZERO, Vector3.ONE, false)
+			body_grp.add_child(sp)
+			return true
+
+		"knight":
+			var m: Node3D = AssetLib.spawn("tower_base_yellow", 1.42, {"tint": Color(0.36, 0.38, 0.46)})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			var sh: Node3D = AssetLib.spawn("gravestone", 1.24, {"tint": Color(0.54, 0.58, 0.68)})
+			if sh != null:
+				sh.position = Vector3(-0.42, 0.06, 0.46)
+				sh.rotation.y = 0.25
+				body_grp.add_child(sh)
+			var br: Node3D = AssetLib.spawn("fire_basket", 0.50, {"emission": Color(1.0, 0.42, 0.12), "emission_energy": 0.60})
+			if br != null:
+				br.position = Vector3(0.0, 1.32, 0.0)
+				body_grp.add_child(br)
+			_add_carved_rune_eyes(body_grp, 0.18, 0.96, 0.52, 0.064, eye_red, sock)
+			return true
+
+		"arson":
+			var m: Node3D = AssetLib.spawn("rock_e", 1.10, {"tint": Color(0.36, 0.22, 0.22), "emission": Color(1.0, 0.34, 0.08), "emission_energy": 0.42})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			var crown: Node3D = AssetLib.spawn("fire_basket", 0.62, {"emission": Color(1.0, 0.48, 0.12), "emission_energy": 0.85})
+			if crown != null:
+				crown.name = "EmberCrown"
+				crown.position = Vector3(0.0, 0.92, 0.0)
+				body_grp.add_child(crown)
+			var orb: Node3D = Node3D.new()
+			orb.name = "MagmaOrb"
+			orb.position = Vector3(0.46, 0.72, 0.26)
+			MatLib.add_mesh(orb, MatLib.octa(0.18), eye_red, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, false)
+			body_grp.add_child(orb)
+			_add_carved_rune_eyes(body_grp, 0.15, 0.66, 0.46, 0.056, eye_red, sock)
+			return true
+
+		"poacher":
+			var m: Node3D = AssetLib.spawn("rock_c", 1.12, {"tint": Color(0.46, 0.62, 0.96)})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			var red_m: ShaderMaterial = MatLib.make_toon_mat(Color(0.96, 0.22, 0.22), {"outline": true, "outline_width": 0.014})
+			var blue_m: ShaderMaterial = MatLib.make_toon_mat(Color(0.22, 0.54, 1.0), {"outline": true, "outline_width": 0.014})
+			MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.16, 0.42, 0.16)), red_m, Vector3(-0.22, 1.18, 0.0))
+			MatLib.add_mesh(body_grp, MatLib.box(Vector3(0.16, 0.42, 0.16)), blue_m, Vector3(0.22, 1.18, 0.0))
+			var spk: Node3D = Node3D.new()
+			spk.name = "MagnetSparks"
+			spk.position = Vector3(0.0, 1.38, 0.0)
+			MatLib.add_mesh(spk, MatLib.octa(0.14), eye_cyan, Vector3.ZERO, Vector3.ZERO, Vector3(1.6, 0.6, 0.6), false)
+			body_grp.add_child(spk)
+			_add_carved_rune_eyes(body_grp, 0.15, 0.68, 0.46, 0.056, eye_cyan, sock)
+			return true
+
+		"balloon":
+			var m: Node3D = AssetLib.spawn("ufo_c", 0.96, {"tint": Color(0.86, 0.52, 1.05), "emission": Color(0.76, 0.34, 1.0), "emission_energy": 0.38})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			var core: Node3D = AssetLib.spawn("crystal_large", 0.72, {"tint": Color(0.94, 0.62, 1.05), "emission": Color(0.84, 0.42, 1.0), "emission_energy": 0.55})
+			if core != null:
+				core.name = "CrystalCore"
+				core.position = Vector3(0.0, 0.52, 0.0)
+				body_grp.add_child(core)
+			var orbit: Node3D = Node3D.new()
+			orbit.name = "ShardOrbit"
+			orbit.position = Vector3(0.0, 0.52, 0.0)
+			for i: int in range(4):
+				var a: float = float(i) * TAU / 4.0
+				var sh_n: Node3D = Node3D.new()
+				sh_n.position = Vector3(cos(a) * 0.74, 0.0, sin(a) * 0.74)
+				sh_n.set_meta("base_y", 0.0)
+				MatLib.add_mesh(sh_n, MatLib.octa(0.13), eye_violet, Vector3.ZERO, Vector3.ZERO, Vector3(0.7, 1.45, 0.7), false)
+				orbit.add_child(sh_n)
+			body_grp.add_child(orbit)
+			_add_carved_rune_eyes(body_grp, 0.16, 0.48, 0.44, 0.058, eye_violet, sock)
+			return true
+
+		"boar":
+			var m: Node3D = AssetLib.spawn("boulder_ammo", 1.24, {"tint": Color(0.72, 0.66, 0.62), "scale_vec": Vector3(1.12, 0.94, 1.24)})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			var tusk_m: ShaderMaterial = MatLib.make_toon_mat(Color(0.96, 0.92, 0.80), {"outline": true, "outline_width": 0.014})
+			for side: float in [-1.0, 1.0]:
+				MatLib.add_mesh(body_grp, MatLib.cyl(0.02, 0.13, 0.52, 6), tusk_m, Vector3(side * 0.38, 0.42, 0.62), Vector3(1.05, side * 0.25, 0.0))
+			_add_carved_rune_eyes(body_grp, 0.20, 0.68, 0.62, 0.066, eye_red, sock)
+			return true
+
+		"gem_pebble":
+			var m: Node3D = AssetLib.spawn("crystal_large", 1.06, {"tint": Color(0.42, 0.94, 1.08), "emission": Color(0.28, 0.88, 1.0), "emission_energy": 0.75})
+			if m == null:
+				return false
+			m.name = "GemCluster"
+			body_grp.add_child(m)
+			var spks: Node3D = Node3D.new()
+			spks.name = "GemSparkles"
+			spks.position = Vector3(0.0, 0.72, 0.0)
+			for i: int in range(3):
+				var a: float = float(i) * TAU / 3.0
+				var st_n: Node3D = Node3D.new()
+				st_n.position = Vector3(cos(a) * 0.58, 0.0, sin(a) * 0.58)
+				MatLib.add_star_mesh(st_n, eye_amber, Vector3.ZERO, 0.11)
+				spks.add_child(st_n)
+			body_grp.add_child(spks)
+			_add_carved_rune_eyes(body_grp, 0.14, 0.54, 0.36, 0.054, eye_amber, sock)
+			return true
+
+		"boss":
+			var m: Node3D = AssetLib.spawn("mountain_trees", 2.38, {"tint": Color(0.84, 0.90, 0.82)})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			var crown_r: Node3D = AssetLib.spawn("td_rocks_large", 1.15, {"tint": Color(0.76, 0.74, 0.64)})
+			if crown_r != null:
+				crown_r.position = Vector3(0.0, 1.25, 0.18)
+				body_grp.add_child(crown_r)
+			for pair: Array in [["ClawL", -1.0], ["ClawR", 1.0]]:
+				var claw: Node3D = Node3D.new()
+				claw.name = String(pair[0])
+				var side: float = float(pair[1])
+				claw.position = Vector3(side * 1.12, 1.26, 0.24)
+				var fist: Node3D = AssetLib.spawn("boulder_ammo", 0.88, {"tint": Color(0.68, 0.74, 0.68)})
+				if fist != null:
+					fist.position = Vector3(side * 0.14, -0.58, 0.62)
+					claw.add_child(fist)
+				body_grp.add_child(claw)
+			_add_carved_rune_eyes(body_grp, 0.30, 1.66, 0.88, 0.11, eye_amber, sock)
+			return true
+
+		"boss_frost":
+			var m: Node3D = AssetLib.spawn("snow_rocks_large", 2.48, {"tint": Color(0.56, 0.74, 0.92), "max_width": 2.45})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			for side: float in [-1.0, 1.0]:
+				var sh_c: Node3D = AssetLib.spawn("snow_crystal_large", 1.18, {"tint": Color(0.42, 0.82, 0.96), "emission": Color(0.18, 0.62, 0.88), "emission_energy": 0.32, "max_width": 1.15})
+				if sh_c != null:
+					sh_c.position = Vector3(side * 0.96, 1.38, -0.04)
+					sh_c.rotation.z = -side * 0.34
+					body_grp.add_child(sh_c)
+			var obelisk: Node3D = Node3D.new()
+			obelisk.name = "FrostObelisk"
+			obelisk.position = Vector3(1.16, 2.02, 0.08)
+			obelisk.rotation = Vector3(0.22, 0.0, -0.42)
+			var col_m: Node3D = AssetLib.spawn("stone_column", 1.48, {"tint": Color(0.62, 0.86, 1.08), "emission": Color(0.28, 0.86, 1.0), "emission_energy": 0.35})
+			if col_m != null:
+				obelisk.add_child(col_m)
+			body_grp.add_child(obelisk)
+			_add_carved_rune_eyes(body_grp, 0.28, 1.88, 0.88, 0.11, eye_cyan, sock)
+			return true
+
+		"boss_paladin":
+			var m: Node3D = AssetLib.spawn("church_blue", 2.74, {"tint": Color(1.08, 0.98, 0.78), "emission": Color(1.0, 0.84, 0.28), "emission_energy": 0.24})
+			if m == null:
+				return false
+			body_grp.add_child(m)
+			var halo: Node3D = Node3D.new()
+			halo.name = "Halo"
+			halo.position = Vector3(0.0, 2.52, -0.42)
+			for i: int in range(8):
+				var ang: float = float(i) * TAU / 8.0
+				MatLib.add_mesh(halo, MatLib.box(Vector3(0.30, 0.12, 0.09)), eye_amber, Vector3(cos(ang) * 0.72, sin(ang) * 0.72, 0.0), Vector3(0.0, 0.0, ang + PI * 0.5), Vector3.ONE, false)
+			body_grp.add_child(halo)
+			for pair: Array in [["WingL", -1.0], ["WingR", 1.0]]:
+				var wing: Node3D = Node3D.new()
+				wing.name = String(pair[0])
+				var side: float = float(pair[1])
+				wing.position = Vector3(side * 0.72, 1.62, -0.36)
+				for fi: int in range(4):
+					var flen: float = 1.25 - float(fi) * 0.18
+					MatLib.add_mesh(wing, MatLib.box(Vector3(flen, 0.22, 0.10)), eye_amber, Vector3(side * flen * 0.52, 0.42 - float(fi) * 0.26, -0.06), Vector3(0.0, -side * 0.20, side * (0.36 - float(fi) * 0.14)))
+				body_grp.add_child(wing)
+			_add_carved_rune_eyes(body_grp, 0.28, 2.02, 0.90, 0.11, eye_amber, sock)
+			return true
+
+	return false

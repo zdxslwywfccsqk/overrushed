@@ -20,6 +20,28 @@ func _run_suite() -> void:
 	var casino_sys: GDScript = load("res://src/gameplay/casino_system.gd") as GDScript
 	var hero_sys: GDScript = load("res://src/gameplay/hero_system.gd") as GDScript
 	var interact_sys: GDScript = load("res://src/gameplay/interaction_system.gd") as GDScript
+	var asset_lib: GDScript = load("res://src/rendering/asset_library.gd") as GDScript
+
+	# v6.0 CC0 Sculpted 3D Asset Verification (ensure real KayKit + Kenney models imported cleanly!)
+	var required_cc0: Array[String] = [
+		"tower_a_green", "weapon_ballista", "windmill_blue", "tower_crystals",
+		"tower_catapult_red", "weapon_cannon", "mine_yellow", "wall_gate",
+		"watermill_blue", "castle_green", "market_yellow", "well_blue",
+		"stove_single", "slot_machine", "prize_wheel", "rock_a", "coffin",
+		"crystal_large", "mountain_trees", "pet_koala",
+	]
+	for ak: String in required_cc0:
+		if not asset_lib.has_model(ak):
+			push_error("Missing imported CC0 3D asset: %s" % ak)
+			quit(1)
+			return
+		var spawned_test: Node3D = asset_lib.spawn(ak, 1.5)
+		if spawned_test == null:
+			push_error("Failed to instantiate CC0 3D asset: %s" % ak)
+			quit(1)
+			return
+		spawned_test.free()
+	print("[TEST 0/7] v6.0 CC0 3D Asset Library verified (%d/20 core KayKit+Kenney GLTF/GLB models loaded OK)" % required_cc0.size())
 
 	var main_scene: PackedScene = load("res://src/main/main.tscn") as PackedScene
 	assert(main_scene != null, "Failed to load res://src/main/main.tscn")

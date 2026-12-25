@@ -2,8 +2,10 @@ class_name StageTerrain
 extends RefCounted
 
 ## OverRushed — Stage Terrain, Biome Islands, Viaduct Roads, Pads & Dynamic Bridges (Godot 4.4)
-## Provides the shared Nintendo Toybox palette, toon/FX material builders, primitive mesh helpers,
-## geometry utilities, and static builders for chasms, islands, outer scenery, roads, pads, and bridges.
+## v6.0: Powered by KayKit & Kenney CC0 sculpted 3D models + crisp anisotropic painted terrain textures.
+
+const AssetLib = preload("res://src/rendering/asset_library.gd")
+const TerrainTex = preload("res://src/rendering/terrain_textures.gd")
 
 # === MARIO PARTY / NINTENDO TOYBOX PALETTE (Value-Balanced for Crystal Clarity) ===
 const COL_INK: Color = Color(0.14, 0.08, 0.20)
@@ -290,57 +292,31 @@ static func build_chasm_and_surface(
 		bg_mesh.subdivide_width = 18
 		bg_mesh.subdivide_depth = 14
 
-		var bg_mat: ShaderMaterial
-		var hill_a_col: Color = Color(0.26, 0.64, 0.30)
-		var hill_b_col: Color = Color(0.20, 0.54, 0.25)
-		if biome == "onsen":
-			# Autumn red-leaf highland countryside
-			bg_mat = _toon(Color(0.42, 0.50, 0.24), {
-				"secondary": Color(0.58, 0.37, 0.19),
-				"pattern_mode": 1,
-				"pattern_scale": 0.16,
-				"rim_strength": 0.08,
-			})
-			hill_a_col = Color(0.56, 0.42, 0.22)
-			hill_b_col = Color(0.74, 0.34, 0.18)
-		elif biome == "windmill":
-			# Plateau sandstone countryside
-			bg_mat = _toon(Color(0.84, 0.56, 0.34), {
-				"secondary": Color(0.74, 0.45, 0.25),
-				"pattern_mode": 4,
-				"pattern_scale": 0.18,
-				"rim_strength": 0.08,
-			})
-			hill_a_col = Color(0.80, 0.48, 0.27)
-			hill_b_col = Color(0.66, 0.35, 0.19)
-		else:
-			# Lush rolling emerald meadow countryside
-			bg_mat = _toon(Color(0.23, 0.60, 0.28), {
-				"secondary": Color(0.17, 0.49, 0.23),
-				"pattern_mode": 1,
-				"pattern_scale": 0.16,
-				"rim_strength": 0.08,
-			})
-
+		var bg_mat: Material = TerrainTex.get_ground_material(biome)
 		_add_mesh(root, bg_mesh, bg_mat, Vector3(0.0, -0.36, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
-		# Gentle rolling distant countryside hills well outside the playable 62 x 36 village
-		var hill_mat_a: ShaderMaterial = _toon(hill_a_col, { "rim_strength": 0.08 })
-		var hill_mat_b: ShaderMaterial = _toon(hill_b_col, { "rim_strength": 0.08 })
+		# Sculpted KayKit countryside mountains & wooded hills framing the horizon!
 		var hills: Array = [
-			[Vector3(-42.0, -1.6, -30.5), Vector3(14.0, 2.5, 9.0), 0],
-			[Vector3(-14.0, -1.8, -32.5), Vector3(17.0, 2.7, 9.5), 1],
-			[Vector3(16.0, -1.7, -32.0), Vector3(16.5, 2.6, 9.2), 0],
-			[Vector3(43.0, -1.6, -29.5), Vector3(14.5, 2.5, 9.0), 1],
-			[Vector3(-46.5, -1.7, -4.0), Vector3(11.0, 2.3, 15.0), 1],
-			[Vector3(46.5, -1.7, -3.0), Vector3(11.0, 2.3, 15.0), 0],
-			[Vector3(-42.0, -1.8, 28.5), Vector3(14.0, 2.3, 8.5), 0],
-			[Vector3(42.0, -1.8, 28.5), Vector3(14.0, 2.3, 8.5), 1],
+			[Vector3(-42.0, -0.40, -29.5), 9.5, 0.3, "mountain_trees"],
+			[Vector3(-15.0, -0.40, -31.5), 11.0, -0.2, "mountain_trees"],
+			[Vector3(16.0, -0.40, -31.0), 10.5, 0.5, "mountain_trees"],
+			[Vector3(43.0, -0.40, -29.0), 9.5, -0.4, "mountain_trees"],
+			[Vector3(-45.5, -0.40, -4.0), 7.5, 1.2, "hills_trees"],
+			[Vector3(45.5, -0.40, -3.0), 7.5, -1.1, "hills_trees"],
+			[Vector3(-42.0, -0.40, 27.5), 7.0, 0.8, "hills_trees"],
+			[Vector3(42.0, -0.40, 27.5), 7.0, -0.7, "hills_trees"],
 		]
+		var hill_tint: Color = Color(1.0, 0.78, 0.56) if biome == "onsen" else Color.WHITE
 		for h_entry_v in hills:
 			var h_entry: Array = h_entry_v
-			var hmat: ShaderMaterial = hill_mat_a if int(h_entry[2]) == 0 else hill_mat_b
-			_add_mesh(root, _sphere(1.0, 14, 10), hmat, h_entry[0] as Vector3, Vector3.ZERO, h_entry[1] as Vector3, false)
+			var h_node: Node3D = AssetLib.spawn(String(h_entry[3]), float(h_entry[1]), {
+				"tint": hill_tint,
+				"yaw": float(h_entry[2]),
+				"cast_shadow": false,
+			})
+			if h_node != null:
+				h_node.position = h_entry[0] as Vector3
+				root.add_child(h_node)
 
 		# Return null so StageBuilder does not bob/snap the solid countryside plane to y = -1.55
 		return null
@@ -506,38 +482,22 @@ static func build_islands(root: Node3D, stage: Dictionary, animated_props: Array
 		vg.position = Vector3(cx, 0.0, cz)
 		root.add_child(vg)
 
-		var top_mat: ShaderMaterial
+		var top_mat: Material = TerrainTex.get_ground_material(biome)
 		var trim_col: Color = COL_GRASS_DARK
 		var skirt_col: Color = COL_DIRT_EDGE
 		if biome == "onsen":
-			top_mat = _toon(Color(0.56, 0.62, 0.28), {
-				"secondary": Color(0.46, 0.50, 0.22),
-				"pattern_mode": 1,
-				"pattern_scale": 0.44,
-			})
 			trim_col = Color(0.42, 0.34, 0.20)
 			skirt_col = Color(0.32, 0.24, 0.16)
 		elif biome == "windmill":
-			top_mat = _toon(Color(0.88, 0.62, 0.36), {
-				"secondary": Color(0.80, 0.52, 0.28),
-				"pattern_mode": 4,
-				"pattern_scale": 0.46,
-			})
 			trim_col = COL_CANYON_MID
 			skirt_col = COL_CANYON_DARK
-		else:
-			top_mat = _toon(COL_GRASS_LIGHT, {
-				"secondary": COL_GRASS_MID,
-				"pattern_mode": 1,
-				"pattern_scale": 0.44,
-			})
 
 		# Village ground slab (top flush at y = 0.0!) + beveled stone/earth trim down into y = -0.36 countryside
 		_add_mesh(vg, _box(w, 0.30, d), top_mat, Vector3(0.0, -0.15, 0.0))
 		_add_mesh(vg, _box(w + 0.42, 0.22, d + 0.42), _toon(trim_col), Vector3(0.0, -0.34, 0.0), Vector3.ZERO, Vector3.ONE, false)
 		_add_mesh(vg, _box(w + 0.86, 0.18, d + 0.86), _toon(skirt_col), Vector3(0.0, -0.44, 0.0), Vector3.ZERO, Vector3.ONE, false)
 
-		# Optional Stage 2 frost-flagstone patch if stage defines an ice_zone (flush at y = 0.007, cleanly below roads y = 0.025)
+		# Optional frost-flagstone patch if stage defines an ice_zone (flush at y = 0.007, cleanly below roads y = 0.025)
 		var ice_raw: Variant = stage.get("ice_zone", null)
 		if ice_raw is Dictionary:
 			var ib: Array[float] = rect_bounds(ice_raw)
@@ -545,13 +505,7 @@ static func build_islands(root: Node3D, stage: Dictionary, animated_props: Array
 			var id: float = maxf(0.5, ib[3] - ib[1])
 			var icx: float = (ib[0] + ib[2]) * 0.5
 			var icz: float = (ib[1] + ib[3]) * 0.5
-			var ice_mat: ShaderMaterial = _toon(COL_ICE_LIGHT, {
-				"secondary": COL_ICE_MID,
-				"pattern_mode": 2,
-				"pattern_scale": 0.48,
-				"rim_color": Color(0.86, 0.98, 1.0),
-				"rim_strength": 0.38,
-			})
+			var ice_mat: Material = TerrainTex.get_ice_material()
 			_add_mesh(root, _box(iw, 0.006, id), ice_mat, Vector3(icx, 0.004, icz), Vector3.ZERO, Vector3.ONE, false)
 
 		# Charming wooden-and-stone village border wall around the full 60 x 35 perimeter
@@ -987,14 +941,10 @@ static func build_roads(root: Node3D, stage: Dictionary) -> void:
 		arrow_col = Color(1.0, 0.95, 0.76)
 		pillar_col = COL_CANYON_DARK
 
-	var road_mat: ShaderMaterial = _toon(road_col, {
-		"secondary": road_sec,
-		"pattern_mode": 5,
-		"pattern_scale": 0.50,
-	})
+	var road_mat: Material = TerrainTex.get_road_material(biome)
 	var curb_stone_mat: ShaderMaterial = _toon(curb_stone_col)
 	var curb_trim_mat: ShaderMaterial = _toon(curb_trim_col)
-	var corner_mat: ShaderMaterial = _toon(corner_col)
+	var corner_mat: Material = TerrainTex.get_road_material(biome)
 	var arrow_mat: ShaderMaterial = _toon(arrow_col, {
 		"emission": arrow_col,
 		"emission_strength": 0.16,
@@ -1475,20 +1425,15 @@ static func build_bridges(root: Node3D, stage: Dictionary) -> Dictionary:
 
 # === DECORATIVE BIOME EDGE PROPS (Strictly Outside Walkable Play Zones) ===
 static func _create_toy_pine_tree(scale_val: float = 1.0) -> Node3D:
-	# Plush Mario Party rounded cloud-canopy tree with wooden trunk & glossy apples!
 	var g: Node3D = Node3D.new()
-	var trunk_mat: ShaderMaterial = _toon(COL_WOOD_DARK, { "outline": true, "outline_width": 0.014 })
-	var leaf_dark: ShaderMaterial = _toon(COL_GRASS_DARK, { "outline": true, "outline_width": 0.015 })
-	var leaf_mid: ShaderMaterial = _toon(COL_GRASS_MID, { "outline": true, "outline_width": 0.015 })
-	var leaf_top: ShaderMaterial = _toon(COL_GRASS_LIGHT, { "outline": true, "outline_width": 0.014 })
-	var apple_mat: ShaderMaterial = _toon(COL_CRIMSON, { "specular_strength": 0.80, "specular_shininess": 64.0 })
+	var m: Node3D = AssetLib.spawn("trees_a_large", 3.1 * scale_val)
+	if m != null:
+		g.add_child(m)
+		return g
+	var trunk_mat: ShaderMaterial = _toon(COL_WOOD_DARK)
+	var leaf_mid: ShaderMaterial = _toon(COL_GRASS_MID)
 	_add_mesh(g, _cyl(0.22, 0.30, 0.92, 12), trunk_mat, Vector3(0.0, 0.46, 0.0))
-	_add_mesh(g, _sphere(0.76, 16, 12), leaf_dark, Vector3(0.0, 1.24, 0.0), Vector3.ZERO, Vector3(1.12, 0.88, 1.12))
-	_add_mesh(g, _sphere(0.56, 14, 10), leaf_mid, Vector3(-0.44, 1.38, 0.24))
-	_add_mesh(g, _sphere(0.54, 14, 10), leaf_mid, Vector3(0.44, 1.34, -0.18))
-	_add_mesh(g, _sphere(0.58, 16, 12), leaf_top, Vector3(0.04, 1.82, 0.06), Vector3.ZERO, Vector3(1.06, 0.92, 1.06))
-	_add_mesh(g, _sphere(0.11, 10, 8), apple_mat, Vector3(-0.56, 1.32, 0.56), Vector3.ZERO, Vector3.ONE, false)
-	_add_mesh(g, _sphere(0.11, 10, 8), apple_mat, Vector3(0.52, 1.56, 0.32), Vector3.ZERO, Vector3.ONE, false)
+	_add_mesh(g, _sphere(0.76, 16, 12), leaf_mid, Vector3(0.0, 1.24, 0.0))
 	g.scale = Vector3.ONE * scale_val
 	return g
 
@@ -1594,217 +1539,88 @@ static func _create_royal_banner(animated_props: Array, phase: float) -> Node3D:
 
 
 static func _create_village_cottage(roof_col: Color, scale_val: float = 1.0) -> Node3D:
-	# Cozy Animal Crossing-style miniature cottage with cream plaster walls, pitched tiled roof,
-	# chimney with smoke puffs, wooden front door, and warm glowing yellow windows!
 	var g: Node3D = Node3D.new()
-	var stone_mat: ShaderMaterial = _toon(COL_STONE_LIGHT)
-	var plaster_mat: ShaderMaterial = _toon(Color(0.98, 0.94, 0.84), { "outline": true, "outline_width": 0.014 })
-	var wood_dark: ShaderMaterial = _toon(COL_WOOD_DARK)
-	var wood_door: ShaderMaterial = _toon(COL_WOOD_LIGHT)
-	var roof_mat: ShaderMaterial = _toon(roof_col, {
-		"specular_strength": 0.35,
-		"specular_shininess": 36.0,
-		"outline": true,
-		"outline_width": 0.016,
-	})
-	var ridge_mat: ShaderMaterial = _toon(COL_GOLD)
-	var brick_mat: ShaderMaterial = _toon(Color(0.76, 0.36, 0.26))
-	var smoke_mat: ShaderMaterial = _toon(Color(0.97, 0.97, 1.0))
-	var glow_win_mat: ShaderMaterial = _toon(Color(1.0, 0.90, 0.44), {
-		"emission": Color(1.0, 0.82, 0.24),
-		"emission_strength": 0.88,
-	})
-
-	# Stone foundation plinth (top at y = 0.22)
-	_add_mesh(g, _box(1.56, 0.22, 1.38), stone_mat, Vector3(0.0, 0.11, 0.0))
-
-	# Warm cream plaster cottage walls (y = 0.22..1.18) + timber corner posts
-	_add_mesh(g, _box(1.42, 0.96, 1.24), plaster_mat, Vector3(0.0, 0.70, 0.0))
-	var corner_xs: Array[float] = [-0.69, 0.69]
-	var corner_zs: Array[float] = [-0.60, 0.60]
-	for cx: float in corner_xs:
-		for cz: float in corner_zs:
-			_add_mesh(g, _box(0.14, 0.98, 0.14), wood_dark, Vector3(cx, 0.71, cz))
-
-	# Recessed gable attic fill strictly inside pitched roof eaves
-	_add_mesh(g, _box(1.34, 0.30, 0.86), plaster_mat, Vector3(0.0, 1.33, 0.0))
-	_add_mesh(g, _box(1.32, 0.22, 0.42), plaster_mat, Vector3(0.0, 1.56, 0.0))
-
-	# Pitched colorful tiled roof + golden wood ridge beam
-	_add_mesh(g, _box(1.74, 0.14, 0.98), roof_mat, Vector3(0.0, 1.48, -0.38), Vector3(0.54, 0.0, 0.0))
-	_add_mesh(g, _box(1.74, 0.14, 0.98), roof_mat, Vector3(0.0, 1.48, 0.38), Vector3(-0.54, 0.0, 0.0))
-	_add_mesh(g, _box(1.80, 0.12, 0.14), ridge_mat, Vector3(0.0, 1.75, 0.0))
-
-	# Cute brick chimney + floating white smoke puffs
-	_add_mesh(g, _box(0.28, 0.72, 0.28), brick_mat, Vector3(0.48, 1.66, -0.22))
-	_add_mesh(g, _box(0.36, 0.10, 0.36), stone_mat, Vector3(0.48, 2.04, -0.22))
-	_add_mesh(g, _sphere(0.12, 8, 7), smoke_mat, Vector3(0.48, 2.26, -0.22), Vector3.ZERO, Vector3.ONE, false)
-	_add_mesh(g, _sphere(0.16, 8, 7), smoke_mat, Vector3(0.56, 2.48, -0.18), Vector3.ZERO, Vector3.ONE, false)
-	_add_mesh(g, _sphere(0.11, 8, 7), smoke_mat, Vector3(0.66, 2.70, -0.12), Vector3.ZERO, Vector3.ONE, false)
-
-	# Wooden front door + golden doorknob + stone welcome step (strictly proud of front wall z = +0.62)
-	_add_mesh(g, _box(0.42, 0.62, 0.06), wood_dark, Vector3(0.0, 0.53, 0.645))
-	_add_mesh(g, _box(0.32, 0.54, 0.05), wood_door, Vector3(0.0, 0.52, 0.675))
-	_add_mesh(g, _sphere(0.04, 8, 6), ridge_mat, Vector3(0.10, 0.52, 0.715), Vector3.ZERO, Vector3.ONE, false)
-	_add_mesh(g, _box(0.54, 0.10, 0.24), stone_mat, Vector3(0.0, 0.06, 0.78), Vector3.ZERO, Vector3.ONE, false)
-
-	# Warm glowing yellow windows (front pair + side pair)
-	var win_xs: Array[float] = [-0.44, 0.44]
-	for wx: float in win_xs:
-		_add_mesh(g, _box(0.30, 0.30, 0.05), wood_dark, Vector3(wx, 0.80, 0.64), Vector3.ZERO, Vector3.ONE, false)
-		_add_mesh(g, _box(0.22, 0.22, 0.04), glow_win_mat, Vector3(wx, 0.80, 0.66), Vector3.ZERO, Vector3.ONE, false)
-		_add_mesh(g, _box(0.24, 0.035, 0.03), wood_dark, Vector3(wx, 0.80, 0.68), Vector3.ZERO, Vector3.ONE, false)
-		_add_mesh(g, _box(0.035, 0.24, 0.03), wood_dark, Vector3(wx, 0.80, 0.68), Vector3.ZERO, Vector3.ONE, false)
-	var side_xs: Array[float] = [-0.72, 0.72]
-	for sx: float in side_xs:
-		var dir: float = signf(sx)
-		_add_mesh(g, _box(0.05, 0.30, 0.32), wood_dark, Vector3(sx, 0.80, 0.0), Vector3.ZERO, Vector3.ONE, false)
-		_add_mesh(g, _box(0.04, 0.22, 0.24), glow_win_mat, Vector3(sx + dir * 0.02, 0.80, 0.0), Vector3.ZERO, Vector3.ONE, false)
-
+	var key: String = "home_a_red"
+	if roof_col.b > roof_col.r and roof_col.b > 0.55:
+		key = "home_a_blue"
+	elif roof_col.g > 0.52 and roof_col.r > 0.70:
+		key = "home_a_yellow"
+	elif roof_col.g > roof_col.r:
+		key = "home_a_green"
+	var m: Node3D = AssetLib.spawn(key, 3.2 * scale_val)
+	if m != null:
+		g.add_child(m)
+		return g
+	_add_mesh(g, _box(1.42, 1.10, 1.24), _toon(Color(0.98, 0.94, 0.84)), Vector3(0.0, 0.55, 0.0))
 	g.scale = Vector3.ONE * scale_val
 	return g
 
 
 static func _create_autumn_maple_tree(scale_val: float = 1.0) -> Node3D:
-	# Vibrant crimson, burnt-orange, and golden-amber autumn maple tree for Stage 2 South Hot-Spring side!
 	var g: Node3D = Node3D.new()
-	var trunk_mat: ShaderMaterial = _toon(COL_WOOD_DARK, { "outline": true, "outline_width": 0.014 })
-	var maple_deep: ShaderMaterial = _toon(Color(0.84, 0.20, 0.16), { "outline": true, "outline_width": 0.015 })
-	var maple_orange: ShaderMaterial = _toon(Color(0.95, 0.46, 0.16), { "outline": true, "outline_width": 0.015 })
-	var maple_gold: ShaderMaterial = _toon(Color(0.98, 0.74, 0.22), { "outline": true, "outline_width": 0.014 })
-	_add_mesh(g, _cyl(0.22, 0.30, 0.96, 12), trunk_mat, Vector3(0.0, 0.48, 0.0))
-	_add_mesh(g, _sphere(0.76, 16, 12), maple_deep, Vector3(0.0, 1.28, 0.0), Vector3.ZERO, Vector3(1.14, 0.86, 1.14))
-	_add_mesh(g, _sphere(0.56, 14, 10), maple_orange, Vector3(-0.46, 1.42, 0.22))
-	_add_mesh(g, _sphere(0.54, 14, 10), maple_orange, Vector3(0.46, 1.38, -0.18))
-	_add_mesh(g, _sphere(0.58, 16, 12), maple_gold, Vector3(0.04, 1.84, 0.08), Vector3.ZERO, Vector3(1.06, 0.90, 1.06))
+	var m: Node3D = AssetLib.spawn("trees_b_large", 3.2 * scale_val, { "tint": Color(1.0, 0.58, 0.28) })
+	if m != null:
+		g.add_child(m)
+		return g
+	_add_mesh(g, _cyl(0.22, 0.30, 0.96, 12), _toon(COL_WOOD_DARK), Vector3(0.0, 0.48, 0.0))
+	_add_mesh(g, _sphere(0.76, 16, 12), _toon(Color(0.92, 0.36, 0.16)), Vector3(0.0, 1.32, 0.0))
 	g.scale = Vector3.ONE * scale_val
 	return g
 
 
 static func _create_frosted_pine_tree(scale_val: float = 1.0) -> Node3D:
-	# Crisp snow-dusted evergreen pine tree for Stage 2 North Frost side!
 	var g: Node3D = Node3D.new()
-	var trunk_mat: ShaderMaterial = _toon(COL_WOOD_DARK)
-	var pine_mat: ShaderMaterial = _toon(Color(0.18, 0.46, 0.45), { "outline": true, "outline_width": 0.014 })
-	var snow_mat: ShaderMaterial = _toon(COL_ICE_LIGHT, { "rim_color": Color(0.90, 0.98, 1.0), "rim_strength": 0.45 })
-	_add_mesh(g, _cyl(0.18, 0.26, 0.74, 10), trunk_mat, Vector3(0.0, 0.37, 0.0))
-	_add_mesh(g, _cone(0.84, 0.96, 10), pine_mat, Vector3(0.0, 1.06, 0.0))
-	_add_mesh(g, _cone(0.66, 0.84, 10), pine_mat, Vector3(0.0, 1.56, 0.0))
-	_add_mesh(g, _cone(0.48, 0.72, 10), snow_mat, Vector3(0.0, 2.02, 0.0))
-	_add_mesh(g, _torus(0.42, 0.62, 14, 6), snow_mat, Vector3(0.0, 1.24, 0.0), Vector3.ZERO, Vector3(1.0, 0.42, 1.0), false)
+	var m: Node3D = AssetLib.spawn("snow_tree_large", 3.1 * scale_val)
+	if m != null:
+		g.add_child(m)
+		return g
+	_add_mesh(g, _cyl(0.18, 0.26, 0.74, 10), _toon(COL_WOOD_DARK), Vector3(0.0, 0.37, 0.0))
+	_add_mesh(g, _cone(0.76, 1.56, 10), _toon(COL_ICE_LIGHT), Vector3(0.0, 1.46, 0.0))
 	g.scale = Vector3.ONE * scale_val
 	return g
 
 
 static func _create_windmill(animated_props: Array, phase: float) -> Node3D:
-	# Charming tall stone-and-wood Spinning Village Windmill with 4 wooden cloth-sail blades!
 	var g: Node3D = Node3D.new()
-	var stone_mat: ShaderMaterial = _toon(Color(0.74, 0.68, 0.60), { "outline": true, "outline_width": 0.015 })
-	var plaster_mat: ShaderMaterial = _toon(Color(0.97, 0.93, 0.83), { "outline": true, "outline_width": 0.015 })
-	var wood_dark: ShaderMaterial = _toon(COL_WOOD_DARK)
-	var wood_light: ShaderMaterial = _toon(COL_WOOD_LIGHT)
-	var roof_mat: ShaderMaterial = _toon(COL_CRIMSON, { "outline": true, "outline_width": 0.016 })
-	var sail_mat: ShaderMaterial = _toon(Color(0.99, 0.96, 0.86))
-	var sail_trim: ShaderMaterial = _toon(Color(0.92, 0.62, 0.22))
-	var gold_mat: ShaderMaterial = _toon(COL_GOLD)
-	var win_mat: ShaderMaterial = _toon(Color(1.0, 0.90, 0.44), {
-		"emission": Color(1.0, 0.82, 0.24),
-		"emission_strength": 0.85,
-	})
-
-	# Tapered stone base + cream plaster upper tower + timber belt collar
-	_add_mesh(g, _cyl(0.68, 0.94, 1.34, 10), stone_mat, Vector3(0.0, 0.67, 0.0))
-	_add_mesh(g, _cyl(0.52, 0.70, 1.34, 10), plaster_mat, Vector3(0.0, 1.98, 0.0))
-	_add_mesh(g, _torus(0.58, 0.74, 14, 6), wood_dark, Vector3(0.0, 1.34, 0.0))
-
-	# Conical tiled windmill cap + golden finial
-	_add_mesh(g, _cone(0.76, 0.80, 10), roof_mat, Vector3(0.0, 3.04, 0.0))
-	_add_mesh(g, _sphere(0.11, 10, 8), gold_mat, Vector3(0.0, 3.48, 0.0))
-
-	# Cute front doorway + warm glowing tower window
-	_add_mesh(g, _box(0.42, 0.64, 0.14), wood_dark, Vector3(0.0, 0.34, 0.84))
-	_add_mesh(g, _box(0.32, 0.56, 0.08), wood_light, Vector3(0.0, 0.34, 0.89))
-	_add_mesh(g, _box(0.28, 0.28, 0.10), wood_dark, Vector3(0.0, 1.82, 0.62), Vector3.ZERO, Vector3.ONE, false)
-	_add_mesh(g, _box(0.20, 0.20, 0.06), win_mat, Vector3(0.0, 1.82, 0.66), Vector3.ZERO, Vector3.ONE, false)
-
-	# Rotor shaft housing protruding cleanly out the front
-	_add_mesh(g, _box(0.30, 0.30, 0.42), wood_dark, Vector3(0.0, 2.46, 0.54))
-
-	# Spinning 4-blade cloth-sail windmill rotor
-	var blades_pivot: Node3D = Node3D.new()
-	blades_pivot.position = Vector3(0.0, 2.46, 0.78)
-	blades_pivot.rotation.z = phase
-	g.add_child(blades_pivot)
-
-	_add_mesh(blades_pivot, _cyl(0.15, 0.18, 0.22, 10), wood_dark, Vector3.ZERO, Vector3(PI * 0.5, 0.0, 0.0))
-	_add_mesh(blades_pivot, _sphere(0.10, 10, 8), gold_mat, Vector3(0.0, 0.0, 0.12), Vector3.ZERO, Vector3.ONE, false)
-
-	for bi: int in range(4):
-		var arm: Node3D = Node3D.new()
-		arm.rotation.z = float(bi) * PI * 0.5
-		blades_pivot.add_child(arm)
-		# Wooden main spar + cross-battens
-		_add_mesh(arm, _box(0.09, 1.50, 0.06), wood_dark, Vector3(0.0, 0.78, 0.0))
-		_add_mesh(arm, _box(0.46, 0.05, 0.04), wood_light, Vector3(0.20, 0.52, -0.01), Vector3.ZERO, Vector3.ONE, false)
-		_add_mesh(arm, _box(0.46, 0.05, 0.04), wood_light, Vector3(0.20, 0.96, -0.01), Vector3.ZERO, Vector3.ONE, false)
-		_add_mesh(arm, _box(0.46, 0.05, 0.04), wood_light, Vector3(0.20, 1.38, -0.01), Vector3.ZERO, Vector3.ONE, false)
-		# Cream canvas sailcloth panel + warm amber border strip (offset cleanly in Z for zero Z-fighting)
-		_add_mesh(arm, _box(0.38, 1.06, 0.032), sail_mat, Vector3(0.22, 0.94, 0.03))
-		_add_mesh(arm, _box(0.06, 1.06, 0.038), sail_trim, Vector3(0.40, 0.94, 0.032), Vector3.ZERO, Vector3.ONE, false)
-
-	animated_props.append({
-		"type": "windmill_blades",
-		"node": blades_pivot,
-		"speed": 1.35,
-		"phase": phase,
-	})
+	var m: Node3D = AssetLib.spawn("windmill_blue", 4.1)
+	if m != null:
+		g.add_child(m)
+		return g
+	_add_mesh(g, _cyl(0.68, 0.94, 2.4, 10), _toon(Color(0.97, 0.93, 0.83)), Vector3(0.0, 1.2, 0.0))
 	return g
 
 
 static func _create_white_village_fence(length: float = 4.2) -> Node3D:
-	# Charming crisp white painted Animal Village picket fence!
 	var g: Node3D = Node3D.new()
-	var white_mat: ShaderMaterial = _toon(Color(0.97, 0.97, 0.99), { "outline": true, "outline_width": 0.012 })
-	var cap_mat: ShaderMaterial = _toon(COL_WOOD_LIGHT)
-	var picket_count: int = maxi(5, int(round(length / 0.52)))
-	var step: float = length / float(picket_count - 1)
-	for i: int in range(picket_count):
-		var px: float = -length * 0.5 + float(i) * step
-		var is_end: bool = (i == 0 or i == picket_count - 1)
-		var h: float = 0.90 if is_end else 0.76
-		var w: float = 0.16 if is_end else 0.11
-		_add_mesh(g, _box(w, h, 0.10), white_mat, Vector3(px, h * 0.5, 0.0))
-		if is_end:
-			_add_mesh(g, _box(0.20, 0.08, 0.16), cap_mat, Vector3(px, h + 0.04, 0.0), Vector3.ZERO, Vector3.ONE, false)
-		else:
-			_add_mesh(g, _cone(0.075, 0.12, 4), white_mat, Vector3(px, h + 0.06, 0.0), Vector3(0.0, PI * 0.25, 0.0), Vector3.ONE, false)
-	_add_mesh(g, _box(length + 0.08, 0.09, 0.07), white_mat, Vector3(0.0, 0.56, 0.0), Vector3.ZERO, Vector3.ONE, false)
-	_add_mesh(g, _box(length + 0.08, 0.09, 0.07), white_mat, Vector3(0.0, 0.24, 0.0), Vector3.ZERO, Vector3.ONE, false)
+	var f1: Node3D = AssetLib.spawn("fence_wood", 1.15)
+	var f2: Node3D = AssetLib.spawn("fence_wood", 1.15)
+	if f1 != null and f2 != null:
+		f1.position = Vector3(-1.05, 0.0, 0.0)
+		f2.position = Vector3(1.05, 0.0, 0.0)
+		g.add_child(f1)
+		g.add_child(f2)
+		return g
+	_add_mesh(g, _box(length, 0.75, 0.12), _toon(COL_WOOD_LIGHT), Vector3(0.0, 0.38, 0.0))
 	return g
 
 
 static func _create_flower_bed(scale_val: float = 1.0, seed_idx: int = 0) -> Node3D:
-	# Timber-bordered village flower planter overflowing with bright tulips & blossoms!
 	var g: Node3D = Node3D.new()
-	var wood_mat: ShaderMaterial = _toon(COL_WOOD_MID)
-	var soil_mat: ShaderMaterial = _toon(Color(0.38, 0.24, 0.14))
-	var leaf_mat: ShaderMaterial = _toon(COL_GRASS_LIGHT)
-	var fl_mats: Array[ShaderMaterial] = [
-		_toon(COL_GOLD, { "emission": COL_GOLD_EMIT, "emission_strength": 0.18 }),
-		_toon(COL_PINK),
-		_toon(COL_CRIMSON),
-		_toon(COL_CYAN),
+	var keys: Array[String] = ["flower_red", "flower_yellow", "flower_purple", "mushroom_red"]
+	var offsets: Array[Vector3] = [
+		Vector3(-0.70, 0.0, -0.25),
+		Vector3(0.0, 0.0, 0.18),
+		Vector3(0.70, 0.0, -0.15),
+		Vector3(0.32, 0.0, -0.35),
 	]
-	_add_mesh(g, _box(2.10, 0.26, 1.12), wood_mat, Vector3(0.0, 0.13, 0.0))
-	_add_mesh(g, _box(1.90, 0.28, 0.92), soil_mat, Vector3(0.0, 0.15, 0.0), Vector3.ZERO, Vector3.ONE, false)
-	var bush_xs: Array[float] = [-0.62, 0.0, 0.62]
-	for bi: int in range(bush_xs.size()):
-		var bx: float = bush_xs[bi]
-		_add_mesh(g, _sphere(0.32, 10, 8), leaf_mat, Vector3(bx, 0.36, 0.0), Vector3.ZERO, Vector3(1.15, 0.72, 1.05))
-		var fmat: ShaderMaterial = fl_mats[(seed_idx + bi) % fl_mats.size()]
-		var fmat2: ShaderMaterial = fl_mats[(seed_idx + bi + 1) % fl_mats.size()]
-		_add_mesh(g, _sphere(0.11, 8, 7), fmat, Vector3(bx - 0.14, 0.56, 0.12), Vector3.ZERO, Vector3.ONE, false)
-		_add_mesh(g, _sphere(0.10, 8, 7), fmat2, Vector3(bx + 0.14, 0.58, -0.10), Vector3.ZERO, Vector3.ONE, false)
-		_add_mesh(g, _sphere(0.095, 8, 7), fmat, Vector3(bx, 0.64, 0.02), Vector3.ZERO, Vector3.ONE, false)
-	g.scale = Vector3.ONE * scale_val
+	var placed: bool = false
+	for i: int in range(offsets.size()):
+		var fl: Node3D = AssetLib.spawn(keys[(seed_idx + i) % keys.size()], 0.85 * scale_val, { "yaw": float(i) * 1.4 })
+		if fl != null:
+			fl.position = offsets[i]
+			g.add_child(fl)
+			placed = true
+	if placed:
+		return g
+	_add_mesh(g, _box(1.8, 0.24, 0.9), _toon(COL_WOOD_MID), Vector3(0.0, 0.12, 0.0))
 	return g

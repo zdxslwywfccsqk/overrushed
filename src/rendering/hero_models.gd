@@ -164,7 +164,7 @@ static func animate_hero(node: Node3D, p: Dictionary, dt: float, t: float) -> vo
 		if sleeping:
 			sleep_grp.rotation.y = awake.rotation.y
 			var breath: float = 1.0 + sin(t * 2.5) * 0.045
-			sleep_grp.scale = Vector3(1.0 + (1.0 - breath) * 0.5, breath, 1.0 + (1.0 - breath) * 0.5)
+			sleep_grp.scale = Vector3(1.0 + (1.0 - breath) * 0.5, breath, 1.0 + (1.0 - breath) * 0.5) * 1.18
 			var bubble: Node3D = sleep_grp.get_node_or_null("SleepBubble") as Node3D
 			if bubble != null:
 				var bs: float = 0.80 + (sin(t * 2.5) * 0.5 + 0.5) * 0.65
@@ -202,7 +202,7 @@ static func animate_hero(node: Node3D, p: Dictionary, dt: float, t: float) -> vo
 			awake.rotation.z = sw * 0.095
 			var sq: float = sin(phase * 2.0) * 0.065 * minf(move_amt, 1.0)
 			var hop_stretch: float = clampf(hop_arc * 0.24, 0.0, 0.22)
-			awake.scale = Vector3(1.0 - sq * 0.5 - hop_stretch * 0.35, 1.0 + sq + hop_stretch, 1.0 - sq * 0.5 - hop_stretch * 0.35)
+			awake.scale = Vector3(1.0 - sq * 0.5 - hop_stretch * 0.35, 1.0 + sq + hop_stretch, 1.0 - sq * 0.5 - hop_stretch * 0.35) * 1.18
 			if leg_l != null:
 				leg_l.rotation.x = sw * 0.76
 			if leg_r != null:
@@ -216,7 +216,7 @@ static func animate_hero(node: Node3D, p: Dictionary, dt: float, t: float) -> vo
 			awake.position.y = lerpf(awake.position.y, hop_arc, clampf(dt * 12.0, 0.0, 1.0))
 			awake.rotation.z = lerpf(awake.rotation.z, 0.0, clampf(dt * 10.0, 0.0, 1.0))
 			var hop_stretch: float = clampf(hop_arc * 0.24, 0.0, 0.22)
-			awake.scale = Vector3(1.0 - idle_b * 0.45 - hop_stretch * 0.35, 1.0 + idle_b + hop_stretch, 1.0 - idle_b * 0.45 - hop_stretch * 0.35)
+			awake.scale = Vector3(1.0 - idle_b * 0.45 - hop_stretch * 0.35, 1.0 + idle_b + hop_stretch, 1.0 - idle_b * 0.45 - hop_stretch * 0.35) * 1.18
 			if leg_l != null:
 				leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.0, clampf(dt * 12.0, 0.0, 1.0))
 			if leg_r != null:

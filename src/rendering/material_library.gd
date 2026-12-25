@@ -35,7 +35,8 @@ static func _get_outline_mat(outline_col: Color, outline_width: float) -> Shader
 	var om: ShaderMaterial = ShaderMaterial.new()
 	om.shader = _get_outline_shader()
 	om.set_shader_parameter("outline_color", outline_col)
-	om.set_shader_parameter("outline_width", outline_width)
+	# Keep ink outlines razor-thin at 1080p/2K so distant 2.5D silhouettes never blur!
+	om.set_shader_parameter("outline_width", outline_width * 0.48)
 	_outline_cache[key] = om
 	return om
 
