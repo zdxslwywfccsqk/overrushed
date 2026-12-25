@@ -51,11 +51,11 @@ const SUBWAVE_INTERVAL_SEC: float = 10.0
 # === PUBLIC API ===
 
 ## Computes progressive non-boss HP gradient by wave (0-based) and stage (1-based).
-## Stage 1 Wave 1 is exactly 1.0x; later waves scale smoothly alongside Lv.1-5 & branch upgrades.
+## Stage 1 Wave 1 is 1.0x; scales gently alongside the 100 -> 10,000 enemy tier pyramid.
 static func get_wave_hp_multiplier(wave_idx: int, stage_id: int) -> float:
 	var w: float = float(maxi(0, wave_idx))
-	var wave_mult: float = 1.0 + 0.34 * w + 0.06 * w * w
-	var stage_mult: float = 1.0 + 0.08 * float(maxi(0, stage_id - 1))
+	var wave_mult: float = 1.0 + 0.18 * w + 0.025 * w * w
+	var stage_mult: float = 1.0 + 0.06 * float(maxi(0, stage_id - 1))
 	return wave_mult * stage_mult
 
 

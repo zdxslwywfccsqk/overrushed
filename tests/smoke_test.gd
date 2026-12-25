@@ -123,13 +123,37 @@ func _run_suite() -> void:
 			int(boss["max_hp"]),
 		])
 
-	# Verify Wave Strength Gradient, 4x Non-Boss HP, 10x Boss HP, -20% Bounties, and 3 Sub-Waves per Wave
+	# Verify 100 -> 10,000 HP Tier Pyramid, 1000G Start Gold, Monotonic Progressive Wave Curves, & -20% Bounties
 	assert(absf(combat_sys.get_wave_hp_multiplier(0, 1) - 1.0) < 0.001, "Stage 1 Wave 1 must stay exact 1.0x")
-	assert(combat_sys.get_wave_hp_multiplier(4, 1) > 3.0, "Wave 5 enemies must scale > 3x HP")
-	assert(combat_sys.get_wave_hp_multiplier(9, 5) > 10.0, "Late stage Wave 10 must scale > 10x HP")
-	assert(int(gd.get_enemy("grunt")["gold"]) == 7 and int(gd.get_enemy("boss")["gold"]) == 80, "Enemy bounties must be -20%")
-	assert(float(gd.get_enemy("grunt")["hp"]) == 580.0 and float(gd.get_enemy("knight")["hp"]) == 1440.0, "Non-boss HP must be 4x baseline")
-	assert(float(gd.get_enemy("boss")["hp"]) == 210000.0 and float(gd.get_enemy("boss_frost")["hp"]) == 285000.0 and float(gd.get_enemy("boss_paladin")["hp"]) == 380000.0, "All 3 bosses must be 10x baseline")
+	assert(combat_sys.get_wave_hp_multiplier(4, 1) > 2.0, "Wave 5 multiplier must exceed 2.0x")
+	assert(int(gd.get_enemy("grunt")["gold"]) == 7 and int(gd.get_enemy("boss")["gold"]) == 80, "Enemy bounties must stay -20%")
+	assert(float(gd.get_enemy("grunt")["hp"]) == 100.0 and float(gd.get_enemy("poacher")["hp"]) == 350.0 and float(gd.get_enemy("arson")["hp"]) == 800.0, "T1-T3 HP tiers must be 100 / 350 / 800")
+	assert(float(gd.get_enemy("balloon")["hp"]) == 1800.0 and float(gd.get_enemy("boar")["hp"]) == 4500.0 and float(gd.get_enemy("knight")["hp"]) == 10000.0, "T4-T6 HP tiers must be 1800 / 4500 / 10000")
+	assert(float(gd.get_enemy("boss")["hp"]) == 210000.0 and float(gd.get_enemy("boss_frost")["hp"]) == 285000.0 and float(gd.get_enemy("boss_paladin")["hp"]) == 380000.0, "All 3 bosses must be 210k-380k HP")
+	for sid_c: int in [1, 2, 3, 4, 5]:
+		var st_c: Dictionary = gd.get_stage(sid_c)
+		assert(int(st_c["start_gold"]) == 1000, "Stage %d must start with 1000G" % sid_c)
+		var prev_wave_hp: float = 0.0
+		var waves_c: Array = st_c["waves"]
+		for wi: int in range(waves_c.size()):
+			var w_mult: float = combat_sys.get_wave_hp_multiplier(wi, sid_c)
+			var w_hp: float = 0.0
+			for grp_v: Variant in (waves_c[wi] as Dictionary)["groups"]:
+				var grp: Dictionary = grp_v as Dictionary
+				var ed: Dictionary = gd.get_enemy(String(grp["type"]))
+				var is_b: bool = bool(ed.get("is_boss", false))
+				var mult_cnt: int = 1 if is_b else 3
+				var unit_hp: float = float(ed["hp"]) * ((1.0 + 0.06 * float(sid_c - 1)) if is_b else w_mult)
+				w_hp += unit_hp * float(int(grp["count"]) * mult_cnt)
+			if wi == 0 and sid_c == 1 and w_hp > 10000.0:
+				push_error("Stage 1 Wave 1 total HP must be <= 10000, got %.0f" % w_hp)
+				quit(1)
+				return
+			if w_hp <= prev_wave_hp:
+				push_error("Stage %d Wave %d total HP (%.0f) must strictly progress over previous wave (%.0f)" % [sid_c, wi + 1, w_hp, prev_wave_hp])
+				quit(1)
+				return
+			prev_wave_hp = w_hp
 
 	# Verify 3 sub-waves per wave (Stage 1 Wave 1 = 24 * 3 = 72 spawns) + new 10-gem tangible slot rewards!
 	ctrl.selected_stage = 1
