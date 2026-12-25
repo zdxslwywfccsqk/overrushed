@@ -52,6 +52,7 @@ static func make_critter(
 		"combo_powered": false,
 		"on_fire": false,
 		"frozen_timer": 0.0,
+		"sealed_timer": 0.0,
 		"shot_count": 0,
 		"bee_cd": 2.5,
 		"steam_cd": 3.5,
@@ -391,6 +392,7 @@ static func upgrade_critter_level(c: Dictionary) -> void:
 	var bdef: Dictionary = GameData.get_tower_branch_def(ck, String(c.get("branch", "")))
 	c["on_fire"] = false
 	c["frozen_timer"] = 0.0
+	c["sealed_timer"] = 0.0
 	if ck == "dragon":
 		var full_ch: int = get_effective_max_ammo(c, "fried_chili")
 		c["heat"] = 0.0
@@ -418,6 +420,7 @@ static func reload_all_critters(ctx: MatchContextRef, combo_powered: bool = fals
 		var ck: String = String(c.get("kind", ""))
 		c["on_fire"] = false
 		c["frozen_timer"] = 0.0
+		c["sealed_timer"] = 0.0
 		if combo_powered:
 			c["combo_powered"] = true
 		if ck == "dragon":
@@ -470,6 +473,7 @@ static func feed_critter(ctx: MatchContextRef, c: Dictionary, kind: String, feed
 		c["combo_powered"] = true
 		c["on_fire"] = false
 		c["frozen_timer"] = 0.0
+		c["sealed_timer"] = 0.0
 		if ck == "dragon":
 			c["heat"] = 0.0
 			c["overheated"] = false
@@ -625,7 +629,8 @@ static func update_critters(ctx: MatchContextRef, dt: float) -> void:
 	for mc_v in critters:
 		var mc: Dictionary = mc_v
 		if String(mc.get("branch", "")) == "alchemy_mill" and String(mc.get("pad_id", "")) != "" \
-		and String(mc.get("stolen_by", "")) == "" and float(mc.get("frozen_timer", 0.0)) <= 0.0:
+		and String(mc.get("stolen_by", "")) == "" and float(mc.get("frozen_timer", 0.0)) <= 0.0 \
+		and float(mc.get("sealed_timer", 0.0)) <= 0.0:
 			var tw_lv: int = get_tower_skill_lv(mc, "tailwind_wok")
 			if tw_lv > 0:
 				var haste_add: float = 0.18 if tw_lv == 1 else (0.32 if tw_lv == 2 else 0.48)
@@ -653,11 +658,15 @@ static func update_critters(ctx: MatchContextRef, dt: float) -> void:
 		if zen_active:
 			c["on_fire"] = false
 			c["frozen_timer"] = 0.0
+			c["sealed_timer"] = 0.0
 			if ck == "dragon":
 				c["overheated"] = false
 				c["heat"] = 0.0
 		if float(c.get("frozen_timer", 0.0)) > 0.0:
 			c["frozen_timer"] = maxf(0.0, float(c["frozen_timer"]) - dt)
+			continue
+		if float(c.get("sealed_timer", 0.0)) > 0.0:
+			c["sealed_timer"] = maxf(0.0, float(c["sealed_timer"]) - dt)
 			continue
 		if String(c.get("carried_by", "")) != "" or String(c.get("stolen_by", "")) != "" \
 		or String(c.get("pad_id", "")) == "":
@@ -742,7 +751,7 @@ static func _update_branch_actives(ctx: MatchContextRef, c: Dictionary, branch: 
 					var b_dmg: float = 75.0 if bee_lv == 1 else (130.0 if bee_lv == 2 else 200.0)
 					var tx: float = float(target_e.get("x", 0.0))
 					var tz: float = float(target_e.get("z", 0.0))
-					CombatSystemRef.apply_damage(ctx, target_e, b_dmg, {"armor_bypass": 0.6})
+					CombatSystemRef.apply_damage(ctx, target_e, b_dmg, {"armor_bypass": 0.6, "dmg_type": "phys"})
 					target_e["stun_timer"] = maxf(float(target_e.get("stun_timer", 0.0)), 1.8)
 					if target_e.get("carrying_critter", null) is Dictionary:
 						ctx.rescue_critter_to_pad(target_e["carrying_critter"] as Dictionary, null)
@@ -765,7 +774,7 @@ static func _update_branch_actives(ctx: MatchContextRef, c: Dictionary, branch: 
 					if float(e.get("hp", 0.0)) <= 0.0:
 						continue
 					if c_pos.distance_to(Vector2(float(e.get("x", 0.0)), float(e.get("z", 0.0)))) <= 6.8:
-						CombatSystemRef.apply_damage(ctx, e, p_dmg, {"armor_bypass": 0.4})
+						CombatSystemRef.apply_damage(ctx, e, p_dmg, {"armor_bypass": 0.4, "dmg_type": "blast", "hits_burrowed": true})
 						CombatSystemRef.apply_knockback(e, 1.8)
 						e["stun_timer"] = maxf(float(e.get("stun_timer", 0.0)), stun_d)
 						hit_any = true
@@ -814,7 +823,7 @@ static func _update_branch_actives(ctx: MatchContextRef, c: Dictionary, branch: 
 					if float(e.get("hp", 0.0)) <= 0.0 or bool(e.get("flying", false)):
 						continue
 					if c_pos.distance_to(Vector2(float(e.get("x", 0.0)), float(e.get("z", 0.0)))) <= 3.8:
-						CombatSystemRef.apply_damage(ctx, e, g_dmg, {"armor_bypass": 0.3})
+						CombatSystemRef.apply_damage(ctx, e, g_dmg, {"armor_bypass": 0.3, "dmg_type": "phys"})
 						e["slow_timer"] = maxf(float(e.get("slow_timer", 0.0)), 1.2)
 						e["slow_amt"] = maxf(float(e.get("slow_amt", 0.0)), 0.45)
 						ctx.spawn_particles(float(e.get("x", 0.0)), float(e.get("z", 0.0)), Color(1.0, 0.72, 0.32), 4)
@@ -838,7 +847,7 @@ static func _update_branch_actives(ctx: MatchContextRef, c: Dictionary, branch: 
 					if c_pos.distance_to(Vector2(ex, ez)) <= prng:
 						c["patrol_cd"] = 3.2
 						var pdmg: float = 95.0 if tp_lv == 1 else (155.0 if tp_lv == 2 else 235.0)
-						CombatSystemRef.apply_damage(ctx, e, pdmg, {"armor_bypass": 0.75})
+						CombatSystemRef.apply_damage(ctx, e, pdmg, {"armor_bypass": 0.75, "dmg_type": "phys"})
 						e["stun_timer"] = maxf(float(e.get("stun_timer", 0.0)), 2.2)
 						if e.get("carrying_critter", null) is Dictionary:
 							ctx.rescue_critter_to_pad(e["carrying_critter"] as Dictionary, null)
@@ -901,6 +910,7 @@ static func _update_frog(ctx: MatchContextRef, c: Dictionary, meta: Dictionary, 
 		"speed": 19.0 if branch == "crossbow" else 17.0,
 		"aoe": 2.3 if is_c else 0.0,
 		"armor_bypass": 1.0 if (is_c or rp_lv > 0) else float(pierces[li]),
+		"dmg_type": "phys",
 		"is_combo_ammo": is_c,
 		"shatter_count": (1 + shat_lv) if shat_lv > 0 else 0,
 		"hp_pct_dmg": (0.04 if rp_lv == 1 else (0.07 if rp_lv == 2 else 0.11)) if rp_lv > 0 else 0.0,
@@ -967,6 +977,7 @@ static func _update_dragon(ctx: MatchContextRef, c: Dictionary, meta: Dictionary
 			"speed": 13.5,
 			"aoe": float(aoes[li]) + extra_aoe,
 			"armor_bypass": 1.0 if is_s else 0.15,
+			"dmg_type": "blast",
 			"is_combo_ammo": is_c or aim_boosted,
 			"magma_dps": (28.0 if mp_lv == 1 else (48.0 if mp_lv == 2 else 74.0)) if mp_lv > 0 else 0.0,
 			"magma_dur": (3.5 if mp_lv == 1 else (4.5 if mp_lv == 2 else 5.5)) if mp_lv > 0 else 0.0,
@@ -1007,6 +1018,7 @@ static func _update_slime(ctx: MatchContextRef, c: Dictionary, meta: Dictionary,
 			"speed": 13.0,
 			"aoe": float(aoes[li]),
 			"armor_bypass": 1.0 if (is_c or elem == "acid") else 0.25,
+			"dmg_type": "elem",
 			"slow": 0.48 if (is_c or elem == "frost") else 0.0,
 			"apply_acid": is_c or elem == "acid",
 			"is_combo_ammo": is_c,
@@ -1075,7 +1087,7 @@ static func _update_hedgehog(ctx: MatchContextRef, c: Dictionary, meta: Dictiona
 			ctx,
 			en,
 			base_dmg * sh,
-			{"armor_bypass": 1.0 if is_c else 0.58, "is_combo_ammo": is_c}
+			{"armor_bypass": 1.0 if is_c else 0.58, "dmg_type": "elem", "is_combo_ammo": is_c}
 		)
 		if fam_lv > 0:
 			var sl_amt: float = 0.35 if fam_lv == 1 else (0.48 if fam_lv == 2 else 0.60)
@@ -1107,7 +1119,7 @@ static func _update_hedgehog(ctx: MatchContextRef, c: Dictionary, meta: Dictiona
 				var th_dmg: float = 150.0 if th_lv == 1 else (240.0 if th_lv == 2 else 360.0)
 				var tx: float = float(toughest.get("x", 0.0))
 				var tz: float = float(toughest.get("z", 0.0))
-				CombatSystemRef.apply_damage(ctx, toughest, th_dmg, {"armor_bypass": 1.0, "is_combo_ammo": true})
+				CombatSystemRef.apply_damage(ctx, toughest, th_dmg, {"armor_bypass": 1.0, "dmg_type": "true", "is_combo_ammo": true})
 				ctx.spawn_lightning_bolt(tx, tz, Color(0.45, 0.88, 1.0))
 				ctx.spawn_shock_ring(tx, tz, 2.8, Color(0.45, 0.88, 1.0), 0.32)
 				ctx.add_floater(tx, tz, "🌩️ 过载天雷! %d" % int(th_dmg), Color(0.45, 0.90, 1.0), 16)
@@ -1157,6 +1169,7 @@ static func _update_greedfrog(ctx: MatchContextRef, c: Dictionary, meta: Diction
 				"speed": 14.5,
 				"aoe": (float(aoes[li]) if is_c else 1.6) + extra_aoe,
 				"armor_bypass": 1.0 if is_c else 0.30,
+				"dmg_type": "blast",
 				"is_combo_ammo": is_c,
 				"shield_mult": shield_mult,
 				"bounty_gold_bonus": bounty_gold,
@@ -1182,6 +1195,7 @@ static func _update_greedfrog(ctx: MatchContextRef, c: Dictionary, meta: Diction
 				"speed": 14.5,
 				"aoe": float(aoes[li]) + extra_aoe,
 				"armor_bypass": 1.0,
+				"dmg_type": "blast",
 				"is_combo_ammo": float(c.get("aim_charge", 0.0)) >= 0.4,
 				"shield_mult": shield_mult,
 				"bounty_gold_bonus": bounty_gold,

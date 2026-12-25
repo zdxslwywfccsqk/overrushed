@@ -48,6 +48,8 @@ static func make_player(ctx: MatchContextRef, pid: int, hero_id: String, pos: Ve
 		"pouch_cook": 0.0,
 		"swing_anim": 0.0,
 		"stun_timer": 0.0,
+		"silence_timer": 0.0,
+		"in_gravity": false,
 		"basic_cd": 0.0,
 		"basic_combo": 0,
 		"focus_target": {},
@@ -78,7 +80,7 @@ static func update_player(
 	dt: float
 ) -> void:
 	var state: Dictionary = ctx.state
-	for k in ["swing_anim", "basic_cd", "sk1_cd", "ult_cd", "rage_timer", "boost_timer", "stun_timer"]:
+	for k in ["swing_anim", "basic_cd", "sk1_cd", "ult_cd", "rage_timer", "boost_timer", "stun_timer", "silence_timer"]:
 		if float(p.get(k, 0.0)) > 0.0:
 			p[k] = maxf(0.0, float(p[k]) - dt)
 
@@ -119,30 +121,34 @@ static func update_player(
 
 	var hero_id: String = String(p.get("hero_id", ""))
 
+	# Generic sleep state (Koala natural drowsiness OR Hypno Chime hypnosis on ANY hero!)
+	if float(p.get("sleep_timer", 0.0)) > 0.0:
+		p["sleep_timer"] = float(p["sleep_timer"]) - dt
+		p["moving"] = false
+		p["vel_x"] = 0.0
+		p["vel_z"] = 0.0
+		p["glide_vx"] = 0.0
+		p["glide_vz"] = 0.0
+		if float(p["sleep_timer"]) <= 0.0:
+			if hero_id == "koala":
+				CoopSystemRef.wake_koala_coop(ctx, p, null)
+			else:
+				p["sleep_timer"] = 0.0
+		return
+
 	# Koala drowsiness / sleep cycle
 	if hero_id == "koala":
-		if float(p.get("sleep_timer", 0.0)) > 0.0:
-			p["sleep_timer"] = float(p["sleep_timer"]) - dt
-			p["moving"] = false
+		p["awake_timer"] = float(p.get("awake_timer", 0.0)) + dt
+		var max_aw: float = 16.0 + float(GameData.get_skill_lv("koala", "caffeine")) * 4.0
+		if float(p["awake_timer"]) >= max_aw:
+			p["sleep_timer"] = 5.0
 			p["vel_x"] = 0.0
 			p["vel_z"] = 0.0
 			p["glide_vx"] = 0.0
 			p["glide_vz"] = 0.0
-			if float(p["sleep_timer"]) <= 0.0:
-				CoopSystemRef.wake_koala_coop(ctx, p, null)
+			SoundFX.play("snore")
+			ctx.add_floater(float(p.get("x", 0.0)), float(p.get("z", 0.0)), "🐨 考拉困倒大睡! 队友按E/J拍醒放天雷!", Color(1.0, 0.72, 0.80), 16)
 			return
-		else:
-			p["awake_timer"] = float(p.get("awake_timer", 0.0)) + dt
-			var max_aw: float = 16.0 + float(GameData.get_skill_lv("koala", "caffeine")) * 4.0
-			if float(p["awake_timer"]) >= max_aw:
-				p["sleep_timer"] = 5.0
-				p["vel_x"] = 0.0
-				p["vel_z"] = 0.0
-				p["glide_vx"] = 0.0
-				p["glide_vz"] = 0.0
-				SoundFX.play("snore")
-				ctx.add_floater(float(p.get("x", 0.0)), float(p.get("z", 0.0)), "🐨 考拉困倒大睡! 队友按E/J拍醒放天雷!", Color(1.0, 0.72, 0.80), 16)
-				return
 
 	# Hold E/J near Heavy Turret -> Co-op Aim-Charge
 	var coop: Dictionary = state.get("coop", {})
@@ -184,6 +190,17 @@ static func update_player(
 
 	var px: float = float(p.get("x", 0.0))
 	var pz: float = float(p.get("z", 0.0))
+	var in_grav: bool = false
+	var p2_pos: Vector2 = Vector2(px, pz)
+	for e_v in state.get("enemies", []):
+		var e: Dictionary = e_v
+		if String(e.get("kind", "")) == "gravity_golem" and float(e.get("hp", 0.0)) > 0.0:
+			if p2_pos.distance_to(Vector2(float(e.get("x", 0.0)), float(e.get("z", 0.0)))) <= 5.5:
+				in_grav = true
+				break
+	p["in_gravity"] = in_grav
+	if in_grav:
+		spd *= 0.55
 	var on_ice: bool = hero_id != "capybara" and GameData.is_point_on_ice(
 		int(state.get("stage_id", 1)),
 		Vector3(px, 0.0, pz)
@@ -263,7 +280,7 @@ static func do_hero_active(ctx: MatchContextRef, p: Dictionary) -> void:
 	if float(p.get("sleep_timer", 0.0)) > 0.0:
 		if float(p.get("basic_cd", 0.0)) <= 0.0:
 			p["basic_cd"] = 0.45
-			ctx.add_floater(px, pz, "💤 考拉睡着中! 快叫队友拍醒!", Color(1.0, 0.70, 0.78), 15)
+			ctx.add_floater(px, pz, "💤 昏睡中! 快叫队友按E/J拍醒!", Color(1.0, 0.70, 0.78), 15)
 		return
 	if float(p.get("basic_cd", 0.0)) > 0.0:
 		return
@@ -291,6 +308,8 @@ static func do_hero_active(ctx: MatchContextRef, p: Dictionary) -> void:
 			var opts: Dictionary = {
 				"speed": 22.0,
 				"armor_bypass": 0.45,
+				"dmg_type": "elem",
+				"hits_burrowed": true,
 				"is_hero_skill": true,
 				"impact_color": Color(1.0, 0.78, 0.88),
 			}
@@ -319,7 +338,7 @@ static func do_hero_active(ctx: MatchContextRef, p: Dictionary) -> void:
 		var hits: Array = _find_closest_enemies(state, px, pz, 3.6, 2)
 		for e_v in hits:
 			var e: Dictionary = e_v
-			CombatSystemRef.apply_damage(ctx, e, dmg, {"is_hero_skill": true, "armor_bypass": 0.50})
+			CombatSystemRef.apply_damage(ctx, e, dmg, {"is_hero_skill": true, "armor_bypass": 0.50, "dmg_type": "phys", "hits_burrowed": true})
 			CombatSystemRef.apply_knockback(e, 1.1)
 			var carried_v: Variant = e.get("carrying_critter", null)
 			if carried_v is Dictionary:
@@ -348,6 +367,8 @@ static func do_hero_active(ctx: MatchContextRef, p: Dictionary) -> void:
 				{
 					"speed": 23.0,
 					"armor_bypass": 0.65,
+					"dmg_type": "phys",
+					"hits_burrowed": true,
 					"is_hero_skill": true,
 					"bounty_mark": has_bounty,
 					"impact_color": Color(1.0, 0.86, 0.24),
@@ -374,7 +395,7 @@ static func do_hero_active(ctx: MatchContextRef, p: Dictionary) -> void:
 		for e_v in enemies:
 			var e: Dictionary = e_v
 			if origin.distance_to(Vector2(float(e.get("x", 0.0)), float(e.get("z", 0.0)))) <= 4.4:
-				CombatSystemRef.apply_damage(ctx, e, dmg, {"is_hero_skill": true, "armor_bypass": 0.60})
+				CombatSystemRef.apply_damage(ctx, e, dmg, {"is_hero_skill": true, "armor_bypass": 0.60, "dmg_type": "elem", "hits_burrowed": true})
 				e["slow_timer"] = maxf(float(e.get("slow_timer", 0.0)), 2.2)
 				e["slow_amt"] = maxf(float(e.get("slow_amt", 0.0)), 0.32)
 				did_hit_or_cast = true
@@ -408,6 +429,8 @@ static func do_hero_active(ctx: MatchContextRef, p: Dictionary) -> void:
 				{
 					"speed": 22.5,
 					"armor_bypass": 1.0,
+					"dmg_type": "elem",
+					"hits_burrowed": true,
 					"apply_acid": true,
 					"status_dur": 3.0,
 					"is_hero_skill": true,
@@ -430,6 +453,10 @@ static func do_hero_ult(ctx: MatchContextRef, p: Dictionary) -> void:
 	if float(p.get("stun_timer", 0.0)) > 0.0 or float(p.get("sleep_timer", 0.0)) > 0.0 \
 	or float(p.get("ult_cd", 0.0)) > 0.0 or int(p.get("carried_by_teammate", 0)) > 0 \
 	or p.get("launch_fly", null) != null:
+		return
+	if float(p.get("silence_timer", 0.0)) > 0.0:
+		SoundFX.play("alert")
+		ctx.add_floater(float(p.get("x", 0.0)), float(p.get("z", 0.0)), "🌀 技能被磁暴沉默! (%.1fs)" % float(p["silence_timer"]), Color(1.0, 0.86, 0.28), 16)
 		return
 
 	var px: float = float(p.get("x", 0.0))
@@ -487,7 +514,7 @@ static func do_hero_ult(ctx: MatchContextRef, p: Dictionary) -> void:
 		for e_v in enemies:
 			var e: Dictionary = e_v
 			if impact.distance_to(Vector2(float(e.get("x", 0.0)), float(e.get("z", 0.0)))) <= 5.8:
-				CombatSystemRef.apply_damage(ctx, e, dmg, {"is_hero_skill": true, "armor_bypass": 1.0})
+				CombatSystemRef.apply_damage(ctx, e, dmg, {"is_hero_skill": true, "armor_bypass": 1.0, "dmg_type": "true", "hits_burrowed": true})
 				e["stun_timer"] = maxf(float(e.get("stun_timer", 0.0)), 2.2)
 				var carried_v: Variant = e.get("carrying_critter", null)
 				if carried_v is Dictionary:
@@ -514,7 +541,7 @@ static func do_hero_ult(ctx: MatchContextRef, p: Dictionary) -> void:
 				pz,
 				t,
 				dmg,
-				{"speed": 20.0, "aoe": 1.9, "armor_bypass": 1.0, "knockback": 1.8, "is_hero_skill": true}
+				{"speed": 20.0, "aoe": 1.9, "armor_bypass": 1.0, "dmg_type": "true", "hits_burrowed": true, "knockback": 1.8, "is_hero_skill": true}
 			)
 		ctx.add_floater(px, pz, "🥊 拳王风暴 ×%d!!" % count, Color(1.0, 0.36, 0.22), 19)
 	elif hid == "rabbit":
@@ -541,6 +568,7 @@ static func do_hero_ult(ctx: MatchContextRef, p: Dictionary) -> void:
 			var c: Dictionary = c_v
 			c["on_fire"] = false
 			c["frozen_timer"] = 0.0
+			c["sealed_timer"] = 0.0
 			if String(c.get("kind", "")) == "dragon":
 				c["overheated"] = false
 				c["heat"] = 0.0
@@ -580,7 +608,7 @@ static func do_hero_ult(ctx: MatchContextRef, p: Dictionary) -> void:
 					pz,
 					t,
 					dmg,
-					{"speed": 17.5, "aoe": 3.4, "armor_bypass": 1.0, "apply_acid": true, "status_dur": 6.0, "is_hero_skill": true}
+					{"speed": 17.5, "aoe": 3.4, "armor_bypass": 1.0, "dmg_type": "true", "hits_burrowed": true, "apply_acid": true, "status_dur": 6.0, "is_hero_skill": true}
 				)
 		ctx.add_floater(0.0, 0.0, "🦆 特工毒水空投 ×%d!! 全图灭火+强酸破甲!" % count, Color(0.18, 0.88, 0.78), 20)
 

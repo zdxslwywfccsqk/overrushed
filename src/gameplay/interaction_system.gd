@@ -68,6 +68,10 @@ static func do_throw(ctx: MatchContextRef, p: Dictionary) -> void:
 	if float(p.get("stun_timer", 0.0)) > 0.0 or float(p.get("sleep_timer", 0.0)) > 0.0 \
 	or holding_v == null or int(p.get("carried_by_teammate", 0)) > 0:
 		return
+	if bool(p.get("in_gravity", false)):
+		SoundFX.play("alert")
+		ctx.add_floater(float(p.get("x", 0.0)), float(p.get("z", 0.0)), "🪨 重力泥沼中无法抛投!", Color(0.84, 0.56, 1.0), 16)
+		return
 
 	var state: Dictionary = ctx.state
 	var holding: Dictionary = holding_v
@@ -235,6 +239,24 @@ static func do_interact(ctx: MatchContextRef, p: Dictionary) -> void:
 		best_fc["frozen_timer"] = 0.0
 		SoundFX.play("bonk")
 		ctx.add_floater(float(best_fc.get("x", 0.0)), float(best_fc.get("z", 0.0)), "🔨 砸冰解冻!", Color(0.56, 0.88, 0.96), 16)
+		return
+
+	# 6b. Smash Stone Vines sealing a tower (Vine Seal counterplay!)
+	var best_sc_c: Dictionary = {}
+	var best_sc_val: float = 1e9
+	for c_v in critters:
+		var c: Dictionary = c_v
+		var c2: Vector2 = Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))
+		if float(c.get("sealed_timer", 0.0)) > 0.0 and p_pos.distance_to(c2) < 2.8:
+			var sc: float = _facing_score(p, c2)
+			if sc < best_sc_val:
+				best_sc_val = sc
+				best_sc_c = c
+	if not best_sc_c.is_empty():
+		best_sc_c["sealed_timer"] = 0.0
+		SoundFX.play("bonk")
+		ctx.spawn_particles(float(best_sc_c.get("x", 0.0)), float(best_sc_c.get("z", 0.0)), Color(0.42, 0.96, 0.34), 12)
+		ctx.add_floater(float(best_sc_c.get("x", 0.0)), float(best_sc_c.get("z", 0.0)), "🔨 砸碎石化藤蔓! 解封!", Color(0.54, 1.0, 0.44), 16)
 		return
 
 	var woks: Array = state.get("woks", [])
@@ -479,7 +501,7 @@ static func _compute_focus_target(state: Dictionary, p: Dictionary) -> Dictionar
 	var best_res: Dictionary = {}
 	var best_score: float = 1e9
 
-	# Sleeping teammate Koala
+	# Sleeping teammate (Koala or Hypnotized hero)
 	var players: Array = state.get("players", [])
 	for mate_v in players:
 		var mate: Dictionary = mate_v
@@ -489,7 +511,12 @@ static func _compute_focus_target(state: Dictionary, p: Dictionary) -> Dictionar
 				var sc: float = _facing_score(p, m2) - 0.70
 				if sc < best_score:
 					best_score = sc
-					best_res = _make_focus(state, m2.x, m2.y, 1.05, "⚡ 熟睡考拉: [%s]拍醒放天雷" % key_act)
+					var sleep_lbl: String = (
+						"⚡ 熟睡考拉: [%s]拍醒放天雷" % key_act
+						if String(mate.get("hero_id", "")) == "koala"
+						else "💤 催眠队友: [%s]拍醒解除催眠" % key_act
+					)
+					best_res = _make_focus(state, m2.x, m2.y, 1.05, sleep_lbl)
 
 	# Broken bridges
 	var bridges: Array = state.get("bridges", [])
@@ -666,8 +693,11 @@ static func _compute_focus_target(state: Dictionary, p: Dictionary) -> Dictionar
 		var lbl: String = ""
 		var bonus: float = 0.0
 		if float(c.get("frozen_timer", 0.0)) > 0.0:
-			lbl = "🔨 冰封魔兽: [%s]砸冰解冻" % key_act
+			lbl = "🔨 冰封防御塔: [%s]砸冰解冻" % key_act
 			bonus = -0.60
+		elif float(c.get("sealed_timer", 0.0)) > 0.0:
+			lbl = "🕸️ 藤蔓封塔: [%s]砸碎藤蔓" % key_act
+			bonus = -0.62
 		elif ck == "turtle" and (bool(c.get("grumpy", false)) or float(c.get("hp", 0.0)) < float(c.get("max_hp", 100.0)) * 0.78):
 			lbl = "🔔 胖石龟: [%s]修补龟壳" % key_act
 			bonus = -0.45

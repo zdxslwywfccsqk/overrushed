@@ -144,6 +144,19 @@ static func create_critter_node(kind: String) -> Node3D:
 	MatLib.add_mesh(ice_cube, MatLib.box(Vector3(0.28, 0.28, 0.28)), ice_rim, Vector3(0.40, 0.26, -0.36), Vector3(-0.3, 0.4, 0.2), Vector3.ONE, false)
 	root.add_child(ice_cube)
 
+	# SealGroup (Stone Vine seal VFX — glowing emerald-moss stone vines entangling the tower!)
+	var seal_grp: Node3D = Node3D.new()
+	seal_grp.name = "SealGroup"
+	seal_grp.visible = false
+	var vine_mat: ShaderMaterial = MatLib.make_toon_mat(
+		Color(0.24, 0.78, 0.28),
+		{"outline": true, "outline_width": 0.014, "emission": Color(0.20, 0.72, 0.24), "emission_strength": 0.65}
+	)
+	MatLib.add_mesh(seal_grp, MatLib.torus(0.56, 0.66, 20, 8), vine_mat, Vector3(0.0, 0.42, 0.0), Vector3(0.28, 0.0, 0.18), Vector3.ONE, false)
+	MatLib.add_mesh(seal_grp, MatLib.torus(0.50, 0.60, 20, 8), vine_mat, Vector3(0.0, 0.86, 0.0), Vector3(-0.30, 0.4, -0.22), Vector3.ONE, false)
+	MatLib.add_mesh(seal_grp, MatLib.torus(0.42, 0.52, 18, 8), vine_mat, Vector3(0.0, 1.22, 0.0), Vector3(0.18, -0.5, 0.24), Vector3.ONE, false)
+	root.add_child(seal_grp)
+
 	# ComboAura (overdrive swirling rings + floating star gems)
 	var combo_aura: Node3D = Node3D.new()
 	combo_aura.name = "ComboAura"
@@ -361,6 +374,14 @@ static func animate_critter(node: Node3D, c: Dictionary, dt: float, t: float, up
 		ice_cube.visible = frozen
 		if frozen:
 			ice_cube.scale = Vector3.ONE * (0.98 + sin(t * 6.0) * 0.025)
+
+	var sealed: bool = float(c.get("sealed_timer", 0.0)) > 0.0
+	var seal_grp: Node3D = node.get_node_or_null("SealGroup") as Node3D
+	if seal_grp != null:
+		seal_grp.visible = sealed
+		if sealed:
+			seal_grp.rotation.y = sin(t * 3.0) * 0.16
+			seal_grp.scale = Vector3.ONE * (0.98 + sin(t * 7.5) * 0.04)
 
 	var combo_aura: Node3D = node.get_node_or_null("ComboAura") as Node3D
 	if combo_aura != null:

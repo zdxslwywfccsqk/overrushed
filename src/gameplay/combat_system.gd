@@ -113,7 +113,7 @@ static func spawn_enemy(ctx: MatchContextRef, spec: Dictionary) -> void:
 	var state: Dictionary = ctx.state
 	var stage: Dictionary = state.get("stage", {})
 	var lane: String = String(spec.get("lane", "top"))
-	var path: Array = _resolve_lane_path(stage, lane)
+	var path: Array = spec.get("path", []) as Array if (spec.has("path") and spec["path"] is Array) else _resolve_lane_path(stage, lane)
 	if path.is_empty():
 		return
 	var kind: String = String(spec.get("kind", "grunt"))
@@ -133,21 +133,24 @@ static func spawn_enemy(ctx: MatchContextRef, spec: Dictionary) -> void:
 		var grad_mult: float = get_wave_hp_multiplier(wave_idx, stage_id)
 		hp = round(float(def.get("hp", 75.0)) * diff_mult * grad_mult)
 		if kind != "gem_pebble":
-			eff_armor = minf(0.76, eff_armor + minf(0.22, float(wave_idx) * 0.022))
-			eff_speed = eff_speed * (1.0 + minf(0.20, float(wave_idx) * 0.018))
+			eff_speed = eff_speed * (1.0 + minf(0.18, float(wave_idx) * 0.015))
 
 	var node: Node3D = ModelFactory.create_enemy_node(kind)
 	var p0: Vector3 = path[0]
-	node.position = Vector3(p0.x, 0.0, p0.z)
+	var sx: float = float(spec.get("x", p0.x))
+	var sz: float = float(spec.get("z", p0.z))
+	var start_wp: int = int(spec.get("wp", 1 if path.size() > 1 else 0))
+	start_wp = clampi(start_wp, 0, path.size() - 1)
+	node.position = Vector3(sx, 0.0, sz)
 	if is_instance_valid(ctx.entities_root):
 		ctx.entities_root.add_child(node)
 
 	var init_dx: float = 1.0
 	var init_dz: float = 0.0
 	if path.size() >= 2:
-		var p1: Vector3 = path[1]
-		var d0x: float = p1.x - p0.x
-		var d0z: float = p1.z - p0.z
+		var target_p: Vector3 = path[start_wp]
+		var d0x: float = target_p.x - sx
+		var d0z: float = target_p.z - sz
 		var d0_len: float = sqrt(d0x * d0x + d0z * d0z)
 		if d0_len > 0.001:
 			init_dx = d0x / d0_len
@@ -163,15 +166,28 @@ static func spawn_enemy(ctx: MatchContextRef, spec: Dictionary) -> void:
 		"lane": lane,
 		"path": path,
 		"home_pos": bd_pos,
-		"wp": 1 if path.size() > 1 else 0,
-		"x": p0.x,
-		"z": p0.z,
+		"wp": start_wp,
+		"x": sx,
+		"z": sz,
 		"dx": init_dx,
 		"dz": init_dz,
 		"hp": hp,
 		"max_hp": hp,
 		"speed": eff_speed,
 		"armor": eff_armor,
+		"phys_res": float(def.get("phys_res", 0.0)),
+		"elem_res": float(def.get("elem_res", 0.0)),
+		"blast_res": float(def.get("blast_res", 0.0)),
+		"move_layer": String(def.get("move_layer", "ground")),
+		"burrowed": false,
+		"burrow_timer": 2.6 if bool(def.get("can_burrow", false)) else 0.0,
+		"burrow_used": false,
+		"stealthed": bool(def.get("stealth", false)),
+		"aegis_buffed": false,
+		"ability_cd": 2.4,
+		"turtle_dmg": float(def.get("turtle_dmg", 11.0)),
+		"knockback_immune": bool(def.get("knockback_immune", false)),
+		"ice_boost": bool(def.get("ice_boost", false)),
 		"dmg_base": int(def.get("damage", 1)),
 		"gold": int(def.get("gold", 10)),
 		"xp": int(def.get("xp", 8)),
@@ -255,6 +271,8 @@ static func spawn_projectile(
 		"honey_vuln": float(opts.get("honey_vuln", 0.0)),
 		"magma_dps": float(opts.get("magma_dps", 0.0)),
 		"magma_dur": float(opts.get("magma_dur", 0.0)),
+		"dmg_type": String(opts.get("dmg_type", "phys")),
+		"hits_burrowed": bool(opts.get("hits_burrowed", false)),
 		"is_combo_ammo": bool(opts.get("is_combo_ammo", false)),
 		"is_hero_skill": bool(opts.get("is_hero_skill", false)),
 		"node": mi,
@@ -315,9 +333,24 @@ static func get_stage_min_x(state: Dictionary) -> float:
 	return clampf(min_x, MAP_MIN_X, MAP_MAX_X)
 
 
+## Forces an underground burrowed enemy to surface and briefly stuns it.
+static func surface_burrowed_enemy(ctx: MatchContextRef, e: Dictionary, reason: String = "🕳️ 震出地面!") -> void:
+	if not bool(e.get("burrowed", false)):
+		return
+	e["burrowed"] = false
+	e["burrow_timer"] = 4.8
+	e["stun_timer"] = maxf(float(e.get("stun_timer", 0.0)), 1.6)
+	var ex: float = float(e.get("x", 0.0))
+	var ez: float = float(e.get("z", 0.0))
+	SoundFX.play("bonk")
+	ctx.spawn_particles(ex, ez, Color(0.84, 0.64, 0.34), 12)
+	ctx.spawn_shock_ring(ex, ez, 2.2, Color(0.92, 0.72, 0.36), 0.30)
+	ctx.add_floater(ex, ez, reason, Color(1.0, 0.84, 0.36), 16)
+
+
 ## Pushes an enemy backward along its own path vector (-dx, -dz), clamped to the 60x35 grand map.
 static func apply_knockback(e: Dictionary, dist: float) -> void:
-	if dist <= 0.0 or bool(e.get("fleeing", false)):
+	if dist <= 0.0 or bool(e.get("fleeing", false)) or bool(e.get("knockback_immune", false)):
 		return
 	var dir_x: float = float(e.get("dx", 1.0))
 	var dir_z: float = float(e.get("dz", 0.0))
@@ -332,10 +365,18 @@ static func apply_knockback(e: Dictionary, dist: float) -> void:
 	e["z"] = clampf(float(e.get("z", 0.0)) - dir_z * dist, MAP_MIN_Z, MAP_MAX_Z)
 
 
-## Applies damage to an enemy, routing through Boss co-op shields, vulnerability crits, and armor.
+## Applies damage to an enemy, routing through burrow immunity, Boss co-op shields,
+## hardcore 3-type resistance (phys/elem/blast/true), Aegis aura, and vulnerability crits.
 static func apply_damage(ctx: MatchContextRef, e: Dictionary, raw_dmg: float, opts: Dictionary = {}) -> void:
 	if float(e.get("hp", 0.0)) <= 0.0:
 		return
+
+	var dmg_type: String = String(opts.get("dmg_type", "phys"))
+	if bool(e.get("burrowed", false)):
+		if bool(opts.get("hits_burrowed", false)) or dmg_type == "true":
+			surface_burrowed_enemy(ctx, e)
+		else:
+			return
 
 	var state: Dictionary = ctx.state
 	if bool(e.get("is_boss", false)) and float(e.get("coop_shield_hp", 0.0)) > 0.0:
@@ -363,10 +404,29 @@ static func apply_damage(ctx: MatchContextRef, e: Dictionary, raw_dmg: float, op
 	var honey_mult: float = 1.0 + (
 		float(e.get("honey_vuln_amt", 0.0)) if float(e.get("honey_vuln_timer", 0.0)) > 0.0 else 0.0
 	)
-	var eff_armor: float = 0.0 if float(e.get("acid_timer", 0.0)) > 0.0 else (
-		float(e.get("armor", 0.0)) * (1.0 - float(opts.get("armor_bypass", 0.0)))
-	)
-	var dmg: float = maxf(3.0, round(raw_dmg * crit * honey_mult * (1.0 - eff_armor)))
+	var eff_res: float = 0.0
+	if dmg_type == "phys":
+		eff_res = float(e.get("phys_res", 0.0))
+	elif dmg_type == "elem":
+		eff_res = float(e.get("elem_res", 0.0))
+	elif dmg_type == "blast":
+		eff_res = float(e.get("blast_res", 0.0))
+	elif dmg_type == "true":
+		eff_res = 0.0
+	if dmg_type != "true":
+		if eff_res <= 0.0:
+			eff_res = float(e.get("armor", 0.0))
+		if eff_res > 0.0:
+			var w_bump: float = minf(0.06, float(maxi(0, int(state.get("wave_index", 0)))) * 0.008)
+			eff_res = minf(0.88, eff_res + w_bump)
+		if float(e.get("acid_timer", 0.0)) > 0.0:
+			eff_res *= 0.55
+		var bypass: float = clampf(float(opts.get("armor_bypass", 0.0)), 0.0, 1.0)
+		if bypass > 0.0:
+			eff_res *= (1.0 - bypass * 0.45)
+
+	var aegis_mult: float = 0.65 if (bool(e.get("aegis_buffed", false)) and dmg_type != "true") else 1.0
+	var dmg: float = maxf(2.0, round(raw_dmg * crit * honey_mult * (1.0 - eff_res) * aegis_mult))
 	var hp_pct: float = float(opts.get("hp_pct_dmg", 0.0))
 	if hp_pct > 0.0:
 		var pct_cap: float = 180.0 if bool(e.get("is_boss", false)) else 260.0
@@ -375,13 +435,15 @@ static func apply_damage(ctx: MatchContextRef, e: Dictionary, raw_dmg: float, op
 	e["hit_flash"] = 0.12
 
 
-## Returns the highest-priority threat on the battlefield (poacher with critter > Boss > furthest along route).
+## Returns the highest-priority visible threat on the battlefield (poacher with critter > Boss > furthest along route).
 static func find_most_dangerous_enemy(state: Dictionary) -> Dictionary:
 	var best: Dictionary = {}
 	var best_sc: float = -1e9
 	var enemies: Array = state.get("enemies", [])
 	for e_v in enemies:
 		var e: Dictionary = e_v
+		if bool(e.get("burrowed", false)) or bool(e.get("stealthed", false)):
+			continue
 		var sc: float = (5000.0 if e.get("carrying_critter", null) != null else 0.0) \
 			+ (800.0 if bool(e.get("is_boss", false)) else 0.0) \
 			+ _enemy_progress_score(e)
@@ -391,7 +453,7 @@ static func find_most_dangerous_enemy(state: Dictionary) -> Dictionary:
 	return best
 
 
-## Returns the highest-priority enemy within `rng` world units of (x, z).
+## Returns the highest-priority targetable enemy within `rng` world units of (x, z).
 static func find_enemy_in_range(state: Dictionary, x: float, z: float, rng: float) -> Dictionary:
 	var best: Dictionary = {}
 	var best_sc: float = -1e9
@@ -399,6 +461,8 @@ static func find_enemy_in_range(state: Dictionary, x: float, z: float, rng: floa
 	var enemies: Array = state.get("enemies", [])
 	for e_v in enemies:
 		var e: Dictionary = e_v
+		if bool(e.get("burrowed", false)) or bool(e.get("stealthed", false)):
+			continue
 		var ex: float = float(e.get("x", 0.0))
 		var ez: float = float(e.get("z", 0.0))
 		if origin.distance_to(Vector2(ex, ez)) <= rng:
@@ -511,6 +575,29 @@ static func _update_enemies(ctx: MatchContextRef, dt: float) -> void:
 	var freeze_timer: float = float(state.get("time_freeze_timer", 0.0))
 	var mods: Dictionary = state.get("mods", {})
 	var gold_mult: float = float(mods.get("gold_mult", 1.0))
+	var stage_id: int = int(state.get("stage_id", 1))
+	state["pending_enemy_spawns"] = []
+
+	# Pre-pass: gather Aegis Guard aura sources & Stealth detector positions
+	var aegis_sources: Array[Vector2] = []
+	for ag_v in enemies:
+		var ag: Dictionary = ag_v
+		if String(ag.get("kind", "")) == "aegis_guard" and float(ag.get("hp", 0.0)) > 0.0:
+			aegis_sources.append(Vector2(float(ag.get("x", 0.0)), float(ag.get("z", 0.0))))
+
+	var detectors: Array = []
+	for c_v in state.get("critters", []):
+		var c: Dictionary = c_v
+		if String(c.get("pad_id", "")) == "" or String(c.get("stolen_by", "")) != "":
+			continue
+		if String(c.get("kind", "")) == "turtle" and not bool(c.get("grumpy", false)):
+			detectors.append({"pos": Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0))), "r": 4.8})
+		elif String(c.get("branch", "")) == "alchemy_mill":
+			detectors.append({"pos": Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0))), "r": 6.2})
+	for pl_v in state.get("players", []):
+		var pl: Dictionary = pl_v
+		if float(pl.get("sleep_timer", 0.0)) <= 0.0:
+			detectors.append({"pos": Vector2(float(pl.get("x", 0.0)), float(pl.get("z", 0.0))), "r": 4.5})
 
 	for e_v in enemies:
 		var e: Dictionary = e_v
@@ -528,6 +615,27 @@ static func _update_enemies(ctx: MatchContextRef, dt: float) -> void:
 			_handle_enemy_death(ctx, e, gold_mult)
 			continue
 
+		# Aegis Guard 35% damage reduction aura check
+		var e2: Vector2 = Vector2(float(e.get("x", 0.0)), float(e.get("z", 0.0)))
+		var got_aegis: bool = false
+		if String(e.get("kind", "")) != "aegis_guard":
+			for asrc in aegis_sources:
+				if e2.distance_to(asrc) <= 4.8:
+					got_aegis = true
+					break
+		e["aegis_buffed"] = got_aegis
+
+		# Jade Stealth reveal check (turtle / hero / alchemy_mill)
+		if bool(e.get("stealthed", false)):
+			for det_v in detectors:
+				var det: Dictionary = det_v
+				if e2.distance_to(det["pos"] as Vector2) <= float(det["r"]):
+					e["stealthed"] = false
+					SoundFX.play("magic")
+					ctx.spawn_particles(e2.x, e2.y, Color(0.32, 1.0, 0.80), 10)
+					ctx.add_floater(e2.x, e2.y, "👁️ 破隐显形!", Color(0.42, 1.0, 0.84), 15)
+					break
+
 		if float(e.get("stun_timer", 0.0)) > 0.0:
 			e["stun_timer"] = float(e["stun_timer"]) - dt
 			_sync_carried_critter(e)
@@ -535,12 +643,20 @@ static func _update_enemies(ctx: MatchContextRef, dt: float) -> void:
 			continue
 
 		_update_enemy_abilities(ctx, e, dt)
+		if float(e.get("hp", 0.0)) <= 0.0:
+			_handle_enemy_death(ctx, e, gold_mult)
+			continue
 
 		var fmult: float = (0.22 if freeze_timer > 0.0 else 1.0) * (0.55 if zen_timer > 0.0 else 1.0)
 		var smult: float = (1.0 - float(e.get("slow_amt", 0.0)) if float(e.get("slow_timer", 0.0)) > 0.0 else 1.0) * fmult
+		if bool(e.get("ice_boost", false)) and GameData.is_point_on_ice(stage_id, Vector3(e2.x, 0.0, e2.y)):
+			smult *= 1.45
 
 		if not bool(e.get("is_boss", false)) and not bool(e.get("flying", false)):
 			if _is_blocked_by_tree_or_turtle(ctx, e, fmult, dt):
+				if float(e.get("hp", 0.0)) <= 0.0:
+					_handle_enemy_death(ctx, e, gold_mult)
+					continue
 				_sync_carried_critter(e)
 				alive_en.append(e)
 				continue
@@ -598,6 +714,11 @@ static func _update_enemies(ctx: MatchContextRef, dt: float) -> void:
 		alive_en.append(e)
 
 	state["enemies"] = alive_en
+	var pending: Array = state.get("pending_enemy_spawns", [])
+	if not pending.is_empty():
+		state["pending_enemy_spawns"] = []
+		for pspec_v in pending:
+			spawn_enemy(ctx, pspec_v as Dictionary)
 
 
 static func _handle_enemy_death(ctx: MatchContextRef, e: Dictionary, gold_mult: float) -> void:
@@ -646,6 +767,59 @@ static func _handle_enemy_death(ctx: MatchContextRef, e: Dictionary, gold_mult: 
 	if carried_v is Dictionary:
 		ctx.rescue_critter_to_pad(carried_v as Dictionary, null)
 		e["carrying_critter"] = null
+
+	# Death split / Coffin Golem air-spawn
+	var split_kind: String = String(edef.get("split_kind", ""))
+	var split_count: int = int(edef.get("split_count", 0))
+	if split_kind != "" and split_count > 0:
+		var pend: Array = state.get("pending_enemy_spawns", [])
+		for si in range(split_count):
+			var off_x: float = (float(si) - float(split_count - 1) * 0.5) * 0.55
+			pend.append({
+				"kind": split_kind,
+				"lane": String(e.get("lane", "top")),
+				"path": e.get("path", []),
+				"wp": int(e.get("wp", 1)),
+				"x": clampf(ex + off_x, MAP_MIN_X, MAP_MAX_X),
+				"z": clampf(ez + randf_range(-0.35, 0.35), MAP_MIN_Z, MAP_MAX_Z),
+			})
+		state["pending_enemy_spawns"] = pend
+		SoundFX.play("boom")
+		ctx.spawn_shock_ring(ex, ez, 2.4, Color(0.46, 0.88, 1.0) if split_kind == "balloon" else Color(1.0, 0.66, 0.24), 0.34)
+		ctx.add_floater(
+			ex,
+			ez,
+			"⚰️ 石棺爆裂! 飞出 %d 只水晶石灵!" % split_count if split_kind == "balloon" else "💥 裂岩分裂 ×%d!" % split_count,
+			Color(0.54, 0.90, 1.0) if split_kind == "balloon" else Color(1.0, 0.72, 0.28),
+			16
+		)
+
+	# Bomber Stone death explosion (heavy barricade damage + hero stun/disarm)
+	if bool(edef.get("explodes_on_death", false)):
+		SoundFX.play("boom_big")
+		state["shake"] = maxf(float(state.get("shake", 0.0)), 0.34)
+		ctx.spawn_particles(ex, ez, Color(1.0, 0.34, 0.18), 18)
+		ctx.spawn_shock_ring(ex, ez, 3.8, Color(1.0, 0.28, 0.16), 0.40)
+		ctx.add_floater(ex, ez, "💣 火药石爆裂!!", Color(1.0, 0.32, 0.22), 18)
+		var b_pos: Vector2 = Vector2(ex, ez)
+		for c_v in state.get("critters", []):
+			var c: Dictionary = c_v
+			if String(c.get("kind", "")) == "turtle" and String(c.get("pad_id", "")) != "" \
+			and not bool(c.get("grumpy", false)) and b_pos.distance_to(Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))) <= 3.8:
+				if float(c.get("invuln_timer", 0.0)) <= 0.0:
+					c["hp"] = maxf(0.0, float(c.get("hp", 0.0)) - 90.0)
+					if float(c["hp"]) <= 0.0:
+						c["grumpy"] = true
+						ctx.add_floater(float(c.get("x", 0.0)), float(c.get("z", 0.0)), "🛡️ 哨所被炸损! 按E/J修复!", Color(1.0, 0.42, 0.54), 16)
+		for pl_v in state.get("players", []):
+			var pl: Dictionary = pl_v
+			if b_pos.distance_to(Vector2(float(pl.get("x", 0.0)), float(pl.get("z", 0.0)))) <= 3.6:
+				pl["stun_timer"] = maxf(float(pl.get("stun_timer", 0.0)), 1.4)
+				var hv: Variant = pl.get("holding", null)
+				if hv is Dictionary and String((hv as Dictionary).get("type", "")) == "item":
+					ctx.spawn_ground_item(String((hv as Dictionary).get("kind", "raw_berry")), float(pl.get("x", 0.0)), float(pl.get("z", 0.0)))
+					pl["holding"] = null
+					ctx.sync_player_hold_visual(pl)
 
 	var node_v: Variant = e.get("node", null)
 	if is_instance_valid(node_v):
@@ -749,6 +923,169 @@ static func _update_enemy_abilities(ctx: MatchContextRef, e: Dictionary, dt: flo
 			ctx.spawn_particles(ex, ez, Color(0.94, 0.32, 0.62), 12)
 			ctx.add_floater(ex, ez, "🧲 磁石石精偷走了防御塔! 快拦下!", Color(1.0, 0.48, 0.68), 18)
 
+	# === v5.0 NEW ENEMY MECHANICS ===
+	var edef: Dictionary = GameData.get_enemy(kind)
+	var e_pos2: Vector2 = Vector2(ex, ez)
+
+	# Burrower (periodic underground burrow) & Magma Driller (below 65% HP forced burrow)
+	if bool(edef.get("boss_burrow", false)):
+		if bool(e.get("burrowed", false)):
+			e["burrow_timer"] = float(e.get("burrow_timer", 0.0)) - dt
+			if float(e["burrow_timer"]) <= 0.0:
+				e["burrowed"] = false
+				ctx.spawn_particles(ex, ez, Color(1.0, 0.48, 0.14), 12)
+				ctx.add_floater(ex, ez, "🌋 钻岩巨兽破土而出!", Color(1.0, 0.56, 0.22), 16)
+		elif not bool(e.get("burrow_used", false)) and in_arena \
+		and float(e.get("hp", 1.0)) <= float(e.get("max_hp", 1.0)) * 0.65:
+			e["burrow_used"] = true
+			e["burrowed"] = true
+			e["burrow_timer"] = 4.5
+			SoundFX.play("boom")
+			ctx.spawn_shock_ring(ex, ez, 2.8, Color(1.0, 0.44, 0.14), 0.38)
+			ctx.add_floater(ex, ez, "🌋 钻岩巨兽潜入地底! 哨所/蒸汽波可震出!", Color(1.0, 0.54, 0.18), 17)
+	elif bool(edef.get("can_burrow", false)) and in_arena:
+		e["burrow_timer"] = float(e.get("burrow_timer", 2.6)) - dt
+		if float(e["burrow_timer"]) <= 0.0:
+			var now_b: bool = not bool(e.get("burrowed", false))
+			e["burrowed"] = now_b
+			e["burrow_timer"] = 3.0 if now_b else 3.4
+			ctx.spawn_particles(ex, ez, Color(0.68, 0.50, 0.30), 8)
+			if now_b:
+				ctx.add_floater(ex, ez, "🕳️ 遁地潜行!", Color(0.88, 0.72, 0.44), 14)
+
+	# Moss Priest: heals allies within 5.5 units by 12% max HP & cleanses slow
+	if bool(edef.get("heals_allies", false)) and in_arena:
+		e["ability_cd"] = float(e.get("ability_cd", 2.4)) - dt
+		if float(e["ability_cd"]) <= 0.0:
+			e["ability_cd"] = 3.4
+			var healed: bool = false
+			for ally_v in state.get("enemies", []):
+				var ally: Dictionary = ally_v
+				if float(ally.get("hp", 0.0)) <= 0.0:
+					continue
+				if e_pos2.distance_to(Vector2(float(ally.get("x", 0.0)), float(ally.get("z", 0.0)))) <= 5.5:
+					var mhp: float = float(ally.get("max_hp", 100.0))
+					if float(ally["hp"]) < mhp or float(ally.get("slow_timer", 0.0)) > 0.0:
+						ally["hp"] = minf(mhp, float(ally["hp"]) + mhp * 0.12)
+						ally["slow_timer"] = 0.0
+						healed = true
+			if healed:
+				SoundFX.play("magic")
+				ctx.spawn_shock_ring(ex, ez, 5.5, Color(0.46, 0.98, 0.42), 0.36)
+				ctx.add_floater(ex, ez, "🌿 青苔治愈+净化减速!", Color(0.54, 1.0, 0.46), 15)
+
+	# Vine Seal: seals nearest placed unsealed tower for 7.0s
+	if bool(edef.get("seals_tower", false)) and in_arena:
+		e["ability_cd"] = float(e.get("ability_cd", 2.4)) - dt
+		if float(e["ability_cd"]) <= 0.0:
+			var best_tc: Dictionary = {}
+			var best_td: float = 5.8
+			for c_v in state.get("critters", []):
+				var c: Dictionary = c_v
+				if String(c.get("pad_id", "")) == "" or String(c.get("stolen_by", "")) != "" \
+				or float(c.get("sealed_timer", 0.0)) > 0.0:
+					continue
+				var d: float = e_pos2.distance_to(Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0))))
+				if d < best_td:
+					best_td = d
+					best_tc = c
+			if not best_tc.is_empty():
+				e["ability_cd"] = 5.2
+				best_tc["sealed_timer"] = 7.0
+				SoundFX.play("alert")
+				ctx.spawn_particles(float(best_tc.get("x", 0.0)), float(best_tc.get("z", 0.0)), Color(0.36, 0.92, 0.30), 12)
+				ctx.add_floater(float(best_tc.get("x", 0.0)), float(best_tc.get("z", 0.0)), "🕸️ 防御塔被藤蔓封印! 按E/J砸碎!", Color(0.56, 1.0, 0.42), 16)
+
+	# Frost Mage: freezes nearest placed tower or wok remotely for 6.0s
+	if bool(edef.get("freezes_tower", false)) and in_arena:
+		e["ability_cd"] = float(e.get("ability_cd", 2.4)) - dt
+		if float(e["ability_cd"]) <= 0.0:
+			var best_fc: Dictionary = {}
+			var best_fd: float = 6.4
+			for c_v in state.get("critters", []):
+				var c: Dictionary = c_v
+				if String(c.get("pad_id", "")) == "" or String(c.get("stolen_by", "")) != "" \
+				or float(c.get("frozen_timer", 0.0)) > 0.0:
+					continue
+				var d: float = e_pos2.distance_to(Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0))))
+				if d < best_fd:
+					best_fd = d
+					best_fc = c
+			if not best_fc.is_empty():
+				e["ability_cd"] = 5.5
+				best_fc["frozen_timer"] = 6.0
+				SoundFX.play("splash")
+				ctx.spawn_particles(float(best_fc.get("x", 0.0)), float(best_fc.get("z", 0.0)), Color(0.46, 0.90, 1.0), 12)
+				ctx.add_floater(float(best_fc.get("x", 0.0)), float(best_fc.get("z", 0.0)), "🧊 寒冰石巫封塔! 按E/J砸冰!", Color(0.56, 0.92, 1.0), 16)
+			else:
+				for w_v in state.get("woks", []):
+					var w: Dictionary = w_v
+					if float(w.get("frozen_timer", 0.0)) <= 0.0 \
+					and e_pos2.distance_to(Vector2(float(w.get("x", 0.0)), float(w.get("z", 0.0)))) <= 6.4:
+						e["ability_cd"] = 5.5
+						w["frozen_timer"] = 6.0
+						SoundFX.play("splash")
+						ctx.add_floater(float(w.get("x", 0.0)), float(w.get("z", 0.0)), "🧊 灶房被冰封! 按E/J砸冰!", Color(0.56, 0.92, 1.0), 16)
+						break
+
+	# Nest Summoner: summons 2 grunts every 5.5s (cap 60 enemies)
+	if bool(edef.get("summons_minions", false)) and in_arena:
+		e["ability_cd"] = float(e.get("ability_cd", 2.8)) - dt
+		if float(e["ability_cd"]) <= 0.0:
+			e["ability_cd"] = 5.5
+			var cur_total: int = (state.get("enemies", []) as Array).size() + (state.get("pending_enemy_spawns", []) as Array).size()
+			if cur_total < 60:
+				var pend: Array = state.get("pending_enemy_spawns", [])
+				for mi in range(2):
+					pend.append({
+						"kind": "grunt",
+						"lane": String(e.get("lane", "top")),
+						"path": path,
+						"wp": wp_idx,
+						"x": clampf(ex + (0.45 if mi == 0 else -0.45), MAP_MIN_X, MAP_MAX_X),
+						"z": clampf(ez + randf_range(-0.3, 0.3), MAP_MIN_Z, MAP_MAX_Z),
+					})
+				state["pending_enemy_spawns"] = pend
+				SoundFX.play("summon")
+				ctx.spawn_particles(ex, ez, Color(0.96, 0.48, 0.84), 10)
+				ctx.add_floater(ex, ez, "🥚 召唤 2 只石精!", Color(0.98, 0.60, 0.88), 15)
+
+	# Hypno Chime: hypnotizes nearest awake hero within 5.6 units for 4.5s
+	if bool(edef.get("hypnotizes_hero", false)) and in_arena:
+		e["ability_cd"] = float(e.get("ability_cd", 2.6)) - dt
+		if float(e["ability_cd"]) <= 0.0:
+			for pl_v in state.get("players", []):
+				var pl: Dictionary = pl_v
+				if float(pl.get("sleep_timer", 0.0)) <= 0.0 \
+				and e_pos2.distance_to(Vector2(float(pl.get("x", 0.0)), float(pl.get("z", 0.0)))) <= 5.6:
+					e["ability_cd"] = 5.6
+					pl["sleep_timer"] = 4.5
+					pl["vel_x"] = 0.0
+					pl["vel_z"] = 0.0
+					SoundFX.play("snore")
+					ctx.spawn_shock_ring(float(pl.get("x", 0.0)), float(pl.get("z", 0.0)), 2.2, Color(0.84, 0.50, 1.0), 0.34)
+					ctx.add_floater(float(pl.get("x", 0.0)), float(pl.get("z", 0.0)), "💤 被风铃催眠! 队友按E/J拍醒!", Color(0.94, 0.68, 1.0), 17)
+					break
+
+	# EMP Imp: silences hero skills 4.0s & knocks held item to ground
+	if bool(edef.get("disarms_hero", false)) and in_arena:
+		e["ability_cd"] = float(e.get("ability_cd", 2.6)) - dt
+		if float(e["ability_cd"]) <= 0.0:
+			for pl_v in state.get("players", []):
+				var pl: Dictionary = pl_v
+				if e_pos2.distance_to(Vector2(float(pl.get("x", 0.0)), float(pl.get("z", 0.0)))) <= 5.8:
+					e["ability_cd"] = 5.5
+					pl["silence_timer"] = maxf(float(pl.get("silence_timer", 0.0)), 4.0)
+					var hv: Variant = pl.get("holding", null)
+					if hv is Dictionary and String((hv as Dictionary).get("type", "")) == "item":
+						ctx.spawn_ground_item(String((hv as Dictionary).get("kind", "raw_berry")), float(pl.get("x", 0.0)), float(pl.get("z", 0.0)))
+						pl["holding"] = null
+						ctx.sync_player_hold_visual(pl)
+					SoundFX.play("alert")
+					ctx.spawn_shock_ring(float(pl.get("x", 0.0)), float(pl.get("z", 0.0)), 2.4, Color(1.0, 0.88, 0.24), 0.34)
+					ctx.add_floater(float(pl.get("x", 0.0)), float(pl.get("z", 0.0)), "🌀 磁暴沉默4s+震落原料!", Color(1.0, 0.86, 0.28), 16)
+					break
+
 
 static func _sync_carried_critter(e: Dictionary) -> void:
 	var carried_v: Variant = e.get("carrying_critter", null)
@@ -774,10 +1111,15 @@ static func _is_blocked_by_tree_or_turtle(ctx: MatchContextRef, e: Dictionary, f
 		if String(c.get("kind", "")) == "turtle" and String(c.get("pad_id", "")) != "" \
 		and not bool(c.get("grumpy", false)) and float(c.get("frozen_timer", 0.0)) <= 0.0 \
 		and e_pos.distance_to(Vector2(float(c.get("x", 0.0)), float(c.get("z", 0.0)))) < 1.6:
+			if bool(e.get("burrowed", false)):
+				surface_burrowed_enemy(ctx, e, "🛡️ 橡木哨所震出遁地怪!")
+			if bool(GameData.get_enemy(String(e.get("kind", ""))).get("explodes_on_death", false)):
+				e["hp"] = 0.0
+				return true
 			e["attack_cd"] = float(e.get("attack_cd", 0.0)) - dt * fmult
 			if float(e["attack_cd"]) <= 0.0:
 				e["attack_cd"] = 0.85
-				var hit_dmg: float = 18.0 if String(e.get("kind", "")) == "knight" else 11.0
+				var hit_dmg: float = float(e.get("turtle_dmg", 11.0))
 				if float(c.get("invuln_timer", 0.0)) > 0.0:
 					hit_dmg = 0.0
 				c["hp"] = float(c.get("hp", 0.0)) - hit_dmg

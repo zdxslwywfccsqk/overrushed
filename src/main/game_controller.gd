@@ -762,6 +762,7 @@ func _sync_play_scene(dt: float) -> void:
 					break
 		c["frozen"] = float(c["frozen_timer"]) > 0.0
 		c["freeze_t"] = float(c["frozen_timer"])
+		c["sealed"] = float(c.get("sealed_timer", 0.0)) > 0.0
 		c["combo"] = bool(c["combo_powered"]) or float(c["aim_charge"]) >= 0.45
 		c["aim_ring"] = float(c["aim_charge"]) > 0.05
 		c["can_upgrade"] = show_upg > 0

@@ -123,13 +123,14 @@ func _run_suite() -> void:
 			int(boss["max_hp"]),
 		])
 
-	# Verify 100 -> 10,000 HP Tier Pyramid, 1000G Start Gold, Monotonic Progressive Wave Curves, & -20% Bounties
+	# Verify 100 -> 10,000 HP Tier Pyramid, 26 Enemies, 1000G Start Gold, Monotonic 45-Wave Curves, & -20% Bounties
 	assert(absf(combat_sys.get_wave_hp_multiplier(0, 1) - 1.0) < 0.001, "Stage 1 Wave 1 must stay exact 1.0x")
 	assert(combat_sys.get_wave_hp_multiplier(4, 1) > 2.0, "Wave 5 multiplier must exceed 2.0x")
 	assert(int(gd.get_enemy("grunt")["gold"]) == 7 and int(gd.get_enemy("boss")["gold"]) == 80, "Enemy bounties must stay -20%")
 	assert(float(gd.get_enemy("grunt")["hp"]) == 100.0 and float(gd.get_enemy("poacher")["hp"]) == 350.0 and float(gd.get_enemy("arson")["hp"]) == 800.0, "T1-T3 HP tiers must be 100 / 350 / 800")
-	assert(float(gd.get_enemy("balloon")["hp"]) == 1800.0 and float(gd.get_enemy("boar")["hp"]) == 4500.0 and float(gd.get_enemy("knight")["hp"]) == 10000.0, "T4-T6 HP tiers must be 1800 / 4500 / 10000")
+	assert(float(gd.get_enemy("balloon")["hp"]) == 900.0 and float(gd.get_enemy("boar")["hp"]) == 4500.0 and float(gd.get_enemy("knight")["hp"]) == 10000.0 and float(gd.get_enemy("magma_driller")["hp"]) == 10000.0, "Mid-to-10000 HP tiers must match v5.0 roster")
 	assert(float(gd.get_enemy("boss")["hp"]) == 210000.0 and float(gd.get_enemy("boss_frost")["hp"]) == 285000.0 and float(gd.get_enemy("boss_paladin")["hp"]) == 380000.0, "All 3 bosses must be 210k-380k HP")
+	var seen_enemies: Dictionary = {}
 	for sid_c: int in [1, 2, 3, 4, 5]:
 		var st_c: Dictionary = gd.get_stage(sid_c)
 		assert(int(st_c["start_gold"]) == 1000, "Stage %d must start with 1000G" % sid_c)
@@ -140,7 +141,9 @@ func _run_suite() -> void:
 			var w_hp: float = 0.0
 			for grp_v: Variant in (waves_c[wi] as Dictionary)["groups"]:
 				var grp: Dictionary = grp_v as Dictionary
-				var ed: Dictionary = gd.get_enemy(String(grp["type"]))
+				var gtype: String = String(grp["type"])
+				seen_enemies[gtype] = true
+				var ed: Dictionary = gd.get_enemy(gtype)
 				var is_b: bool = bool(ed.get("is_boss", false))
 				var mult_cnt: int = 1 if is_b else 3
 				var unit_hp: float = float(ed["hp"]) * ((1.0 + 0.06 * float(sid_c - 1)) if is_b else w_mult)
@@ -154,6 +157,18 @@ func _run_suite() -> void:
 				quit(1)
 				return
 			prev_wave_hp = w_hp
+	var expected_22: Array[String] = [
+		"grunt", "iron_shield", "poacher", "balloon", "arson",
+		"splitter", "burrower", "moss_priest", "vine_seal",
+		"nest_summoner", "hypno_chime", "bomber_stone", "knight",
+		"frost_runner", "frost_mage", "jade_stealth", "gravity_golem", "boar",
+		"coffin_golem", "emp_imp", "aegis_guard", "magma_driller",
+	]
+	for ek: String in expected_22:
+		if not seen_enemies.has(ek):
+			push_error("Enemy %s is missing from Stage 1-5 waves!" % ek)
+			quit(1)
+			return
 
 	# Verify 3 sub-waves per wave (Stage 1 Wave 1 = 24 * 3 = 72 spawns) + new 10-gem tangible slot rewards!
 	ctrl.selected_stage = 1
@@ -304,6 +319,122 @@ func _run_suite() -> void:
 	ctrl.sync_3d_scene(0.05)
 	print("[TEST 5/7] v4.0 5-Tower x 2-Branch x 2-Skill + 0.2x Workshop Modal + 10 3D Evolutions OK")
 
+	# === v5.0 TESTS: All 26 Enemy 3D Models + Hardcore 3-Type Resistance + All 12 Mechanics ===
+	ctrl.ctx.state["enemies"].clear()
+	var all_26: Array[String] = expected_22.duplicate()
+	all_26.append_array(["gem_pebble", "boss", "boss_frost", "boss_paladin"])
+	for ek26: String in all_26:
+		combat_sys.spawn_enemy(ctrl.ctx, {"kind": ek26, "lane": "top"})
+	ctrl.sync_3d_scene(0.05)
+
+	# Hardcore 3-type resistance check: iron_shield (80% phys_res, 0% elem_res) vs balloon (80% elem_res, 0% phys_res)
+	ctrl.ctx.state["enemies"].clear()
+	combat_sys.spawn_enemy(ctrl.ctx, {"kind": "iron_shield", "lane": "top"})
+	var sh_e: Dictionary = ctrl.ctx.state["enemies"][-1]
+	var hp0_sh: float = float(sh_e["hp"])
+	combat_sys.apply_damage(ctrl.ctx, sh_e, 100.0, {"dmg_type": "phys"})
+	var phys_taken: float = hp0_sh - float(sh_e["hp"])
+	var hp1_sh: float = float(sh_e["hp"])
+	combat_sys.apply_damage(ctrl.ctx, sh_e, 100.0, {"dmg_type": "elem"})
+	var elem_taken: float = hp1_sh - float(sh_e["hp"])
+	if not (phys_taken <= 25.0 and elem_taken >= 95.0):
+		push_error("Hardcore phys_res failed: phys_taken=%.1f elem_taken=%.1f" % [phys_taken, elem_taken])
+		quit(1)
+		return
+
+	# Burrow immunity & surface via hits_burrowed
+	combat_sys.spawn_enemy(ctrl.ctx, {"kind": "burrower", "lane": "top", "x": 0.0, "z": 0.0})
+	var bur_e: Dictionary = ctrl.ctx.state["enemies"][-1]
+	bur_e["burrowed"] = true
+	if not combat_sys.find_enemy_in_range(ctrl.ctx.state, 0.0, 0.0, 5.0).is_empty():
+		var found_b: Dictionary = combat_sys.find_enemy_in_range(ctrl.ctx.state, 0.0, 0.0, 5.0)
+		if found_b == bur_e:
+			push_error("Burrowed enemy must not be targetable by find_enemy_in_range")
+			quit(1)
+			return
+	var bur_hp0: float = float(bur_e["hp"])
+	combat_sys.apply_damage(ctrl.ctx, bur_e, 100.0, {"dmg_type": "phys"})
+	if float(bur_e["hp"]) != bur_hp0:
+		push_error("Burrowed enemy must ignore normal non-burrow hits")
+		quit(1)
+		return
+	combat_sys.apply_damage(ctrl.ctx, bur_e, 100.0, {"dmg_type": "blast", "hits_burrowed": true})
+	if bool(bur_e["burrowed"]) or float(bur_e["hp"]) >= bur_hp0:
+		push_error("hits_burrowed attack must surface and damage burrowed enemy")
+		quit(1)
+		return
+
+	# Stealth untargetable + hero reveal
+	ctrl.ctx.state["enemies"].clear()
+	combat_sys.spawn_enemy(ctrl.ctx, {"kind": "jade_stealth", "lane": "top", "x": 15.0, "z": 10.0})
+	var st_e: Dictionary = ctrl.ctx.state["enemies"][-1]
+	if not bool(st_e["stealthed"]) or not combat_sys.find_enemy_in_range(ctrl.ctx.state, 15.0, 10.0, 5.0).is_empty():
+		push_error("jade_stealth must start stealthed and untargetable")
+		quit(1)
+		return
+	p1_t["x"] = 15.5
+	p1_t["z"] = 10.0
+	combat_sys.update_combat(ctrl.ctx, 0.05)
+	if bool(st_e["stealthed"]):
+		push_error("Hero proximity must reveal jade_stealth")
+		quit(1)
+		return
+
+	# Coffin Golem death spawns 2 flying balloons
+	ctrl.ctx.state["enemies"].clear()
+	combat_sys.spawn_enemy(ctrl.ctx, {"kind": "coffin_golem", "lane": "top", "x": 0.0, "z": 0.0})
+	var cof_e: Dictionary = ctrl.ctx.state["enemies"][-1]
+	cof_e["hp"] = 0.0
+	combat_sys.update_combat(ctrl.ctx, 0.05)
+	var balloon_cnt: int = 0
+	for ce_v: Variant in ctrl.ctx.state["enemies"]:
+		if String((ce_v as Dictionary)["kind"]) == "balloon":
+			balloon_cnt += 1
+	if balloon_cnt != 2:
+		push_error("coffin_golem death must spawn 2 flying balloons, got %d" % balloon_cnt)
+		quit(1)
+		return
+
+	# Vine Seal + E/J smash + Hypno Chime sleep + teammate wake + EMP silence
+	test_frog["sealed_timer"] = 7.0
+	p1_t["x"] = float(test_frog["x"]) + 0.6
+	p1_t["z"] = float(test_frog["z"])
+	interact_sys.do_interact(ctrl.ctx, p1_t)
+	if float(test_frog["sealed_timer"]) > 0.0:
+		push_error("E/J interact must smash stone vines sealing a tower")
+		quit(1)
+		return
+	var p2_t: Dictionary = ctrl.ctx.state["players"][1]
+	p2_t["hero_id"] = "rabbit"
+	p2_t["sleep_timer"] = 4.5
+	p2_t["x"] = float(p1_t["x"]) + 0.8
+	p2_t["z"] = float(p1_t["z"])
+	interact_sys.do_interact(ctrl.ctx, p1_t)
+	if float(p2_t["sleep_timer"]) > 0.0:
+		push_error("Teammate E/J must wake hypnotized non-koala hero")
+		quit(1)
+		return
+	p2_t["silence_timer"] = 4.0
+	p2_t["ult_cd"] = 0.0
+	hero_sys.do_hero_ult(ctrl.ctx, p2_t)
+	if float(p2_t["ult_cd"]) > 0.0:
+		push_error("Silenced hero must not cast signature ultimate")
+		quit(1)
+		return
+	p2_t["silence_timer"] = 0.0
+
+	# Aegis Guard 35% damage reduction aura
+	ctrl.ctx.state["enemies"].clear()
+	combat_sys.spawn_enemy(ctrl.ctx, {"kind": "aegis_guard", "lane": "top", "x": 0.0, "z": 0.0})
+	combat_sys.spawn_enemy(ctrl.ctx, {"kind": "grunt", "lane": "top", "x": 1.0, "z": 0.0})
+	combat_sys.update_combat(ctrl.ctx, 0.05)
+	var gr_e: Dictionary = ctrl.ctx.state["enemies"][-1]
+	if not bool(gr_e.get("aegis_buffed", false)):
+		push_error("Aegis Guard must grant aegis_buffed aura to nearby allies")
+		quit(1)
+		return
+	print("[TEST 5.5/7] v5.0 26 Enemy 3D Models + Hardcore 3-Type Resistance + 12 TD Mechanics OK")
+
 	# Verify seamless wave clear -> Gem bonus -> auto next wave (NO inter-wave upgrade modal!)
 	ctrl.ctx.state["enemies"].clear()
 	for idx: int in range(ctrl.ctx.state["spawned_flags"].size()):
@@ -323,5 +454,5 @@ func _run_suite() -> void:
 	await process_frame
 	await process_frame
 	print("[TEST 7/7] Clean scene teardown OK")
-	print("[PASS] ALL OVERRUSHED v3.3 ANIMAL VILLAGE REGRESSION TESTS PASSED!")
+	print("[PASS] ALL OVERRUSHED v5.0 ANIMAL VILLAGE REGRESSION TESTS PASSED!")
 	quit(0)

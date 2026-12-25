@@ -226,24 +226,37 @@ static func try_dual_hero_combo(ctx: MatchContextRef, p: Dictionary) -> void:
 				ctx,
 				e,
 				210.0,
-				{"is_combo_ammo": true, "is_hero_skill": true, "armor_bypass": 1.0}
+				{"is_combo_ammo": true, "is_hero_skill": true, "armor_bypass": 1.0, "dmg_type": "true", "hits_burrowed": true}
 			)
 			e["stun_timer"] = maxf(float(e.get("stun_timer", 0.0)), 2.5)
 			if not bool(e.get("is_boss", false)) and not bool(e.get("fleeing", false)):
 				e["x"] = maxf(min_x, float(e.get("x", 0.0)) - 2.4)
 
 
-## Wakes a sleeping Koala; if woken by a teammate, grants speed boost and drops co-op lightning!
+## Wakes a sleeping Koala or hypnotized teammate; waking Koala drops co-op lightning!
 static func wake_koala_coop(ctx: MatchContextRef, koala: Dictionary, waker: Variant) -> void:
 	var state: Dictionary = ctx.state
 	koala["sleep_timer"] = 0.0
 	koala["awake_timer"] = 0.0
-	koala["rage_timer"] = 4.5
-	SoundFX.play("thunder")
-
+	var is_koala: bool = String(koala.get("hero_id", "")) == "koala"
 	var kx: float = float(koala.get("x", 0.0))
 	var kz: float = float(koala.get("z", 0.0))
 	ctx.spawn_particles(kx, kz, Color(1.0, 0.85, 0.35), 18)
+
+	if not is_koala:
+		SoundFX.play("bell")
+		koala["boost_timer"] = 2.5
+		koala["boost_mult"] = 1.25
+		if waker is Dictionary:
+			(waker as Dictionary)["boost_timer"] = 2.5
+			(waker as Dictionary)["boost_mult"] = 1.25
+			var coop: Dictionary = state.get("coop", {})
+			coop["synergy_score"] = int(coop.get("synergy_score", 0)) + 20
+			ctx.add_floater(kx, kz, "⚡ 拍醒队友! 解除风铃催眠!", Color(0.96, 0.72, 1.0), 17)
+		return
+
+	koala["rage_timer"] = 4.5
+	SoundFX.play("thunder")
 
 	if waker is Dictionary:
 		var waker_d: Dictionary = waker
@@ -260,7 +273,7 @@ static func wake_koala_coop(ctx: MatchContextRef, koala: Dictionary, waker: Vari
 				ctx,
 				t,
 				175.0,
-				{"is_hero_skill": true, "is_combo_ammo": true, "armor_bypass": 1.0}
+				{"is_hero_skill": true, "is_combo_ammo": true, "armor_bypass": 1.0, "dmg_type": "true", "hits_burrowed": true}
 			)
 			t["stun_timer"] = maxf(float(t.get("stun_timer", 0.0)), 2.4)
 
@@ -284,7 +297,7 @@ static func trigger_dragon_sneeze(ctx: MatchContextRef) -> void:
 			ctx,
 			e,
 			dmg,
-			{"is_hero_skill": true, "is_combo_ammo": true, "armor_bypass": 1.0}
+			{"is_hero_skill": true, "is_combo_ammo": true, "armor_bypass": 1.0, "dmg_type": "true", "hits_burrowed": true}
 		)
 		e["stun_timer"] = maxf(float(e.get("stun_timer", 0.0)), 2.8)
 		var carried_v: Variant = e.get("carrying_critter", null)
@@ -297,6 +310,7 @@ static func trigger_dragon_sneeze(ctx: MatchContextRef) -> void:
 		var c: Dictionary = c_v
 		c["on_fire"] = false
 		c["frozen_timer"] = 0.0
+		c["sealed_timer"] = 0.0
 		if String(c.get("kind", "")) == "dragon":
 			c["overheated"] = false
 			c["heat"] = 0.0
