@@ -51,7 +51,7 @@ const SUBWAVE_INTERVAL_SEC: float = 10.0
 # === PUBLIC API ===
 
 ## Computes progressive non-boss HP gradient by wave (0-based) and stage (1-based).
-## Stage 1 Wave 1 is 1.0x; scales gently alongside the 100 -> 10,000 enemy tier pyramid.
+## Stage 1 Wave 1 is 1.0x; scales smoothly across up to 20 waves without exploding late-game HP.
 static func get_wave_hp_multiplier(wave_idx: int, stage_id: int) -> float:
 	var w: float = float(maxi(0, wave_idx))
 	var wave_mult: float = 1.0 + 0.18 * w + 0.025 * w * w
@@ -59,7 +59,7 @@ static func get_wave_hp_multiplier(wave_idx: int, stage_id: int) -> float:
 	return wave_mult * stage_mult
 
 
-## Per-stage kill bounty pacing so every stage (5 to 12 waves) yields enough gold to max ~60% of all map pads.
+## Per-stage kill bounty pacing so every stage (5 to 20 waves) yields enough gold to max ~60% of all map pads.
 static func get_stage_gold_pacing(stage_id: int) -> float:
 	match stage_id:
 		1:
@@ -72,8 +72,22 @@ static func get_stage_gold_pacing(stage_id: int) -> float:
 			return 0.46
 		5:
 			return 0.34
+		6:
+			return 0.29
+		7:
+			return 0.26
+		8:
+			return 0.24
+		9:
+			return 0.22
+		10:
+			return 0.20
+		11:
+			return 0.18
+		12:
+			return 0.16
 		_:
-			return 0.46
+			return 0.22
 
 
 ## Initializes wave spawn timeline and triggers the wave banner announcement.

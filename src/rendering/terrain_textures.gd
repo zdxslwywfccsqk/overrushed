@@ -79,11 +79,17 @@ static func _bake_ground_image(biome: String) -> Image:
 		c_speck_a = Color(0.92, 0.32, 0.16)
 		c_speck_b = Color(0.98, 0.62, 0.18)
 	elif biome == "windmill":
-		c_base = Color(0.84, 0.58, 0.34)
-		c_rich = Color(0.72, 0.45, 0.25)
-		c_sun = Color(0.92, 0.70, 0.44)
+		c_base = Color(0.80, 0.56, 0.32)
+		c_rich = Color(0.68, 0.43, 0.23)
+		c_sun = Color(0.90, 0.68, 0.42)
 		c_speck_a = Color(0.96, 0.86, 0.66)
 		c_speck_b = Color(0.56, 0.70, 0.30)
+	elif biome == "starlit":
+		c_base = Color(0.24, 0.32, 0.48)
+		c_rich = Color(0.17, 0.23, 0.38)
+		c_sun = Color(0.34, 0.40, 0.58)
+		c_speck_a = Color(0.74, 0.88, 1.0)
+		c_speck_b = Color(0.86, 0.62, 1.0)
 
 	# Seamless periodic noise for painterly storybook grass hills
 	for y: int in range(sz):
@@ -133,6 +139,16 @@ static func _bake_cobble_image(biome: String) -> Image:
 		st_a = Color(0.64, 0.66, 0.74)
 		st_b = Color(0.54, 0.56, 0.65)
 		st_hi = Color(0.76, 0.78, 0.86)
+	elif biome == "windmill":
+		mortar = Color(0.46, 0.26, 0.16)
+		st_a = Color(0.88, 0.72, 0.50)
+		st_b = Color(0.78, 0.60, 0.38)
+		st_hi = Color(0.96, 0.85, 0.66)
+	elif biome == "starlit":
+		mortar = Color(0.22, 0.18, 0.34)
+		st_a = Color(0.54, 0.50, 0.72)
+		st_b = Color(0.44, 0.40, 0.62)
+		st_hi = Color(0.72, 0.68, 0.90)
 
 	var rows: int = 8
 	var cols: int = 6

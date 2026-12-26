@@ -203,6 +203,8 @@ static func _make_label(
 
 static func _resolve_biome(stage: Dictionary) -> String:
 	var theme: String = str(stage.get("theme", "")).to_lower()
+	if theme.contains("starlit") or theme.contains("citadel") or theme.contains("night") or theme.contains("twilight"):
+		return "starlit"
 	if theme.contains("onsen") or theme.contains("autumn") or theme.contains("maple") or theme.contains("frost"):
 		return "onsen"
 	if theme.contains("windmill") or theme.contains("plateau") or theme.contains("canyon"):
@@ -306,7 +308,13 @@ static func build_chasm_and_surface(
 			[Vector3(-42.0, -0.40, 27.5), 7.0, 0.8, "hills_trees"],
 			[Vector3(42.0, -0.40, 27.5), 7.0, -0.7, "hills_trees"],
 		]
-		var hill_tint: Color = Color(1.0, 0.78, 0.56) if biome == "onsen" else Color.WHITE
+		var hill_tint: Color = Color.WHITE
+		if biome == "onsen":
+			hill_tint = Color(1.0, 0.78, 0.56)
+		elif biome == "windmill":
+			hill_tint = Color(1.06, 0.74, 0.50)
+		elif biome == "starlit":
+			hill_tint = Color(0.56, 0.54, 0.86)
 		for h_entry_v in hills:
 			var h_entry: Array = h_entry_v
 			var h_node: Node3D = AssetLib.spawn(String(h_entry[3]), float(h_entry[1]), {
@@ -491,6 +499,9 @@ static func build_islands(root: Node3D, stage: Dictionary, animated_props: Array
 		elif biome == "windmill":
 			trim_col = COL_CANYON_MID
 			skirt_col = COL_CANYON_DARK
+		elif biome == "starlit":
+			trim_col = Color(0.28, 0.24, 0.44)
+			skirt_col = Color(0.16, 0.14, 0.28)
 
 		# Village ground slab (top flush at y = 0.0!) + beveled stone/earth trim down into y = -0.36 countryside
 		_add_mesh(vg, _box(w, 0.30, d), top_mat, Vector3(0.0, -0.15, 0.0))
@@ -800,6 +811,8 @@ static func _build_outer_scenery(root: Node3D, stage: Dictionary, animated_props
 		islet_col = Color(0.46, 0.50, 0.24)
 	elif biome == "windmill":
 		islet_col = COL_CANYON_MID
+	elif biome == "starlit":
+		islet_col = Color(0.24, 0.28, 0.46)
 	var islet_mat: ShaderMaterial = _toon(islet_col)
 
 	# Perimeter props strictly at |x| >= 32.0 or |z| >= 19.2 (framing the grand 62 x 36 KR village!)
@@ -865,7 +878,24 @@ static func _build_outer_scenery(root: Node3D, stage: Dictionary, animated_props
 			_add_mesh(prop_root, _cyl(r_top, r_bot, 1.55, 10), islet_mat, Vector3(px, -0.82, pz))
 
 		var obj: Node3D
-		if kind == "windmill_or_cottage_teal":
+		if biome == "starlit" and (kind.contains("cottage") or kind.contains("windmill")):
+			var sp_key: String = "church_blue" if (i % 3 == 0) else ("tower_b_blue" if (i % 2 == 0) else "castle_green")
+			var sp_m: Node3D = AssetLib.spawn(sp_key, 4.4 if sp_key == "church_blue" else 3.8, {
+				"tint": Color(0.68, 0.72, 1.12),
+				"emission": Color(0.32, 0.34, 0.88),
+				"emission_energy": 0.16,
+				"cast_shadow": false,
+			})
+			obj = sp_m if sp_m != null else _create_village_cottage(roof_ice, 1.16)
+		elif biome == "starlit" and kind == "flower_bed":
+			var crys_m: Node3D = AssetLib.spawn("crystal_large", 2.2, {
+				"tint": Color(0.64, 0.76, 1.15),
+				"emission": Color(0.42, 0.54, 1.0),
+				"emission_energy": 0.55,
+				"cast_shadow": false,
+			})
+			obj = crys_m if crys_m != null else _create_flower_bed(1.22, i)
+		elif kind == "windmill_or_cottage_teal":
 			if biome == "windmill":
 				obj = _create_windmill(animated_props, float(i) * 1.1)
 				obj.scale = Vector3.ONE * 1.25

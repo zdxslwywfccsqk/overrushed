@@ -45,6 +45,13 @@ const STAGE_BOSS_KEYS: Dictionary = {
 	3: "boss_paladin",
 	4: "boss_frost",
 	5: "boss_paladin",
+	6: "boss_frost",
+	7: "boss_crab",
+	8: "boss_frost",
+	9: "boss_paladin",
+	10: "boss_crab",
+	11: "boss_frost",
+	12: "boss_paladin",
 }
 
 

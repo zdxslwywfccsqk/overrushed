@@ -10,6 +10,7 @@ const CritterCatalogRef = preload("res://src/data/critter_catalog.gd")
 const EnemyCatalogRef = preload("res://src/data/enemy_catalog.gd")
 const UpgradeCatalogRef = preload("res://src/data/upgrade_catalog.gd")
 const StageCatalogRef = preload("res://src/data/stage_catalog.gd")
+const StageCatalogExtRef = preload("res://src/data/stage_catalog_ext.gd")
 const CasinoCatalogRef = preload("res://src/data/casino_catalog.gd")
 
 # === PUBLIC CONSTANTS ===
@@ -35,7 +36,7 @@ const HERO_CATALOG: Dictionary = HeroCatalogRef.HEROES
 const CRITTER_CATALOG: Dictionary = CritterCatalogRef.CRITTERS
 const ENEMY_SPECS: Dictionary = EnemyCatalogRef.ENEMIES
 const UPGRADES: Array = UpgradeCatalogRef.UPGRADES
-const STAGES: Dictionary = StageCatalogRef.STAGES
+var STAGES: Dictionary = {}
 const SLOT_SYMBOLS: Array = CasinoCatalogRef.SLOT_SYMBOLS
 const ARCADE_OUTCOMES: Array = CasinoCatalogRef.ARCADE_OUTCOMES
 
@@ -54,6 +55,10 @@ var is_two_player: bool = true
 
 # === LIFECYCLE ===
 func _ready() -> void:
+	STAGES = StageCatalogRef.STAGES.duplicate()
+	var ext_st: Dictionary = StageCatalogExtRef.get_stages()
+	for k: Variant in ext_st.keys():
+		STAGES[k] = ext_st[k]
 	load_all_progress()
 
 

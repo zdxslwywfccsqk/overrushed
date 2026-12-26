@@ -564,54 +564,66 @@ func _build_hero_picker_row(
 
 func _refresh_stage_cards(selected_stage: int) -> void:
 	UiThemeRef.clear_children(_stage_cards)
+	# 3 columns x 4 rows = 4 Chapters x 3 Stages per chapter cleanly visible on one screen!
+	_stage_cards.columns = 3
+	_stage_cards.add_theme_constant_override("h_separation", 6)
+	_stage_cards.add_theme_constant_override("v_separation", 6)
+	var chap_accents: Dictionary = {
+		1: Color(0.34, 0.76, 0.36), # Ch.1 Meadow Green
+		2: Color(0.36, 0.72, 0.94), # Ch.2 Onsen Frost Blue
+		3: Color(0.92, 0.56, 0.24), # Ch.3 Sunset Canyon Amber
+		4: Color(0.58, 0.42, 0.94), # Ch.4 Starlit Citadel Violet
+	}
 	for raw_sid: Variant in GameData.STAGE_IDS:
 		var sid: int = int(raw_sid)
 		var stage: Dictionary = GameData.get_stage(sid)
+		var chap: int = int(stage.get("chapter", 1))
 		var stars: int = GameData.get_best_stars(sid)
 		var star_txt: String = "★".repeat(stars) + "☆".repeat(3 - stars)
 		var is_sel: bool = (selected_stage == sid)
 		var bg: Color = UiThemeRef.GOLD_CARD if is_sel else UiThemeRef.CREAM_LIGHT
+		var border_col: Color = UiThemeRef.INK_DARK if is_sel else (chap_accents.get(chap, UiThemeRef.INK_DARK) as Color)
 
-		var btn: Button = UiThemeRef.make_btn("", bg, UiThemeRef.INK_DARK, 13)
+		var btn: Button = UiThemeRef.make_btn("", bg, UiThemeRef.INK_DARK, 12)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(204.0, 62.0)
-		_apply_compact_btn_style(btn, bg, UiThemeRef.INK_DARK, 14, 3, 6, 5)
+		btn.custom_minimum_size = Vector2(188.0, 48.0)
+		_apply_compact_btn_style(btn, bg, border_col, 12, 3, 5, 4)
 		btn.pressed.connect(func() -> void: stage_selected.emit(sid))
 
 		var card_margin: MarginContainer = MarginContainer.new()
 		card_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 		card_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card_margin.add_theme_constant_override("margin_left", 10)
-		card_margin.add_theme_constant_override("margin_right", 10)
-		card_margin.add_theme_constant_override("margin_top", 6)
-		card_margin.add_theme_constant_override("margin_bottom", 6)
+		card_margin.add_theme_constant_override("margin_left", 7)
+		card_margin.add_theme_constant_override("margin_right", 7)
+		card_margin.add_theme_constant_override("margin_top", 4)
+		card_margin.add_theme_constant_override("margin_bottom", 4)
 		btn.add_child(card_margin)
 
 		var row: HBoxContainer = HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_BEGIN
-		row.add_theme_constant_override("separation", 10)
+		row.add_theme_constant_override("separation", 7)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card_margin.add_child(row)
 
 		var boss_card: PanelContainer = PortraitLibraryRef.make_portrait_card(
 			PortraitLibraryRef.get_stage_boss_texture(sid),
-			50,
-			UiThemeRef.GOLD if is_sel else UiThemeRef.INK_DARK,
-			12,
-			3
+			36,
+			UiThemeRef.GOLD if is_sel else border_col,
+			9,
+			2
 		)
 		row.add_child(boss_card)
 
 		var info_col: VBoxContainer = VBoxContainer.new()
 		info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		info_col.add_theme_constant_override("separation", 2)
+		info_col.add_theme_constant_override("separation", 1)
 		info_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(info_col)
 
 		var lbl_title: Label = Label.new()
-		lbl_title.text = "第 %d 关 · %s" % [sid, String(stage["title"])]
-		lbl_title.add_theme_font_size_override("font_size", 14)
+		lbl_title.text = "%d.%s" % [sid, String(stage["short_name"])]
+		lbl_title.add_theme_font_size_override("font_size", 13)
 		lbl_title.add_theme_color_override("font_color", UiThemeRef.INK_DARK)
 		lbl_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		lbl_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -619,7 +631,7 @@ func _refresh_stage_cards(selected_stage: int) -> void:
 
 		var lbl_sub: Label = Label.new()
 		lbl_sub.text = "%s · %s" % [star_txt, String(stage["waves_label"])]
-		lbl_sub.add_theme_font_size_override("font_size", 12)
+		lbl_sub.add_theme_font_size_override("font_size", 11)
 		lbl_sub.add_theme_color_override(
 			"font_color",
 			UiThemeRef.CRIMSON_TEXT if is_sel else UiThemeRef.TEXT_SUB

@@ -39,7 +39,7 @@ const DUAL_ULT_COOLDOWN_SEC: float = 12.0
 # === ORDERED CATALOG IDS ===
 const HERO_IDS: Array = ["koala", "kangaroo", "rabbit", "capybara", "platypus"]
 const CRITTER_IDS: Array = ["frog", "hedgehog", "dragon", "turtle", "greedfrog"]
-const STAGE_IDS: Array = [1, 2, 3, 4, 5]
+const STAGE_IDS: Array = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
 
 # === DEFAULT SESSION SELECTIONS ===
 const DEFAULT_STAGE_ID: int = 1
