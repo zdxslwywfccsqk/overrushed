@@ -9,6 +9,7 @@ extends RefCounted
 # === PRELOADS ===
 const UiThemeRef = preload("res://src/ui/ui_theme.gd")
 const PortraitLibraryRef = preload("res://src/ui/portrait_library.gd")
+const KrWorldMapRef = preload("res://src/ui/kr_world_map.gd")
 
 
 # === SIGNALS ===
@@ -58,6 +59,14 @@ var title_root: Control = null
 var select_root: Control = null
 
 var _btn_mute_title: Button = null
+var _world_map: Control = null
+var _prep_drawer: PanelContainer = null
+var _quick_dock: PanelContainer = null
+var _quick_boss_card: PanelContainer = null
+var _quick_title: Label = null
+var _quick_meta: Label = null
+var _lbl_total_stars: Label = null
+var _btn_toggle_3d: Button = null
 var _stage_cards: GridContainer = null
 var _lbl_stage_title: Label = null
 var _lbl_stage_desc: Label = null
@@ -77,6 +86,8 @@ var _btn_start_match: Button = null
 # === UI LOCAL STATE ===
 var _active_tower_tab: int = 1
 var _last_vm: Dictionary = {}
+var _showing_3d_preview: bool = false
+var _prep_open: bool = false
 
 
 # === PUBLIC API ===
@@ -92,6 +103,10 @@ func set_active_screen(screen: String) -> void:
 		title_root.visible = (screen == "title")
 	if select_root != null:
 		select_root.visible = (screen == "select")
+		if screen == "select":
+			_showing_3d_preview = false
+			_prep_open = false
+			_apply_map_view_state()
 
 
 ## Updates the mute button label on the Title screen.
@@ -123,6 +138,7 @@ func refresh_select(vm: Dictionary) -> void:
 		_active_tower_tab = 1
 
 	_refresh_stage_cards(selected_stage)
+	_refresh_world_map(selected_stage)
 	_refresh_stage_info(selected_stage, is_two_player, selected_deck.size())
 	_refresh_tower_tabs(is_two_player, p1_towers.size(), p2_towers.size())
 	_refresh_deck_grid(is_two_player, selected_deck, p1_towers, p2_towers)
@@ -155,7 +171,7 @@ func _build_title_screen(parent_layer: CanvasLayer) -> void:
 	# Top bar
 	var top_bar: HBoxContainer = HBoxContainer.new()
 	var ver_pill: Dictionary = UiThemeRef.make_pill(
-		"✨ OverRushed v3.2 · 动物村防卫战 · Godot 4 任天堂 2.5D",
+		"✨ OverRushed v7.0 · 动物村防卫战 · 12关四大章节 · 任天堂 2.5D",
 		UiThemeRef.GOLD_BRIGHT,
 		UiThemeRef.PANEL_DARK,
 		14
@@ -288,7 +304,7 @@ func _build_title_screen(parent_layer: CanvasLayer) -> void:
 	vbox.add_child(dock)
 
 
-# === SELECT SCREEN BUILDER ===
+# === SELECT SCREEN BUILDER (KINGDOM RUSH GRAND WORLD MAP + SLIDE-OUT BATTLE PREP) ===
 func _build_select_screen(parent_layer: CanvasLayer) -> void:
 	select_root = Control.new()
 	select_root.name = "SelectScreen"
@@ -296,8 +312,15 @@ func _build_select_screen(parent_layer: CanvasLayer) -> void:
 	select_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent_layer.add_child(select_root)
 
+	# 1) Full-screen Hand-Painted Kingdom Rush World Map (default grand view!)
+	_world_map = KrWorldMapRef.new()
+	_world_map.name = "KrWorldMap"
+	_world_map.stage_pin_clicked.connect(_on_world_map_pin_clicked)
+	select_root.add_child(_world_map)
+
 	var margin: MarginContainer = MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_theme_constant_override("margin_left", 18)
 	margin.add_theme_constant_override("margin_right", 18)
 	margin.add_theme_constant_override("margin_top", 14)
@@ -305,61 +328,145 @@ func _build_select_screen(parent_layer: CanvasLayer) -> void:
 	select_root.add_child(margin)
 
 	var hbox: HBoxContainer = HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 16)
+	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hbox.add_theme_constant_override("separation", 14)
 	margin.add_child(hbox)
 
-	# Left Column: Back button, preview badge, live diorama space, stage cards
+	# Left Column: Grand Campaign Top Bar + Open Map Space + Bottom Quick-Launch Dock
 	var left_col: VBoxContainer = VBoxContainer.new()
 	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left_col.add_theme_constant_override("separation", 10)
 	hbox.add_child(left_col)
 
 	var left_top: HBoxContainer = HBoxContainer.new()
+	left_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left_top.add_theme_constant_override("separation", 8)
+
 	var btn_back: Button = UiThemeRef.make_btn("← 封面", UiThemeRef.CREAM_BTN, UiThemeRef.INK_DARK, 14)
 	btn_back.pressed.connect(func() -> void: back_to_title_pressed.emit())
 	left_top.add_child(btn_back)
 
 	var preview_pill: Dictionary = UiThemeRef.make_pill(
-		"🎥 动物村 2.5D 立体沙盘实时预览（点击下方切换村落关卡）",
-		UiThemeRef.CREAM_LIGHT,
+		"🗺️ 动物村防卫战 · 12 关战役大地图（点击任意旗帜整装出征）",
+		UiThemeRef.LOGO_CREAM,
 		UiThemeRef.PANEL_DARK,
 		14
 	)
 	var preview_panel: PanelContainer = preview_pill["panel"]
 	preview_panel.add_theme_stylebox_override(
 		"panel",
-		UiThemeRef.make_style(UiThemeRef.PANEL_DARK, UiThemeRef.INK_DARK, 14, 3, 14, 6)
+		UiThemeRef.make_style(UiThemeRef.PANEL_DARK, UiThemeRef.GOLD, 14, 3, 14, 6)
 	)
 	left_top.add_child(preview_panel)
+
+	var star_pill: Dictionary = UiThemeRef.make_pill("★ 0 / 36", UiThemeRef.GOLD_BRIGHT, UiThemeRef.PANEL_DARK, 14)
+	_lbl_total_stars = star_pill["label"] as Label
+	(star_pill["panel"] as PanelContainer).add_theme_stylebox_override(
+		"panel",
+		UiThemeRef.make_style(UiThemeRef.PANEL_DARK, UiThemeRef.GOLD, 14, 3, 12, 6)
+	)
+	left_top.add_child(star_pill["panel"])
+
+	var top_sp: Control = Control.new()
+	top_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left_top.add_child(top_sp)
+
+	var btn_heroes_top: Button = UiThemeRef.make_btn("🦸 英雄技能", UiThemeRef.GOLD, UiThemeRef.INK_DARK, 13)
+	btn_heroes_top.pressed.connect(func() -> void: hero_hall_pressed.emit())
+	left_top.add_child(btn_heroes_top)
+
+	var btn_coop_top: Button = UiThemeRef.make_btn("🤝 双人机制", UiThemeRef.CREAM_BTN, UiThemeRef.INK_DARK, 13)
+	btn_coop_top.pressed.connect(func() -> void: coop_guide_pressed.emit())
+	left_top.add_child(btn_coop_top)
+
+	_btn_toggle_3d = UiThemeRef.make_btn("🎥 3D 沙盘", UiThemeRef.BTN_DARK, UiThemeRef.CREAM_LIGHT, 13)
+	_btn_toggle_3d.pressed.connect(_on_toggle_3d_preview)
+	left_top.add_child(_btn_toggle_3d)
 	left_col.add_child(left_top)
 
 	var left_spacer: Control = Control.new()
 	left_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left_col.add_child(left_spacer)
 
+	# Bottom Quick-Launch Parchment Dock (shown when Battle Prep drawer is closed so the whole continent shines!)
+	_quick_dock = PanelContainer.new()
+	_quick_dock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_quick_dock.add_theme_stylebox_override(
+		"panel",
+		UiThemeRef.make_style(UiThemeRef.CREAM_BG, UiThemeRef.INK_DARK, 18, 4, 14, 8)
+	)
+	var qrow: HBoxContainer = HBoxContainer.new()
+	qrow.alignment = BoxContainer.ALIGNMENT_CENTER
+	qrow.add_theme_constant_override("separation", 12)
+	_quick_dock.add_child(qrow)
+
+	_quick_boss_card = PortraitLibraryRef.make_portrait_card(null, 46, UiThemeRef.GOLD, 12, 3)
+	qrow.add_child(_quick_boss_card)
+
+	var qinfo: VBoxContainer = VBoxContainer.new()
+	qinfo.alignment = BoxContainer.ALIGNMENT_CENTER
+	qinfo.add_theme_constant_override("separation", 2)
+	_quick_title = Label.new()
+	_quick_title.add_theme_font_size_override("font_size", 16)
+	_quick_title.add_theme_color_override("font_color", UiThemeRef.CRIMSON_TEXT)
+	qinfo.add_child(_quick_title)
+	_quick_meta = Label.new()
+	_quick_meta.add_theme_font_size_override("font_size", 12)
+	_quick_meta.add_theme_color_override("font_color", UiThemeRef.TEXT_SUB)
+	qinfo.add_child(_quick_meta)
+	qrow.add_child(qinfo)
+
+	var btn_open_prep: Button = UiThemeRef.make_btn("⚔️ 整装出征", UiThemeRef.CRIMSON_BRIGHT, Color.WHITE, 16)
+	btn_open_prep.pressed.connect(func() -> void:
+		SoundFX.play("click")
+		_prep_open = true
+		_apply_map_view_state()
+	)
+	qrow.add_child(btn_open_prep)
+	left_col.add_child(_quick_dock)
+
+	# Compact 12-stage grid (shown ONLY when toggled into 3D Diorama Preview mode for quick stage flipping!)
 	_stage_cards = GridContainer.new()
 	_stage_cards.columns = 3
-	_stage_cards.add_theme_constant_override("h_separation", 8)
-	_stage_cards.add_theme_constant_override("v_separation", 8)
+	_stage_cards.visible = false
+	_stage_cards.add_theme_constant_override("h_separation", 6)
+	_stage_cards.add_theme_constant_override("v_separation", 6)
 	left_col.add_child(_stage_cards)
 
-	# Right Setup Panel
-	var pane: PanelContainer = PanelContainer.new()
-	pane.custom_minimum_size = Vector2(464.0, 0.0)
-	pane.add_theme_stylebox_override(
+	# Right Slide-Out Battle Prep Drawer (opens cleanly when clicking any stage flag on the KR map!)
+	_prep_drawer = PanelContainer.new()
+	_prep_drawer.custom_minimum_size = Vector2(464.0, 0.0)
+	_prep_drawer.visible = false
+	_prep_drawer.add_theme_stylebox_override(
 		"panel",
 		UiThemeRef.make_style(UiThemeRef.CREAM_BG, UiThemeRef.INK_DARK, 22, 4, 15, 12)
 	)
-	hbox.add_child(pane)
+	hbox.add_child(_prep_drawer)
 
 	var pv: VBoxContainer = VBoxContainer.new()
 	pv.add_theme_constant_override("separation", 6)
-	pane.add_child(pv)
+	_prep_drawer.add_child(pv)
 
+	var title_row: HBoxContainer = HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 8)
 	_lbl_stage_title = Label.new()
-	_lbl_stage_title.add_theme_font_size_override("font_size", 18)
+	_lbl_stage_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lbl_stage_title.add_theme_font_size_override("font_size", 17)
 	_lbl_stage_title.add_theme_color_override("font_color", UiThemeRef.CRIMSON_TEXT)
-	pv.add_child(_lbl_stage_title)
+	_lbl_stage_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title_row.add_child(_lbl_stage_title)
+
+	var btn_close_prep: Button = UiThemeRef.make_btn("✕ 地图", UiThemeRef.CREAM_BTN, UiThemeRef.INK_DARK, 12)
+	btn_close_prep.pressed.connect(func() -> void:
+		SoundFX.play("click")
+		_prep_open = false
+		_apply_map_view_state()
+	)
+	title_row.add_child(btn_close_prep)
+	pv.add_child(title_row)
 
 	_lbl_stage_desc = Label.new()
 	_lbl_stage_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -471,6 +578,50 @@ func _build_select_screen(parent_layer: CanvasLayer) -> void:
 
 
 # === SELECT SCREEN REFRESH HELPERS ===
+func _on_world_map_pin_clicked(stage_id: int) -> void:
+	_prep_open = true
+	_apply_map_view_state()
+	stage_selected.emit(stage_id)
+
+
+func _on_toggle_3d_preview() -> void:
+	SoundFX.play("click")
+	_showing_3d_preview = not _showing_3d_preview
+	if _showing_3d_preview:
+		_prep_open = true
+	_apply_map_view_state()
+
+
+func _apply_map_view_state() -> void:
+	if _world_map != null:
+		_world_map.visible = not _showing_3d_preview
+	if _stage_cards != null:
+		_stage_cards.visible = _showing_3d_preview
+	if _prep_drawer != null:
+		_prep_drawer.visible = _prep_open
+	if _quick_dock != null:
+		_quick_dock.visible = (not _prep_open) and (not _showing_3d_preview)
+	if _btn_toggle_3d != null:
+		_btn_toggle_3d.text = "🗺️ 返回大地图" if _showing_3d_preview else "🎥 3D 沙盘"
+
+
+func _refresh_world_map(selected_stage: int) -> void:
+	if _world_map != null and _world_map.has_method("refresh"):
+		_world_map.call("refresh", selected_stage)
+	var total_stars: int = 0
+	for raw_sid: Variant in GameData.STAGE_IDS:
+		total_stars += GameData.get_best_stars(int(raw_sid))
+	if _lbl_total_stars != null:
+		_lbl_total_stars.text = "★ %d / %d" % [total_stars, GameData.STAGE_IDS.size() * 3]
+	var cur: Dictionary = GameData.get_stage(selected_stage)
+	if _quick_boss_card != null:
+		PortraitLibraryRef.set_card_texture(_quick_boss_card, PortraitLibraryRef.get_stage_boss_texture(selected_stage))
+	if _quick_title != null:
+		_quick_title.text = "第 %d 关 · %s (%s)" % [selected_stage, String(cur["title"]), String(cur["waves_label"])]
+	if _quick_meta != null:
+		_quick_meta.text = "%s  ·  初始 %dG / %d💎" % [String(cur["boss_label"]), int(cur["start_gold"]), int(cur.get("start_gems", 3))]
+
+
 func _on_select_tower_tab(tab_num: int) -> void:
 	_active_tower_tab = clampi(tab_num, 1, 2)
 	SoundFX.play("click")
