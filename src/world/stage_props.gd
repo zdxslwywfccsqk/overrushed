@@ -15,7 +15,7 @@ static func build_crate_dispenser(st: Dictionary, gives: String) -> Node3D:
 	var g: Node3D = Node3D.new()
 	var pv: Vector2 = StageTerrainRef.pt_xz(st)
 	g.position = Vector3(pv.x, 0.0, pv.y)
-	g.scale = Vector3.ONE * 1.24
+	g.scale = Vector3.ONE * 1.48
 
 	var is_berry: bool = (gives == "raw_berry")
 	var stall_key: String = "market_yellow" if is_berry else "blacksmith_red"
@@ -55,7 +55,7 @@ static func build_water_well(st: Dictionary, animated_props: Array) -> Node3D:
 	var g: Node3D = Node3D.new()
 	var pv: Vector2 = StageTerrainRef.pt_xz(st)
 	g.position = Vector3(pv.x, 0.0, pv.y)
-	g.scale = Vector3.ONE * 1.24
+	g.scale = Vector3.ONE * 1.48
 
 	var well_m: Node3D = AssetLib.spawn("well_blue", 2.45)
 	if well_m != null:
@@ -77,7 +77,7 @@ static func build_wok_station(st: Dictionary) -> Dictionary:
 	var g: Node3D = Node3D.new()
 	var pv: Vector2 = StageTerrainRef.pt_xz(st)
 	g.position = Vector3(pv.x, 0.0, pv.y)
-	g.scale = Vector3.ONE * 1.26
+	g.scale = Vector3.ONE * 1.50
 
 	var stove_m: Node3D = AssetLib.spawn("stove_single", 1.12)
 	if stove_m != null:
@@ -151,7 +151,7 @@ static func build_lever_station(st: Dictionary) -> Dictionary:
 	var g: Node3D = Node3D.new()
 	var pv: Vector2 = StageTerrainRef.pt_xz(st)
 	g.position = Vector3(pv.x, 0.0, pv.y)
-	g.scale = Vector3.ONE * 1.26
+	g.scale = Vector3.ONE * 1.50
 
 	var base_mat: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_STONE_DARK)
 	var gold_mat: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_GOLD, {
@@ -200,7 +200,7 @@ static func build_coop_bell_station(st: Dictionary) -> Dictionary:
 	var g: Node3D = Node3D.new()
 	var pv: Vector2 = StageTerrainRef.pt_xz(st)
 	g.position = Vector3(pv.x, 0.0, pv.y)
-	g.scale = Vector3.ONE * 1.26
+	g.scale = Vector3.ONE * 1.50
 
 	var plinth_mat: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_STONE_LIGHT)
 	var pillar_mat: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_CRIMSON)
@@ -263,7 +263,7 @@ static func build_slot_house(st: Dictionary) -> Dictionary:
 	var g: Node3D = Node3D.new()
 	var pv: Vector2 = StageTerrainRef.pt_xz(st)
 	g.position = Vector3(pv.x, 0.0, pv.y)
-	g.scale = Vector3.ONE * 1.24
+	g.scale = Vector3.ONE * 1.48
 
 	var plinth_mat: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_STONE_LIGHT)
 	var cream_mat: ShaderMaterial = StageTerrainRef._toon(Color(0.99, 0.94, 0.84), { "outline": true, "outline_width": 0.015 })
@@ -361,7 +361,7 @@ static func build_arcade_house(st: Dictionary) -> Dictionary:
 	var g: Node3D = Node3D.new()
 	var pv: Vector2 = StageTerrainRef.pt_xz(st)
 	g.position = Vector3(pv.x, 0.0, pv.y)
-	g.scale = Vector3.ONE * 1.24
+	g.scale = Vector3.ONE * 1.48
 
 	var plinth_mat: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_STONE_LIGHT)
 	var wood_light: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_WOOD_LIGHT, { "outline": true, "outline_width": 0.014 })
@@ -532,7 +532,7 @@ static func build_baby_dragon(root: Node3D, stage: Dictionary) -> Dictionary:
 	group.position = Vector3(pos.x, 0.0, pos.y)
 	# Local +Z front door faces West-Southwest toward incoming village lanes & camera
 	group.rotation.y = -PI * 0.46
-	group.scale = Vector3.ONE * 1.18
+	group.scale = Vector3.ONE * 1.38
 	root.add_child(group)
 
 	var stone_mid: ShaderMaterial = StageTerrainRef._toon(StageTerrainRef.COL_STONE_MID)

@@ -28,7 +28,7 @@ static func create_item_node(kind: String) -> Node3D:
 			var box_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.95, 0.76, 0.34), {"outline": true})
 			MatLib.add_mesh(root, MatLib.box(Vector3(0.28, 0.28, 0.28)), box_mat, Vector3(0.0, 0.16, 0.0))
 
-	root.scale = Vector3.ONE * 1.42
+	root.scale = Vector3.ONE * 1.70
 	return root
 
 

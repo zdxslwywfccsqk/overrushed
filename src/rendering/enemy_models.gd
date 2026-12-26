@@ -303,14 +303,14 @@ static func create_enemy_node(kind: String) -> Node3D:
 
 	# Gravity Mud Field Aura (gravity_golem)
 	if bool(edef.get("gravity_aura", false)):
-		var grav_ring: Node3D = MatLib.make_ground_ring(5.5 / 1.18, 0.16, Color(0.68, 0.32, 1.0, 0.48), 1.25)
+		var grav_ring: Node3D = MatLib.make_ground_ring(5.5 / 1.42, 0.14, Color(0.68, 0.32, 1.0, 0.48), 1.25)
 		grav_ring.name = "GravityField"
 		grav_ring.position.y = 0.03
 		root.add_child(grav_ring)
 
 	# Aegis Shield Aura Field (aegis_guard)
 	if bool(edef.get("aegis_aura", false)):
-		var aegis_field: Node3D = MatLib.make_ground_ring(4.8 / 1.18, 0.14, Color(1.0, 0.88, 0.34, 0.52), 1.3)
+		var aegis_field: Node3D = MatLib.make_ground_ring(4.8 / 1.42, 0.12, Color(1.0, 0.88, 0.34, 0.52), 1.3)
 		aegis_field.name = "AegisField"
 		aegis_field.position.y = 0.03
 		root.add_child(aegis_field)

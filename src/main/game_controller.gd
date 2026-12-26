@@ -715,7 +715,7 @@ func _sync_play_scene(dt: float) -> void:
 		var pz: float = float(p["z"])
 		var py: float = NavigationSystemRef.get_surface_y(st, px, pz, p)
 		p_node.position = Vector3(px, py, pz)
-		p_node.scale = Vector3.ONE * 1.16
+		p_node.scale = Vector3.ONE * 1.40
 		p["sleeping"] = float(p["sleep_timer"]) > 0.0
 		p["drowsy"] = clampf(float(p["awake_timer"]) / maxf(1.0, max_aw), 0.0, 1.0) if String(p["hero_id"]) == "koala" else 0.0
 		p["drowsy_max"] = 1.0
@@ -751,7 +751,7 @@ func _sync_play_scene(dt: float) -> void:
 		var yoff: float = (0.95 + csurf) if String(c["carried_by"]) != "" else ((1.35 + csurf) if String(c["stolen_by"]) != "" else csurf)
 		var c_node: Node3D = c["node"] as Node3D
 		c_node.position = Vector3(cx, yoff, cz)
-		c_node.scale = Vector3.ONE * 0.96
+		c_node.scale = Vector3.ONE * 1.16
 		var ucost: int = TurretSystemRef.get_upgrade_cost(st, c)
 		var show_upg: int = 0
 		if ucost > 0 and int(st["gold"]) >= ucost:
@@ -780,7 +780,7 @@ func _sync_play_scene(dt: float) -> void:
 		var ey: float = NavigationSystemRef.get_surface_y(st, ex, ez)
 		var e_node: Node3D = e["node"] as Node3D
 		e_node.position = Vector3(ex, ey, ez)
-		e_node.scale = Vector3.ONE * (1.28 if bool(e["is_boss"]) else 1.18)
+		e_node.scale = Vector3.ONE * (1.54 if bool(e["is_boss"]) else 1.42)
 		e["fx"] = float(e["dx"])
 		e["fz"] = float(e["dz"])
 		e["stun_t"] = float(e["stun_timer"])

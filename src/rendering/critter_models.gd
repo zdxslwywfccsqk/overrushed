@@ -239,8 +239,16 @@ static func animate_critter(node: Node3D, c: Dictionary, dt: float, t: float, up
 			var base_y3: float = float(crown3.get_meta("base_y", crown3.position.y))
 			crown3.position.y = base_y3 + sin(t * 3.2 + id_phase) * 0.032
 
-	# Aim yaw rotation — swivel TurretHead while keeping stone-and-timber tower base grounded
-	var turret_head: Node3D = body_grp.get_node_or_null("TurretHead") as Node3D
+	# Aim yaw rotation — swivel evolved BranchVisual TurretHead first, else BaseTowerGroup TurretHead
+	var bv_active: Node3D = body_grp.get_node_or_null("BranchVisual") as Node3D
+	var base_grp_n: Node3D = body_grp.get_node_or_null("BaseTowerGroup") as Node3D
+	var turret_head: Node3D = null
+	if bv_active != null:
+		turret_head = bv_active.get_node_or_null("TurretHead") as Node3D
+	if turret_head == null and base_grp_n != null and base_grp_n.visible:
+		turret_head = base_grp_n.get_node_or_null("TurretHead") as Node3D
+	if turret_head == null:
+		turret_head = body_grp.get_node_or_null("TurretHead") as Node3D
 	var has_aim: bool = false
 	var target_yaw: float = turret_head.rotation.y if turret_head != null else body_grp.rotation.y
 	if c.has("aim_yaw"):
@@ -347,6 +355,8 @@ static func animate_critter(node: Node3D, c: Dictionary, dt: float, t: float, up
 			var op: float = 1.0 + sin(t * 9.0 + id_phase) * 0.07 + recoil * 0.22
 			orb.scale = Vector3.ONE * op
 		var sparks: Node3D = body_grp.get_node_or_null("SparkRings") as Node3D
+		if sparks == null and base_grp_n != null:
+			sparks = base_grp_n.get_node_or_null("SparkRings") as Node3D
 		if sparks != null:
 			sparks.rotation.y = t * (4.2 + recoil * 8.0) + id_phase
 			sparks.rotation.x = sin(t * 3.1 + id_phase) * 0.35
@@ -357,6 +367,8 @@ static func animate_critter(node: Node3D, c: Dictionary, dt: float, t: float, up
 	# Greedfrog Royal Vault — spinning giant golden coin beacon above the roof
 	if kind == "greedfrog":
 		var vcoin: Node3D = body_grp.get_node_or_null("VaultCoin") as Node3D
+		if vcoin == null and base_grp_n != null:
+			vcoin = base_grp_n.get_node_or_null("VaultCoin") as Node3D
 		if vcoin != null:
 			vcoin.rotation.y = t * 2.6 + id_phase
 			vcoin.position.y = 2.48 + sin(t * 3.4 + id_phase) * 0.08
@@ -450,7 +462,7 @@ static func animate_critter(node: Node3D, c: Dictionary, dt: float, t: float, up
 		else:
 			bar.visible = false
 
-	# Dynamic 3D Branch Architectural Evolution Visuals (10 ultimate towers)
+	# Dynamic 3D Branch Architectural Evolution Visuals (10 completely transformed ultimate towers!)
 	var branch_id: String = String(c.get("branch", ""))
 	if branch_id != "":
 		var cur_b: String = String(node.get_meta("branch_visual_id", ""))
@@ -458,6 +470,15 @@ static func animate_critter(node: Node3D, c: Dictionary, dt: float, t: float, up
 			var old_bv: Node = body_grp.get_node_or_null("BranchVisual")
 			if old_bv != null:
 				old_bv.queue_free()
+			var bg: Node3D = body_grp.get_node_or_null("BaseTowerGroup") as Node3D
+			if bg != null:
+				bg.visible = false
+			var old_trim: Node = node.get_node_or_null("BaseTrim")
+			if old_trim != null:
+				old_trim.queue_free()
+				var new_trim: Node3D = _build_base_trim(0.86, _branch_signature_color(branch_id))
+				new_trim.name = "BaseTrim"
+				node.add_child(new_trim)
 			var bv: Node3D = _build_branch_visual(branch_id)
 			bv.name = "BranchVisual"
 			body_grp.add_child(bv)
@@ -491,6 +512,31 @@ static func _tower_signature_color(kind: String) -> Color:
 		"slime":
 			return Color(0.26, 0.96, 0.86) # Frost-Mint Alchemy Teal
 	return Color(0.34, 0.74, 0.32)
+
+
+static func _branch_signature_color(branch_id: String) -> Color:
+	match branch_id:
+		"crossbow":
+			return Color(0.12, 0.96, 0.42) # Neon Forest Emerald
+		"beehive":
+			return Color(1.0, 0.76, 0.08) # Warm Golden Honey
+		"railgun":
+			return Color(0.46, 0.40, 1.0) # Electric Storm Violet-Blue
+		"alchemy_mill":
+			return Color(0.16, 0.98, 0.74) # Radiant Mint-Acid Teal
+		"lava_hearth":
+			return Color(1.0, 0.26, 0.05) # Molten Volcanic Magma
+		"steam_boiler":
+			return Color(0.46, 0.90, 1.0) # Crisp Pressurized Ice-Steel
+		"ironwood_fort":
+			return Color(0.84, 0.90, 1.0) # Armored Steel-Silver
+		"militia_camp":
+			return Color(1.0, 0.28, 0.34) # Crimson Animal Vanguard
+		"gold_meteor":
+			return Color(1.0, 0.66, 0.06) # Blazing Solar Meteor Gold
+		"lucky_treasury":
+			return Color(0.98, 0.34, 0.94) # Neon Jackpot Magenta
+	return Color(1.0, 0.84, 0.20)
 
 
 ## Builds the beveled stone-and-signature-color miniature diorama foundation collar.
@@ -1550,7 +1596,7 @@ static func _build_tower_palisade(root: Node3D, body_grp: Node3D) -> void:
 	root.set_meta("bell_cup", bell_cup)
 
 
-# === 10 ULTIMATE BRANCH 3D ARCHITECTURAL EVOLUTIONS ===
+# === 10 ULTIMATE BRANCH 3D ARCHITECTURAL TRANSFORMATIONS (Full Replacement!) ===
 
 static func _build_branch_visual(branch_id: String) -> Node3D:
 	var bv: Node3D = Node3D.new()
@@ -1558,192 +1604,276 @@ static func _build_branch_visual(branch_id: String) -> Node3D:
 		"outline": true,
 		"outline_width": 0.014,
 		"emission": Color(1.0, 0.78, 0.16),
-		"emission_strength": 0.42,
+		"emission_strength": 0.48,
 		"specular_strength": 0.86,
 		"specular_shininess": 68.0,
 	})
-	var crimson_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.92, 0.20, 0.26), {
-		"outline": true,
-		"outline_width": 0.014,
-		"specular_strength": 0.48,
+	var cyan_glow: ShaderMaterial = MatLib.make_toon_mat(Color(0.32, 0.92, 1.0), {
+		"emission": Color(0.24, 0.88, 1.0),
+		"emission_strength": 1.45,
 	})
-	var cyan_glow: ShaderMaterial = MatLib.make_toon_mat(Color(0.32, 0.90, 1.0), {
-		"outline": true,
-		"outline_width": 0.012,
-		"emission": Color(0.28, 0.86, 1.0),
-		"emission_strength": 1.35,
+	var violet_glow: ShaderMaterial = MatLib.make_toon_mat(Color(0.76, 0.42, 1.0), {
+		"emission": Color(0.68, 0.32, 1.0),
+		"emission_strength": 1.45,
 	})
-	var emerald_glow: ShaderMaterial = MatLib.make_toon_mat(Color(0.22, 0.94, 0.56), {
-		"outline": true,
-		"outline_width": 0.012,
-		"emission": Color(0.18, 0.88, 0.48),
-		"emission_strength": 1.15,
+	var emerald_glow: ShaderMaterial = MatLib.make_toon_mat(Color(0.18, 0.98, 0.58), {
+		"emission": Color(0.14, 0.90, 0.50),
+		"emission_strength": 1.25,
 	})
 	var magma_glow: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.36, 0.08), {
-		"outline": true,
-		"outline_width": 0.012,
-		"emission": Color(1.0, 0.32, 0.06),
-		"emission_strength": 1.60,
+		"emission": Color(1.0, 0.30, 0.06),
+		"emission_strength": 1.65,
 	})
-	var steel_mat: ShaderMaterial = MatLib.make_toon_mat(Color(0.26, 0.30, 0.38), {
-		"outline": true,
-		"outline_width": 0.015,
-		"specular_strength": 0.76,
-	})
-	var honey_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.78, 0.14), {
+	var honey_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.78, 0.10), {
 		"outline": true,
 		"outline_width": 0.014,
-		"emission": Color(1.0, 0.68, 0.08),
-		"emission_strength": 0.45,
-		"specular_strength": 0.74,
+		"emission": Color(1.0, 0.66, 0.06),
+		"emission_strength": 0.52,
+		"specular_strength": 0.76,
 	})
 
 	match branch_id:
 		"crossbow":
-			var xb: Node3D = AssetLib.spawn("tower_archery_green", 1.10)
-			if xb != null:
-				xb.position = Vector3(0.0, 0.0, -0.18)
-				bv.add_child(xb)
+			# 1A. 连弩松果塔: Wide Emerald Archery Fortress + Twin Synchronized Crossbows on Swivel TurretHead!
+			var fort: Node3D = AssetLib.spawn("tower_archery_green", 2.18, { "max_width": 2.40, "tint": Color(0.72, 1.08, 0.74) })
+			if fort != null:
+				bv.add_child(fort)
+			var rear: Node3D = AssetLib.spawn("tower_b_green", 2.48, { "max_width": 1.55, "tint": Color(0.68, 1.06, 0.70) })
+			if rear != null:
+				rear.position = Vector3(0.0, 0.0, -0.34)
+				bv.add_child(rear)
+			var th: Node3D = Node3D.new()
+			th.name = "TurretHead"
+			th.position = Vector3(0.0, 1.72, 0.10)
+			th.set_meta("base_y", 1.72)
 			for side: float in [-1.0, 1.0]:
-				var wb: Node3D = AssetLib.spawn("weapon_ballista", 0.56, { "tint": Color(0.70, 1.0, 0.78) })
+				var wb: Node3D = AssetLib.spawn("weapon_ballista", 1.08, { "yaw": PI, "max_width": 1.35, "tint": Color(0.66, 1.08, 0.72) })
 				if wb != null:
-					wb.position = Vector3(side * 0.52, 1.08, 0.08)
-					bv.add_child(wb)
-			MatLib.add_mesh(bv, MatLib.torus(0.46, 0.54, 20, 8), emerald_glow, Vector3(0.0, 0.82, 0.0), Vector3.ZERO, Vector3(1.0, 0.5, 1.0), false)
+					wb.position = Vector3(side * 0.50, 0.0, 0.08)
+					th.add_child(wb)
+			bv.add_child(th)
+			MatLib.add_mesh(bv, MatLib.torus(0.72, 0.84, 22, 8), emerald_glow, Vector3(0.0, 1.48, 0.0), Vector3.ZERO, Vector3(1.0, 0.45, 1.0), false)
+
 		"beehive":
+			# 1B. 村口蜂巢塔: Golden Honey Pavilion + Sculpted Layered Beehive Dome + 4 Large Orbiting CC0 Bees!
+			var pav: Node3D = AssetLib.spawn("tower_b_yellow", 2.28, { "max_width": 2.05, "tint": Color(1.12, 0.90, 0.30) })
+			if pav != null:
+				bv.add_child(pav)
+			# Sculpted golden honeycomb beehive crown
+			MatLib.add_mesh(bv, MatLib.sphere(0.62, 0.92, 12, 14), honey_mat, Vector3(0.0, 2.02, 0.0), Vector3.ZERO, Vector3(1.0, 1.12, 1.0))
+			MatLib.add_mesh(bv, MatLib.torus(0.54, 0.66, 16, 8), gold_mat, Vector3(0.0, 1.84, 0.0), Vector3.ZERO, Vector3(1.0, 0.55, 1.0), false)
+			MatLib.add_mesh(bv, MatLib.torus(0.46, 0.58, 16, 8), gold_mat, Vector3(0.0, 2.14, 0.0), Vector3.ZERO, Vector3(1.0, 0.55, 1.0), false)
 			var bees: Node3D = Node3D.new()
 			bees.name = "OrbitGroup"
-			bees.position = Vector3(0.0, 1.40, 0.0)
-			for i: int in range(3):
-				var ang: float = float(i) * TAU / 3.0
-				var bee_m: Node3D = AssetLib.spawn("pet_bee", 0.34, { "yaw": -ang })
+			bees.position = Vector3(0.0, 2.12, 0.0)
+			for i: int in range(4):
+				var ang: float = float(i) * TAU / 4.0
+				var bee_m: Node3D = AssetLib.spawn("pet_bee", 0.58, { "yaw": -ang + PI * 0.5, "max_width": 0.65 })
 				if bee_m != null:
-					bee_m.position = Vector3(cos(ang) * 0.72, 0.08 * sin(float(i)), sin(ang) * 0.72)
+					bee_m.position = Vector3(cos(ang) * 1.08, 0.14 * sin(float(i) * 1.5), sin(ang) * 1.08)
 					bees.add_child(bee_m)
 			bv.add_child(bees)
-			MatLib.add_mesh(bv, MatLib.torus(0.48, 0.56, 20, 8), honey_mat, Vector3(0.0, 0.20, 0.0), Vector3.ZERO, Vector3(1.0, 0.45, 1.0), false)
+
 		"railgun":
+			# 2A. 天雷磁轨塔: Towering Violet-Blue Gothic Lightning Cathedral + 3 Giant Plasma Crystals + Crossed Rail Rings!
+			var spire: Node3D = AssetLib.spawn("church_blue", 2.86, { "max_width": 2.15, "tint": Color(0.56, 0.66, 1.18), "emission": Color(0.32, 0.34, 0.95), "emission_energy": 0.20 })
+			if spire != null:
+				bv.add_child(spire)
+			var apex: Node3D = AssetLib.spawn("tower_crystals", 1.24, { "tint": Color(0.68, 0.56, 1.15), "emission": Color(0.54, 0.36, 1.0), "emission_energy": 0.95, "max_width": 1.35 })
+			if apex != null:
+				apex.position = Vector3(0.0, 2.18, 0.0)
+				bv.add_child(apex)
 			var rails: Node3D = Node3D.new()
 			rails.name = "OrbitGroup"
-			rails.position = Vector3(0.0, 1.38, 0.0)
+			rails.position = Vector3(0.0, 2.38, 0.0)
 			for i: int in range(3):
 				var ang: float = float(i) * TAU / 3.0
-				var cr: Node3D = AssetLib.spawn("crystal_large", 0.55, { "tint": Color(0.45, 0.94, 1.0), "emission": Color(0.28, 0.88, 1.0), "emission_energy": 0.9 })
+				var cr: Node3D = AssetLib.spawn("crystal_large", 0.86, { "tint": Color(0.42, 0.92, 1.08), "emission": Color(0.28, 0.88, 1.0), "emission_energy": 0.95, "max_width": 0.72 })
 				if cr != null:
-					cr.position = Vector3(cos(ang) * 0.56, 0.0, sin(ang) * 0.56)
+					cr.position = Vector3(cos(ang) * 0.92, 0.0, sin(ang) * 0.92)
 					rails.add_child(cr)
-			MatLib.add_mesh(rails, MatLib.torus(0.48, 0.54, 22, 8), cyan_glow, Vector3.ZERO, Vector3(0.28, 0.0, 0.0), Vector3.ONE, false)
+			MatLib.add_mesh(rails, MatLib.torus(0.86, 0.98, 22, 8), cyan_glow, Vector3.ZERO, Vector3(0.58, 0.0, 0.22), Vector3.ONE, false)
+			MatLib.add_mesh(rails, MatLib.torus(0.86, 0.98, 22, 8), violet_glow, Vector3.ZERO, Vector3(-0.58, 0.5, -0.22), Vector3.ONE, false)
 			bv.add_child(rails)
+
 		"alchemy_mill":
+			# 2B. 炼金风车磨坊: Big Mint-Teal Windmill Workshop + Glowing Emerald-Frost Crystal Cauldron + Orbiting Mint Shards!
+			var mill: Node3D = AssetLib.spawn("windmill_blue", 2.72, { "max_width": 2.35, "tint": Color(0.54, 1.10, 0.88) })
+			if mill != null:
+				bv.add_child(mill)
+			var pot: Node3D = AssetLib.spawn("pot_stew", 0.96, { "tint": Color(0.42, 1.05, 0.78), "emission": Color(0.18, 0.90, 0.62), "emission_energy": 0.45, "max_width": 1.10 })
+			if pot != null:
+				pot.position = Vector3(0.0, 0.12, 0.86)
+				bv.add_child(pot)
 			var vials: Node3D = Node3D.new()
 			vials.name = "OrbitGroup"
-			vials.position = Vector3(0.0, 1.15, 0.0)
+			vials.position = Vector3(0.0, 1.86, 0.0)
 			for i: int in range(3):
 				var ang: float = float(i) * TAU / 3.0
-				var sc: Node3D = AssetLib.spawn("snow_crystal_large", 0.48, { "tint": Color(0.36, 1.0, 0.78), "emission": Color(0.20, 0.90, 0.65), "emission_energy": 0.8 })
+				var sc: Node3D = AssetLib.spawn("snow_crystal_large", 0.82, { "tint": Color(0.32, 1.05, 0.82), "emission": Color(0.18, 0.92, 0.68), "emission_energy": 0.85, "max_width": 0.70 })
 				if sc != null:
-					sc.position = Vector3(cos(ang) * 0.62, 0.0, sin(ang) * 0.62)
+					sc.position = Vector3(cos(ang) * 0.96, 0.0, sin(ang) * 0.96)
 					vials.add_child(sc)
 			bv.add_child(vials)
-			MatLib.add_mesh(bv, MatLib.torus(0.60, 0.68, 24, 8), emerald_glow, Vector3(0.0, 0.16, 0.0), Vector3.ZERO, Vector3(1.0, 0.4, 1.0), false)
+			MatLib.add_mesh(bv, MatLib.torus(0.84, 0.96, 24, 8), emerald_glow, Vector3(0.0, 0.24, 0.0), Vector3.ZERO, Vector3(1.0, 0.45, 1.0), false)
+
 		"lava_hearth":
-			for side: float in [-1.0, 1.0]:
-				var fb: Node3D = AssetLib.spawn("fire_basket", 0.72, { "emission": Color(1.0, 0.36, 0.08), "emission_energy": 0.8 })
+			# 3A. 熔岩大灶炮: Dark Volcanic Blacksmith Forge + Colossal Molten Siege Catapult + 3 Blazing Fire Cauldrons!
+			var forge: Node3D = AssetLib.spawn("blacksmith_red", 2.24, { "max_width": 2.45, "tint": Color(0.76, 0.30, 0.22), "emission": Color(1.0, 0.30, 0.06), "emission_energy": 0.28 })
+			if forge != null:
+				bv.add_child(forge)
+			var th: Node3D = Node3D.new()
+			th.name = "TurretHead"
+			th.position = Vector3(0.0, 1.56, 0.0)
+			th.set_meta("base_y", 1.56)
+			var cat: Node3D = AssetLib.spawn("weapon_catapult", 1.44, { "yaw": PI, "max_width": 1.85, "tint": Color(0.92, 0.36, 0.18), "emission": Color(1.0, 0.34, 0.06), "emission_energy": 0.38 })
+			if cat != null:
+				th.add_child(cat)
+			bv.add_child(th)
+			for i: int in range(3):
+				var ang: float = float(i) * TAU / 3.0 + 0.5
+				var fb: Node3D = AssetLib.spawn("fire_basket", 0.92, { "emission": Color(1.0, 0.40, 0.08), "emission_energy": 0.95, "max_width": 0.75 })
 				if fb != null:
-					fb.position = Vector3(side * 0.62, 0.08, 0.25)
+					fb.position = Vector3(cos(ang) * 0.96, 0.14, sin(ang) * 0.96)
 					bv.add_child(fb)
-			MatLib.add_mesh(bv, MatLib.torus(0.60, 0.70, 22, 8), magma_glow, Vector3(0.0, 0.15, 0.0), Vector3.ZERO, Vector3(1.0, 0.45, 1.0), false)
+			MatLib.add_mesh(bv, MatLib.torus(0.86, 1.02, 22, 8), magma_glow, Vector3(0.0, 0.18, 0.0), Vector3.ZERO, Vector3(1.0, 0.50, 1.0), false)
+
 		"steam_boiler":
+			# 3B. 高压蒸汽锅炉: Gleaming Silver-Cyan Watermill Boiler + Spinning Futuristic Pressurized Sprinkler Turret!
+			var boiler: Node3D = AssetLib.spawn("watermill_blue", 2.34, { "max_width": 2.35, "tint": Color(0.86, 0.98, 1.15) })
+			if boiler != null:
+				bv.add_child(boiler)
 			var spr: Node3D = Node3D.new()
 			spr.name = "OrbitGroup"
-			spr.position = Vector3(0.0, 1.56, 0.0)
-			var tur: Node3D = AssetLib.spawn("weapon_turret", 0.52, { "tint": Color(0.65, 0.92, 1.0) })
+			spr.position = Vector3(0.0, 1.88, 0.0)
+			var tur: Node3D = AssetLib.spawn("weapon_turret", 1.24, { "tint": Color(0.72, 0.96, 1.12), "emission": Color(0.32, 0.86, 1.0), "emission_energy": 0.30, "max_width": 1.55 })
 			if tur != null:
 				spr.add_child(tur)
-			MatLib.add_mesh(spr, MatLib.box(Vector3(0.64, 0.055, 0.055)), cyan_glow, Vector3(0.0, 0.22, 0.0), Vector3.ZERO, Vector3.ONE, false)
-			MatLib.add_mesh(spr, MatLib.box(Vector3(0.055, 0.055, 0.64)), cyan_glow, Vector3(0.0, 0.22, 0.0), Vector3.ZERO, Vector3.ONE, false)
+			MatLib.add_mesh(spr, MatLib.box(Vector3(1.65, 0.10, 0.10)), cyan_glow, Vector3(0.0, 0.56, 0.0), Vector3.ZERO, Vector3.ONE, false)
+			MatLib.add_mesh(spr, MatLib.box(Vector3(0.10, 0.10, 1.65)), cyan_glow, Vector3(0.0, 0.56, 0.0), Vector3.ZERO, Vector3.ONE, false)
 			bv.add_child(spr)
+			MatLib.add_mesh(bv, MatLib.torus(0.82, 0.94, 22, 8), cyan_glow, Vector3(0.0, 0.22, 0.0), Vector3.ZERO, Vector3(1.0, 0.45, 1.0), false)
+
 		"ironwood_fort":
-			var ramp: Node3D = AssetLib.spawn("wall_corner_gate", 1.25)
+			# 4A. 铁木堡垒: Armored Steel-Granite Miniature Castle Citadel + Flanking Stone Wall + Invuln Golden Dome!
+			var cit: Node3D = AssetLib.spawn("castle_green", 2.66, { "max_width": 2.65, "tint": Color(0.86, 0.92, 1.06) })
+			if cit != null:
+				bv.add_child(cit)
+			var ramp: Node3D = AssetLib.spawn("wall_corner_gate", 1.85, { "max_width": 2.45, "tint": Color(0.88, 0.92, 1.02) })
 			if ramp != null:
-				ramp.position = Vector3(0.0, 0.0, 0.08)
+				ramp.position = Vector3(0.0, 0.0, 0.32)
 				bv.add_child(ramp)
 			var dome_mat: StandardMaterial3D = MatLib.make_alpha_mat(Color(1.0, 0.86, 0.24, 0.42), Color(1.0, 0.82, 0.20), 1.35, true, true)
-			var shield_dome: MeshInstance3D = MatLib.add_mesh(bv, MatLib.sphere(0.95, -1.0, 14, 18), dome_mat, Vector3(0.0, 0.62, 0.0), Vector3.ZERO, Vector3.ONE, false)
+			var shield_dome: MeshInstance3D = MatLib.add_mesh(bv, MatLib.sphere(1.25, -1.0, 14, 18), dome_mat, Vector3(0.0, 0.85, 0.0), Vector3.ZERO, Vector3.ONE, false)
 			shield_dome.name = "InvulnDome"
 			shield_dome.visible = false
+
 		"militia_camp":
+			# 4B. 民兵驻地: Festive Crimson Barracks Camp + 3 Waving Flags + Patrolling CC0 3D Fox/Bunny Militia Soldiers!
+			var camp: Node3D = AssetLib.spawn("barracks_red", 2.24, { "max_width": 2.55, "tint": Color(1.10, 0.80, 0.78) })
+			if camp != null:
+				bv.add_child(camp)
 			for side: float in [-1.0, 1.0]:
-				var fl: Node3D = AssetLib.spawn("flag_red", 1.10)
+				var fl: Node3D = AssetLib.spawn("flag_red", 1.48)
 				if fl != null:
-					fl.position = Vector3(side * 0.62, 0.15, -0.10)
+					fl.position = Vector3(side * 0.98, 0.24, 0.14)
 					bv.add_child(fl)
+			var fl_top: Node3D = AssetLib.spawn("flag_yellow", 1.38)
+			if fl_top != null:
+				fl_top.position = Vector3(0.0, 1.72, -0.10)
+				bv.add_child(fl_top)
 			var guards_grp: Node3D = Node3D.new()
 			guards_grp.name = "MilitiaGuards"
 			for gi: int in range(3):
 				var g: Node3D = Node3D.new()
 				g.name = "Guard%d" % gi
-				var pet_m: Node3D = AssetLib.spawn("pet_fox" if gi % 2 == 0 else "pet_bunny", 0.64)
+				var pet_m: Node3D = AssetLib.spawn("pet_fox" if gi % 2 == 0 else "pet_bunny", 0.88, { "max_width": 0.92 })
 				if pet_m != null:
 					g.add_child(pet_m)
-				g.visible = false
+				g.visible = (gi == 0)
 				guards_grp.add_child(g)
 			bv.add_child(guards_grp)
+
 		"gold_meteor":
+			# 5A. 黄金陨星炮: Blazing Golden Siege Catapult Citadel + 4 Huge Orbiting Molten-Gold Meteor Boulders!
+			var cit: Node3D = AssetLib.spawn("tower_catapult_yellow", 2.42, { "max_width": 2.35, "tint": Color(1.16, 0.92, 0.28), "emission": Color(1.0, 0.74, 0.12), "emission_energy": 0.24 })
+			if cit != null:
+				bv.add_child(cit)
+			var th: Node3D = Node3D.new()
+			th.name = "TurretHead"
+			th.position = Vector3(0.0, 1.66, 0.0)
+			th.set_meta("base_y", 1.66)
+			var cat: Node3D = AssetLib.spawn("weapon_catapult", 1.32, { "yaw": PI, "max_width": 1.68, "tint": Color(1.18, 0.94, 0.26), "emission": Color(1.0, 0.78, 0.14), "emission_energy": 0.34 })
+			if cat != null:
+				th.add_child(cat)
+			bv.add_child(th)
 			var meteors: Node3D = Node3D.new()
 			meteors.name = "OrbitGroup"
-			meteors.position = Vector3(0.0, 1.34, 0.0)
+			meteors.position = Vector3(0.0, 2.32, 0.0)
 			for i: int in range(4):
 				var ang: float = float(i) * PI * 0.5
-				var bm: Node3D = AssetLib.spawn("boulder_ammo", 0.34, { "tint": Color(1.0, 0.86, 0.24), "emission": Color(1.0, 0.72, 0.12), "emission_energy": 0.6 })
+				var bm: Node3D = AssetLib.spawn("boulder_ammo", 0.58, { "tint": Color(1.16, 0.86, 0.18), "emission": Color(1.0, 0.68, 0.10), "emission_energy": 0.78, "max_width": 0.62 })
 				if bm != null:
-					bm.position = Vector3(cos(ang) * 0.68, 0.0, sin(ang) * 0.68)
+					bm.position = Vector3(cos(ang) * 1.12, 0.0, sin(ang) * 1.12)
 					meteors.add_child(bm)
 			bv.add_child(meteors)
+
 		"lucky_treasury":
+			# 5B. 幸运聚宝阁: Royal Neon-Magenta Casino Treasury Pavilion + GIANT Spinning Prize Wheel + Glowing Mega-Diamond!
+			var pal: Node3D = AssetLib.spawn("market_yellow", 2.28, { "max_width": 2.40, "tint": Color(1.08, 0.72, 1.08), "emission": Color(0.86, 0.28, 0.86), "emission_energy": 0.18 })
+			if pal != null:
+				bv.add_child(pal)
 			var luck: Node3D = Node3D.new()
 			luck.name = "OrbitGroup"
-			luck.position = Vector3(0.0, 1.48, 0.0)
-			var pw: Node3D = AssetLib.spawn("prize_wheel", 0.78)
+			luck.position = Vector3(0.0, 1.88, 0.0)
+			var pw: Node3D = AssetLib.spawn("prize_wheel", 1.52, { "tint": Color(1.04, 0.90, 0.98), "max_width": 1.55 })
 			if pw != null:
 				luck.add_child(pw)
-			MatLib.add_mesh(luck, MatLib.octa(0.18), cyan_glow, Vector3(0.0, 0.82, 0.0), Vector3.ZERO, Vector3(0.85, 1.35, 0.85), false)
+			var dia: Node3D = AssetLib.spawn("crystal_large", 0.92, { "tint": Color(0.42, 0.96, 1.12), "emission": Color(0.28, 0.90, 1.0), "emission_energy": 0.92, "max_width": 0.82 })
+			if dia != null:
+				dia.position = Vector3(0.0, 1.24, 0.0)
+				luck.add_child(dia)
 			bv.add_child(luck)
 
 	return bv
 
 
-## Builds crisp, Kingdom-Rush-distinct CC0 base towers with vivid silhouette & color identity!
+## Builds crisp, Kingdom-Rush-distinct CC0 base towers inside BaseTowerGroup (swapped out cleanly on Lv.4 evolution)!
 static func _build_cc0_tower(root: Node3D, body_grp: Node3D, kind: String) -> bool:
+	var base_grp: Node3D = Node3D.new()
+	base_grp.name = "BaseTowerGroup"
+	body_grp.add_child(base_grp)
 	match kind:
 		"frog":
 			# EMERALD ARCHER WATCHTOWER: lush green tower + giant wooden crossbow ballista + emerald banner
 			var base_m: Node3D = AssetLib.spawn("tower_a_green", 2.28, { "max_width": 1.98, "tint": Color(0.78, 1.06, 0.76) })
 			var head_m: Node3D = AssetLib.spawn("weapon_ballista", 1.26, { "yaw": PI, "max_width": 1.75, "tint": Color(0.86, 1.04, 0.80) })
 			if base_m == null or head_m == null:
+				base_grp.queue_free()
 				return false
-			body_grp.add_child(base_m)
+			base_grp.add_child(base_m)
 			var flg_g: Node3D = AssetLib.spawn("flag_yellow", 0.95, { "tint": Color(0.32, 1.0, 0.44) })
 			if flg_g != null:
 				flg_g.position = Vector3(-0.62, 1.48, -0.35)
-				body_grp.add_child(flg_g)
+				base_grp.add_child(flg_g)
 			var th: Node3D = Node3D.new()
 			th.name = "TurretHead"
 			th.position = Vector3(0.0, 1.66, 0.0)
 			th.set_meta("base_y", 1.66)
 			th.add_child(head_m)
-			body_grp.add_child(th)
+			base_grp.add_child(th)
 			return true
 		"hedgehog":
 			# ROYAL SAPPHIRE-CYAN ARCANE SPIRE: tallest slender blue mage tower + glowing crystal + spinning electric rings
 			var base_m: Node3D = AssetLib.spawn("tower_b_blue", 2.66, { "max_width": 1.95, "tint": Color(0.62, 0.82, 1.15) })
 			var crys_m: Node3D = AssetLib.spawn("tower_crystals", 1.18, { "tint": Color(0.46, 0.94, 1.08), "emission": Color(0.24, 0.84, 1.0), "emission_energy": 0.85, "max_width": 1.55 })
 			if base_m == null:
+				base_grp.queue_free()
 				return false
-			body_grp.add_child(base_m)
+			base_grp.add_child(base_m)
 			if crys_m != null:
 				crys_m.position = Vector3(0.0, 1.92, 0.0)
-				body_grp.add_child(crys_m)
+				base_grp.add_child(crys_m)
 			var spark_cyan: ShaderMaterial = MatLib.make_toon_mat(Color(0.36, 0.94, 1.0), { "emission": Color(0.28, 0.90, 1.0), "emission_strength": 1.55 })
 			var spark_violet: ShaderMaterial = MatLib.make_toon_mat(Color(0.76, 0.46, 1.0), { "emission": Color(0.68, 0.36, 1.0), "emission_strength": 1.45 })
 			var sparks: Node3D = Node3D.new()
@@ -1751,41 +1881,43 @@ static func _build_cc0_tower(root: Node3D, body_grp: Node3D, kind: String) -> bo
 			sparks.position = Vector3(0.0, 2.38, 0.0)
 			MatLib.add_mesh(sparks, MatLib.torus(0.62, 0.72, 20, 6), spark_cyan, Vector3.ZERO, Vector3(0.55, 0.0, 0.25), Vector3.ONE, false)
 			MatLib.add_mesh(sparks, MatLib.torus(0.62, 0.72, 20, 6), spark_violet, Vector3.ZERO, Vector3(-0.55, 0.6, -0.25), Vector3.ONE, false)
-			body_grp.add_child(sparks)
+			base_grp.add_child(sparks)
 			return true
 		"dragon":
 			# CRIMSON HEAVY ARTILLERY BASTION: wide chunky red fortress + giant black-crimson siege cannon + twin fire braziers
 			var base_m: Node3D = AssetLib.spawn("tower_catapult_red", 1.92, { "max_width": 2.32, "tint": Color(1.12, 0.66, 0.58) })
 			var can_m: Node3D = AssetLib.spawn("weapon_cannon", 1.36, { "tint": Color(0.52, 0.24, 0.20), "emission": Color(1.0, 0.34, 0.08), "emission_energy": 0.26, "yaw": PI, "max_width": 1.78 })
 			if base_m == null or can_m == null:
+				base_grp.queue_free()
 				return false
-			body_grp.add_child(base_m)
+			base_grp.add_child(base_m)
 			for side: float in [-1.0, 1.0]:
 				var braz: Node3D = AssetLib.spawn("fire_basket", 0.74, { "emission": Color(1.0, 0.44, 0.10), "emission_energy": 0.85, "max_width": 0.65 })
 				if braz != null:
 					braz.position = Vector3(side * 0.78, 1.04, 0.22)
-					body_grp.add_child(braz)
+					base_grp.add_child(braz)
 			var th: Node3D = Node3D.new()
 			th.name = "TurretHead"
 			th.position = Vector3(0.0, 1.48, 0.0)
 			th.set_meta("base_y", 1.48)
 			th.add_child(can_m)
-			body_grp.add_child(th)
-			_add_lifting_handles(body_grp, 0.82, 0.58)
+			base_grp.add_child(th)
+			_add_lifting_handles(base_grp, 0.82, 0.58)
 			return true
 		"greedfrog":
 			# RADIANT ROYAL GOLD TREASURY: gleaming pure-gold vault + golden cannon + giant floating spinning golden coin beacon
 			var base_m: Node3D = AssetLib.spawn("mine_yellow", 1.98, { "max_width": 2.18, "tint": Color(1.14, 0.96, 0.42), "emission": Color(0.96, 0.76, 0.14), "emission_energy": 0.16 })
 			var can_m: Node3D = AssetLib.spawn("weapon_cannon", 1.24, { "tint": Color(1.16, 0.94, 0.26), "emission": Color(1.0, 0.78, 0.14), "emission_energy": 0.34, "yaw": PI, "max_width": 1.62 })
 			if base_m == null or can_m == null:
+				base_grp.queue_free()
 				return false
-			body_grp.add_child(base_m)
+			base_grp.add_child(base_m)
 			var th: Node3D = Node3D.new()
 			th.name = "TurretHead"
 			th.position = Vector3(0.0, 1.48, 0.0)
 			th.set_meta("base_y", 1.48)
 			th.add_child(can_m)
-			body_grp.add_child(th)
+			base_grp.add_child(th)
 			var coin_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.88, 0.18), { "emission": Color(1.0, 0.78, 0.12), "emission_strength": 1.15, "specular_strength": 0.92 })
 			var vcoin: Node3D = Node3D.new()
 			vcoin.name = "VaultCoin"
@@ -1793,53 +1925,56 @@ static func _build_cc0_tower(root: Node3D, body_grp: Node3D, kind: String) -> bo
 			MatLib.add_mesh(vcoin, MatLib.cyl(0.38, 0.38, 0.10, 16), coin_mat, Vector3.ZERO, Vector3(PI * 0.5, 0.0, 0.0), Vector3.ONE, false)
 			MatLib.add_star_mesh(vcoin, MatLib.make_toon_mat(Color(1.0, 0.98, 0.68), { "emission": Color(1.0, 0.92, 0.38), "emission_strength": 1.4 }), Vector3(0.0, 0.0, 0.06), 0.22)
 			MatLib.add_star_mesh(vcoin, MatLib.make_toon_mat(Color(1.0, 0.98, 0.68), { "emission": Color(1.0, 0.92, 0.38), "emission_strength": 1.4 }), Vector3(0.0, 0.0, -0.06), 0.22)
-			body_grp.add_child(vcoin)
-			_add_lifting_handles(body_grp, 0.82, 0.58)
+			base_grp.add_child(vcoin)
+			_add_lifting_handles(base_grp, 0.82, 0.58)
 			return true
 		"turtle":
 			# FORTIFIED TIMBER ROAD BARRACKS GATE: wide straddling gatehouse + red-roof barracks + twin waving flags + golden bell
 			var gate_m: Node3D = AssetLib.spawn("wall_gate", 2.18, { "max_width": 2.55, "tint": Color(1.06, 0.88, 0.66) })
 			var bar_m: Node3D = AssetLib.spawn("barracks_red", 1.62, { "max_width": 2.05 })
 			if gate_m == null:
+				base_grp.queue_free()
 				return false
-			body_grp.add_child(gate_m)
+			base_grp.add_child(gate_m)
 			if bar_m != null:
 				bar_m.position = Vector3(0.0, 0.0, -0.62)
-				body_grp.add_child(bar_m)
+				base_grp.add_child(bar_m)
 			var flg_l: Node3D = AssetLib.spawn("flag_red", 1.05)
 			if flg_l != null:
 				flg_l.position = Vector3(-0.88, 1.38, 0.12)
-				body_grp.add_child(flg_l)
+				base_grp.add_child(flg_l)
 			var flg_r: Node3D = AssetLib.spawn("flag_yellow", 1.05)
 			if flg_r != null:
 				flg_r.position = Vector3(0.88, 1.38, 0.12)
-				body_grp.add_child(flg_r)
+				base_grp.add_child(flg_r)
 			var gold_mat: ShaderMaterial = MatLib.make_toon_mat(Color(1.0, 0.84, 0.22))
 			var bell_cup: Node3D = Node3D.new()
 			bell_cup.name = "BellCup"
 			bell_cup.position = Vector3(0.0, 2.02, 0.0)
 			MatLib.add_mesh(bell_cup, MatLib.cyl(0.10, 0.22, 0.30, 16), gold_mat, Vector3(0.0, -0.16, 0.0))
-			body_grp.add_child(bell_cup)
+			base_grp.add_child(bell_cup)
 			root.set_meta("bell_cup", bell_cup)
 			return true
 		"slime":
 			# FROST-MINT ALCHEMY MILL: crisp blue watermill + giant glowing cyan crystal cluster
 			var base_m: Node3D = AssetLib.spawn("watermill_blue", 2.22, { "max_width": 2.15, "tint": Color(0.76, 1.04, 1.02) })
 			if base_m == null:
+				base_grp.queue_free()
 				return false
-			body_grp.add_child(base_m)
+			base_grp.add_child(base_m)
 			var crys_m: Node3D = AssetLib.spawn("snow_crystal_large", 1.08, { "tint": Color(0.32, 0.96, 0.92), "emission": Color(0.22, 0.88, 0.88), "emission_energy": 0.78, "max_width": 1.45 })
 			if crys_m != null:
 				crys_m.position = Vector3(0.0, 1.72, 0.0)
-				body_grp.add_child(crys_m)
+				base_grp.add_child(crys_m)
 			return true
+	base_grp.queue_free()
 	return false
 
 
 static func _animate_branch_visual(bv: Node3D, branch_id: String, c: Dictionary, t: float, id_phase: float) -> void:
 	var orbit: Node3D = bv.get_node_or_null("OrbitGroup") as Node3D
 	if orbit != null:
-		var spd: float = 3.6 if branch_id in ["beehive", "steam_boiler"] else 1.9
+		var spd: float = 3.2 if branch_id in ["beehive", "steam_boiler"] else 1.8
 		orbit.rotation.y = t * spd + id_phase
 	if branch_id == "ironwood_fort":
 		var dome: Node3D = bv.get_node_or_null("InvulnDome") as Node3D
@@ -1851,7 +1986,7 @@ static func _animate_branch_visual(bv: Node3D, branch_id: String, c: Dictionary,
 		var ggrp: Node3D = bv.get_node_or_null("MilitiaGuards") as Node3D
 		if ggrp != null:
 			var sks: Dictionary = c.get("skills", {})
-			var glv: int = int(sks.get("acorn_guards", 0))
+			var glv: int = maxi(1, int(sks.get("acorn_guards", 0)))
 			for gi: int in range(3):
 				var g: Node3D = ggrp.get_node_or_null("Guard%d" % gi) as Node3D
 				if g == null:
@@ -1859,5 +1994,5 @@ static func _animate_branch_visual(bv: Node3D, branch_id: String, c: Dictionary,
 				g.visible = gi < glv
 				if g.visible:
 					var ang: float = t * 1.6 + float(gi) * (TAU / maxf(1.0, float(glv))) + id_phase
-					g.position = Vector3(cos(ang) * 1.15, absf(sin(t * 7.5 + float(gi))) * 0.14, sin(ang) * 0.95)
+					g.position = Vector3(cos(ang) * 1.35, absf(sin(t * 7.5 + float(gi))) * 0.16, sin(ang) * 1.15)
 					g.rotation.y = -ang + PI * 0.5
