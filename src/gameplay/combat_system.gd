@@ -1074,21 +1074,21 @@ static func _update_enemy_abilities(ctx: MatchContextRef, e: Dictionary, dt: flo
 				ctx.spawn_particles(ex, ez, Color(0.96, 0.48, 0.84), 10)
 				ctx.add_floater(ex, ez, "🥚 召唤 2 只石精!", Color(0.98, 0.60, 0.88), 15)
 
-	# Hypno Chime: hypnotizes nearest awake hero within 5.6 units for 4.5s
+	# Hypno Chime: hypnotizes nearest awake hero within close range (2.8 units) for 2.8s
 	if bool(edef.get("hypnotizes_hero", false)) and in_arena:
-		e["ability_cd"] = float(e.get("ability_cd", 2.6)) - dt
+		e["ability_cd"] = float(e.get("ability_cd", 3.4)) - dt
 		if float(e["ability_cd"]) <= 0.0:
 			for pl_v in state.get("players", []):
 				var pl: Dictionary = pl_v
 				if float(pl.get("sleep_timer", 0.0)) <= 0.0 \
-				and e_pos2.distance_to(Vector2(float(pl.get("x", 0.0)), float(pl.get("z", 0.0)))) <= 5.6:
-					e["ability_cd"] = 5.6
-					pl["sleep_timer"] = 4.5
+				and e_pos2.distance_to(Vector2(float(pl.get("x", 0.0)), float(pl.get("z", 0.0)))) <= 2.8:
+					e["ability_cd"] = 7.8
+					pl["sleep_timer"] = 2.8
 					pl["vel_x"] = 0.0
 					pl["vel_z"] = 0.0
 					SoundFX.play("snore")
-					ctx.spawn_shock_ring(float(pl.get("x", 0.0)), float(pl.get("z", 0.0)), 2.2, Color(0.84, 0.50, 1.0), 0.34)
-					ctx.add_floater(float(pl.get("x", 0.0)), float(pl.get("z", 0.0)), "💤 被风铃催眠! 队友按E/J拍醒!", Color(0.94, 0.68, 1.0), 17)
+					ctx.spawn_shock_ring(float(pl.get("x", 0.0)), float(pl.get("z", 0.0)), 2.0, Color(0.84, 0.50, 1.0), 0.34)
+					ctx.add_floater(float(pl.get("x", 0.0)), float(pl.get("z", 0.0)), "💤 被风铃近身催眠! 队友按E/J拍醒!", Color(0.94, 0.68, 1.0), 17)
 					break
 
 	# EMP Imp: silences hero skills 4.0s & knocks held item to ground

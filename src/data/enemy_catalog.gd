@@ -316,7 +316,7 @@ const ENEMIES: Dictionary = {
 		"coop_shield_max": 0.0,
 		"color": Color(0.54, 0.38, 0.84, 1.0),
 		"accent": Color(0.98, 0.72, 1.0, 1.0),
-		"desc": "【92% 物抗 · 浮空封英雄】几乎免疫弹弓箭矢！需元素风车对空打落；队友按 E/J 可秒拍醒催眠！",
+		"desc": "【92% 物抗 · 浮空近身催眠】几乎免疫弹弓箭矢！仅近距离才会催眠英雄（2.8秒），需元素风车对空打落，队友按 E/J 可秒拍醒！",
 	},
 	"bomber_stone": {
 		"id": "bomber_stone",

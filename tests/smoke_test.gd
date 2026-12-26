@@ -467,6 +467,32 @@ func _run_suite() -> void:
 		return
 	p2_t["silence_timer"] = 0.0
 
+	# Hypno Chime close-range nerf check: 4.2 units must NOT sleep hero, 2.0 units sleeps <= 2.8s
+	ctrl.ctx.state["enemies"].clear()
+	combat_sys.spawn_enemy(ctrl.ctx, {"kind": "hypno_chime", "lane": "top", "x": 0.0, "z": 0.0})
+	var hc_e: Dictionary = ctrl.ctx.state["enemies"][-1]
+	hc_e["ability_cd"] = 0.0
+	p1_t["sleep_timer"] = 0.0
+	p1_t["x"] = 4.2
+	p1_t["z"] = 0.0
+	p2_t["sleep_timer"] = 0.0
+	p2_t["x"] = 9.0
+	p2_t["z"] = 0.0
+	combat_sys.update_combat(ctrl.ctx, 0.05)
+	if float(p1_t["sleep_timer"]) > 0.0:
+		push_error("Nerfed hypno_chime must NOT hypnotize hero at 4.2 units (max range 2.8)")
+		quit(1)
+		return
+	hc_e["ability_cd"] = 0.0
+	p1_t["x"] = 1.8
+	p1_t["z"] = 0.0
+	combat_sys.update_combat(ctrl.ctx, 0.05)
+	if float(p1_t["sleep_timer"]) <= 0.0 or float(p1_t["sleep_timer"]) > 2.85:
+		push_error("Nerfed hypno_chime must hypnotize at 1.8 units for <= 2.8s, got %.2fs" % float(p1_t["sleep_timer"]))
+		quit(1)
+		return
+	p1_t["sleep_timer"] = 0.0
+
 	# Aegis Guard 35% damage reduction aura
 	ctrl.ctx.state["enemies"].clear()
 	combat_sys.spawn_enemy(ctrl.ctx, {"kind": "aegis_guard", "lane": "top", "x": 0.0, "z": 0.0})
